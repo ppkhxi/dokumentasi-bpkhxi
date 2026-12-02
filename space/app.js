@@ -13,6 +13,10 @@
   window.addEventListener('unhandledrejection', e => { if (/compressed data/i.test(String(e.reason && e.reason.message))) e.preventDefault(); });
   const FOLDER_MASTER = 'DKPOINT_DOKUMENTASI';
   const KUNCI_SESI = 'space_sesi_v1';
+  // Di aplikasi desktop (Electron) tombol unduh diganti tombol Perbarui bawaan aplikasi.
+  if (/Electron/i.test(navigator.userAgent)) {
+    ['btnDesktop', 'linkDesktop'].forEach(id => { const b = document.getElementById(id); if (b) b.hidden = true; });
+  }
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -424,9 +428,82 @@
     unduh('dkpoint-titik.kml', `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>DKPoint</name>${pm}</Document></kml>`, 'application/vnd.google-earth.kml+xml');
   };
 
+  /* ---------------- ekspor PDF / Word ---------------- */
+  // Rekap tabel + lembar dokumentasi (foto dan keterangannya) dalam satu berkas.
+  const KOLOM_EKSPOR = [
+    { judul: 'No', lebar: 26 }, { judul: 'Room', lebar: 92 }, { judul: 'Petugas', lebar: 78 },
+    { judul: 'Waktu', lebar: 92 }, { judul: 'Koordinat', lebar: 110 }, { judul: 'Catatan', lebar: 165 }
+  ];
+  function stempelBerkas() {
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+  // Foto dikecilkan dulu supaya PDF/Word tidak membengkak (foto asli bisa >3 MB).
+  async function jpegRingkas(r) {
+    let blob = null;
+    if (S.demo) { if (!r.th) return null; blob = await (await fetch(r.th)).blob(); }
+    else if (r.node) blob = new Blob([await r.node.downloadBuffer()], { type: 'image/jpeg' });
+    if (!blob) return null;
+    const bmp = await createImageBitmap(blob);
+    const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close();
+    const keluaran = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.82));
+    if (!keluaran) return null;
+    return { jpeg: new Uint8Array(await keluaran.arrayBuffer()), w: c.width, h: c.height };
+  }
+  async function eksporDokumen(format) {
+    const data = tersaring();
+    if (!data.length) { status('Tidak ada data untuk diekspor.', true); return; }
+    if (!window.EksporDkpoint) { status('Modul ekspor belum termuat. Muat ulang halaman.', true); return; }
+    const mode = format === 'docx' ? 'Word' : 'PDF';
+    if (!confirm('Ekspor ' + data.length + ' baris ke ' + mode + '?\n\n' + (S.demo
+      ? 'Mode demo: foto contoh ikut disertakan.'
+      : 'Rekap tabel dan lembar dokumentasi berisi foto; foto diunduh dari MEGA satu per satu.'))) return;
+    status('Menyiapkan ' + mode + '…');
+    const foto = [];
+    let dilewati = 0, i = 0;
+    for (const r of data) {
+      i++;
+      if (i % 4 === 1) status('Mengambil foto ' + i + '/' + data.length + '…');
+      try {
+        const j = await jpegRingkas(r);
+        if (!j) { dilewati++; continue; }
+        foto.push({
+          jpeg: j.jpeg, w: j.w, h: j.h,
+          judul: (r.no == null ? '–' : r.no) + ' · ' + r.room + ' · ' + r.petugas,
+          rincian: waktu(r.ts) + ' · ' + (angka(r.lat) || '–') + ', ' + (angka(r.lon) || '–'),
+          catatan: r.catatan || ''
+        });
+      } catch (_) { dilewati++; }
+    }
+    const dok = {
+      judul: 'REKAP DOKUMENTASI DKPOINT',
+      sub: (S.f.room || 'Semua room') + ' · ' + (S.f.petugas || 'Semua petugas'),
+      meta: data.length + ' foto · dicetak ' + new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }),
+      kolom: KOLOM_EKSPOR,
+      baris: data.map(r => [r.no == null ? '' : r.no, r.room, r.petugas, waktu(r.ts),
+        (angka(r.lat) || '–') + ', ' + (angka(r.lon) || '–'), r.catatan || '']),
+      foto
+    };
+    try {
+      const isi = format === 'docx' ? window.EksporDkpoint.docx(dok) : window.EksporDkpoint.pdf(dok);
+      const nama = 'dkpoint-rekap-' + (S.f.room || 'semua-room').replace(/[^\w]+/g, '-').toLowerCase() + '-' + stempelBerkas() + '.' + format;
+      unduh(nama, isi, format === 'docx'
+        ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        : 'application/pdf');
+      status('Ekspor ' + mode + ': ' + data.length + ' baris, ' + foto.length + ' foto' + (dilewati ? ', ' + dilewati + ' foto dilewati' : '') + '.');
+    } catch (e) { status('Ekspor gagal: ' + (e.message || e), true); }
+  }
+  ['btnPdf', 'btnPdfGaleri'].forEach(id => { const b = $(id); if (b) b.onclick = () => eksporDokumen('pdf'); });
+  ['btnWord', 'btnWordGaleri'].forEach(id => { const b = $(id); if (b) b.onclick = () => eksporDokumen('docx'); });
+
   /* ---------------- galeri & foto ---------------- */
   function renderGaleri() {
     const data = tersaring().slice(0, 600);
+    if ($('jumlahGaleri')) $('jumlahGaleri').textContent = data.length + ' dari ' + S.rows.length + ' foto';
     $('grid').innerHTML = data.map(r => `<div class="sel" data-key="${esc(r.key)}" ${r.th ? '' : `data-lazy="${esc(r.key)}"`}>
       <div class="gbr">${r.th ? `<img src="${r.th}" alt="" loading="lazy">` : 'Tanpa thumbnail'}</div>
       <div class="ket"><b>${esc(r.room)} · ${esc(r.no == null ? '–' : r.no)}</b><span>${esc(r.petugas)}</span><span>${esc(r.catatan || '')}</span></div></div>`).join('') || '<p class="kecil">Belum ada foto.</p>';

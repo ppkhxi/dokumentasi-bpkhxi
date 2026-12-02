@@ -24,7 +24,7 @@
   const ST = {
     cloud: null, muat: false, pilih: [], terpilih: null, backsound: null, voiceover: null,
     ff: null, memuatFF: null, log: [], renderJalan: false,
-    pratinjau: null, lokal: [],
+    pratinjau: null, lokal: [], autoIsi: false,
     putar: false, pos: 0, idx: -1, geserIdx: null, temp: []
   };
 
@@ -81,6 +81,8 @@
     ST.muat = true;
     renderDaftar();
     status(ST.cloud.length ? ST.cloud.length + ' klip video di cloud.' : 'Belum ada klip video di cloud. Rekam dari aplikasi HP lalu muat ulang.');
+    // Timeline diisi sekali secara otomatis: semua klip tiap room, urut room lalu waktu.
+    if (!ST.pilih.length) isiOtomatis();
   }
 
   function perbaruiBarPratinjau() {
@@ -111,15 +113,17 @@
     const isiKlip = (k, ket) => '<span class="stNama">' + esc(k.nama) + '</span>' +
       '<span class="kecil">' + esc(ket) + '</span>' +
       (ST.pilih.some(p => p.id === k.id) ? '<span class="stCek">✓</span>' : '');
+    const kepalaGrup = (judul, n, atribut) => '<div class="stGrupKepala"><b>' + esc(judul) + ' <span class="kecil">' + n + ' klip</span></b>' +
+      '<button type="button" class="stTambahGrup" ' + atribut + ' title="Tambahkan semua klip grup ini ke timeline">＋ Semua</button></div>';
     const grupLokal = lokal.length
-      ? '<div class="stGrup"><b>Lokal <span class="kecil">' + lokal.length + ' klip</span></b>' +
+      ? '<div class="stGrup">' + kepalaGrup('Lokal', lokal.length, 'data-grup-lokal="1"') +
         lokal.map(k => '<button class="' + kelasklip(k) + '" data-lokal="' + esc(k.id) + '">' +
           isiKlip(k, 'Lokal · ' + detik(k.durasi) + ' · ' + ukuranTeks(k.ukuran)) + '</button>').join('') + '</div>'
       : '';
     const per = new Map();
     (ST.cloud || []).forEach(k => { if (!per.has(k.room)) per.set(k.room, []); per.get(k.room).push(k); });
     box.innerHTML = grupLokal + Array.from(per).map(([room, list]) =>
-      '<div class="stGrup"><b>' + esc(room) + ' <span class="kecil">' + list.length + ' klip</span></b>' +
+      '<div class="stGrup">' + kepalaGrup(room, list.length, 'data-grup-room="' + esc(room) + '"') +
       list.map(k => '<button class="' + kelasklip(k) + '" data-id="' + esc(k.id) + '" title="' + esc(tglJam(k.ts)) + '">' +
           isiKlip(k, k.petugas + ' · ' + detik(k.durasi) + ' · ' + ukuranTeks(k.ukuran)) + '</button>').join('') + '</div>').join('');
     box.querySelectorAll('.stKlip[data-id]').forEach(b => b.onclick = () => {
@@ -129,6 +133,15 @@
     box.querySelectorAll('.stKlip[data-lokal]').forEach(b => b.onclick = () => {
       const k = (ST.lokal || []).find(x => x.id === b.dataset.lokal);
       if (k) pratinjauMedia(k);
+    });
+    box.querySelectorAll('.stTambahGrup[data-grup-room]').forEach(b => b.onclick = ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      const room = b.dataset.grupRoom;
+      tambahBanyak(urutWaktu((ST.cloud || []).filter(k => k.room === room)), room);
+    });
+    box.querySelectorAll('.stTambahGrup[data-grup-lokal]').forEach(b => b.onclick = ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      tambahBanyak(urutWaktu(ST.lokal || []), 'lokal');
     });
   }
 
@@ -198,6 +211,66 @@
     ST.pos = posisiMulai(ST.idx);
     renderPlaylist(); renderDaftar(); perbaruiWaktu();
     status('Ditambahkan ke timeline: ' + k.nama + ' (' + ST.pilih.length + ' klip).');
+  }
+
+  /* ---------------- tambah massal & urutan otomatis ---------------- */
+  const MAKS_KLIP = 30;
+  function urutWaktu(list) {
+    return (list || []).slice().sort((a, b) =>
+      ((Number(a.ts) || 0) - (Number(b.ts) || 0)) || String(a.nama || '').localeCompare(String(b.nama || '')));
+  }
+
+  // Menambahkan banyak klip sekali jalan: lewati yang sudah ada, hormati batas render.
+  async function tambahBanyak(list, label) {
+    const sumber = (list || []).filter(k => k && k.id);
+    if (!sumber.length) { status('Belum ada klip' + (label ? ' di ' + label : '') + '.', true); return; }
+    const sisa = MAKS_KLIP - ST.pilih.length;
+    if (sisa <= 0) { status('Timeline sudah penuh (' + MAKS_KLIP + ' klip). Keluarkan beberapa klip dulu.', true); return; }
+    const antre = sumber.filter(k => !ST.pilih.some(p => p.id === k.id)).slice(0, sisa);
+    if (!antre.length) { status('Semua klip' + (label ? ' ' + label : '') + ' sudah ada di timeline.'); return; }
+    status('Menambahkan ' + antre.length + ' klip' + (label ? ' dari ' + label : '') + '…');
+    const awal = ST.pilih.length;
+    for (const k of antre) {
+      if (!(Number(k.durasi) > 0)) await pastikanDurasi(k);
+      // Salinan baru tanpa buffer isi, sama seperti tambahKeTimeline().
+      ST.pilih.push(Object.assign({}, k, BARU, { trimAkhir: k.durasi || 0, isi: null }));
+    }
+    ST.terpilih = ST.pilih[awal] || ST.pilih[0];
+    ST.idx = idxTerpilih();
+    ST.pos = ST.idx >= 0 ? posisiMulai(ST.idx) : 0;
+    renderPlaylist(); renderDaftar(); perbaruiWaktu();
+    const sisaKlip = sumber.filter(k => !ST.pilih.some(p => p.id === k.id)).length;
+    status(antre.length + ' klip ditambahkan' + (label ? ' dari ' + label : '') + ' — timeline ' + ST.pilih.length +
+      ' klip · ' + detik(totalDurasi()) + '.' +
+      (sisaKlip ? ' ' + sisaKlip + ' klip belum masuk karena batas ' + MAKS_KLIP + ' klip per render.' : ''));
+  }
+
+  // Isi timeline pertama kali: seluruh klip cloud, dikelompokkan per room lalu urut waktu.
+  async function isiOtomatis() {
+    if (ST.autoIsi || ST.pilih.length) return;
+    ST.autoIsi = true;
+    const rooms = Array.from(new Set((ST.cloud || []).map(k => k.room))).sort((a, b) => String(a).localeCompare(String(b)));
+    if (!rooms.length) return;
+    const urut = [];
+    rooms.forEach(r => urutWaktu((ST.cloud || []).filter(k => k.room === r)).forEach(k => urut.push(k)));
+    await tambahBanyak(urut, 'semua room');
+  }
+
+  // Mengurutkan ulang timeline yang sudah ada tanpa mengubah potongan/teks klip.
+  function urutkanTimeline(mode) {
+    if (!ST.pilih.length) return;
+    const kunci = k => ({ ts: Number(k.ts) || 0, room: String(k.room || ''), nama: String(k.nama || '') });
+    ST.pilih.sort((a, b) => {
+      const A = kunci(a), B = kunci(b);
+      if (mode === 'baru') return B.ts - A.ts || A.nama.localeCompare(B.nama);
+      if (mode === 'lama') return A.ts - B.ts || A.nama.localeCompare(B.nama);
+      if (mode === 'nama') return A.nama.localeCompare(B.nama) || A.ts - B.ts;
+      return A.room.localeCompare(B.room) || A.ts - B.ts || A.nama.localeCompare(B.nama);
+    });
+    ST.idx = idxTerpilih();
+    ST.pos = ST.idx >= 0 ? posisiMulai(ST.idx) : 0;
+    renderPlaylist(); perbaruiWaktu();
+    status('Timeline diurutkan ulang (' + ST.pilih.length + ' klip).');
   }
 
   /* ---------------- urutan & pratinjau ---------------- */
@@ -989,6 +1062,16 @@
       else mainkanDari(next);
     };
     $('stRender').onclick = render;
+    const tambahSemua = $('stTambahSemua');
+    if (tambahSemua) tambahSemua.onclick = () => {
+      const rooms = Array.from(new Set((ST.cloud || []).map(k => k.room))).sort((a, b) => String(a).localeCompare(String(b)));
+      const urut = [];
+      rooms.forEach(r => urutWaktu((ST.cloud || []).filter(k => k.room === r)).forEach(k => urut.push(k)));
+      urutWaktu(ST.lokal || []).forEach(k => urut.push(k));
+      tambahBanyak(urut, 'semua room');
+    };
+    const urutEl = $('stUrutkan');
+    if (urutEl) urutEl.onchange = () => urutkanTimeline(urutEl.value);
     $('stVol').oninput = () => { $('stVolNilai').textContent = $('stVol').value + '%'; };
     $('stVolKlip').oninput = () => { $('stVolKlipNilai').textContent = $('stVolKlip').value + '%'; };
     $('stVolNilai').textContent = $('stVol').value + '%';

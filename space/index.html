@@ -7,7 +7,7 @@
 <title>spacedkpoint</title>
 <link rel="icon" href="favicon-96.png">
 <link rel="stylesheet" href="js/leaflet.css">
-<link rel="stylesheet" href="app.css?v=studio3">
+<link rel="stylesheet" href="app.css?v=studio9">
 </head>
 <body>
 
@@ -23,6 +23,7 @@
     <button id="btnMasuk" class="utama" type="submit">Masuk</button>
     <p id="galatLogin" class="galat" role="alert"></p>
     <p class="kecil">Kata sandi dikirim langsung ke MEGA dari browser ini dan tidak disimpan. Server DKPoint tidak pernah menerimanya. <a href="#" id="linkDemo">Coba mode demo</a></p>
+    <a id="linkDesktop" class="unduh unduh-lebar" href="https://github.com/ppkhxi/dokumentasi-bpkhxi/releases/latest/download/spacedkpoint-win64.zip" title="spacedkpoint untuk Windows 10/11 (64-bit), ±121 MB">Unduh aplikasi Windows (.exe)</a>
   </form>
 </section>
 
@@ -43,6 +44,7 @@
     </div>
     <div class="akun">
       <span id="infoAkun"></span><span id="terakhir" class="kecil"></span>
+      <a id="btnDesktop" class="unduh" href="https://github.com/ppkhxi/dokumentasi-bpkhxi/releases/latest/download/spacedkpoint-win64.zip" title="spacedkpoint untuk Windows 10/11 (64-bit), ±121 MB">Unduh desktop</a>
       <button id="btnMuat" title="Baca ulang dari MEGA">Muat ulang</button>
       <button id="btnKeluar">Keluar</button>
     </div>
@@ -56,6 +58,8 @@
         <span class="rapat"></span>
         <button id="btnCsv">Unduh CSV</button>
         <button id="btnKml">Unduh KML</button>
+        <button id="btnPdf">Ekspor PDF</button>
+        <button id="btnWord">Ekspor Word</button>
       </div>
       <div class="gulir">
         <table id="tabel">
@@ -71,6 +75,12 @@
     </section>
 
     <section id="vGaleri" class="view" hidden>
+      <div class="alat">
+        <span id="jumlahGaleri"></span>
+        <span class="rapat"></span>
+        <button id="btnPdfGaleri">Ekspor PDF</button>
+        <button id="btnWordGaleri">Ekspor Word</button>
+      </div>
       <div id="grid" class="grid"></div>
     </section>
 
@@ -129,6 +139,7 @@
             </div>
             <div class="ccMediaAksi">
               <label class="ccImpor">＋ Impor video<input id="stFile" type="file" accept="video/mp4,video/webm,video/quicktime" multiple hidden></label>
+              <button type="button" id="stTambahSemua" class="ccTombol hantu" title="Tambahkan semua klip semua room ke timeline (maks 30) — otomatis urut room &amp; waktu">＋ Semua</button>
               <button type="button" id="stMuatUlang" class="ccTombol hantu" title="Muat ulang daftar dari MEGA">↻</button>
             </div>
             <details class="ccLipat">
@@ -183,7 +194,13 @@
         </div>
 
         <footer class="ccTimeline">
-          <div class="ccTLHead"><b>Timeline</b><span class="kecil">geser klip untuk mengurutkan · tarik tepi klip untuk memotong</span></div>
+          <div class="ccTLHead"><b>Timeline</b><span class="kecil">geser klip untuk mengurutkan · tarik tepi klip untuk memotong</span>
+            <select id="stUrutkan" class="ccUrut" title="Urutkan ulang timeline">
+              <option value="room">Room &amp; waktu</option>
+              <option value="lama">Waktu terlama</option>
+              <option value="baru">Waktu terbaru</option>
+              <option value="nama">Nama klip</option>
+            </select></div>
           <div class="ccTrack">
             <span class="ccTrackLabel">V1</span>
             <div class="ccTrackArea" id="stTrackArea">
@@ -250,9 +267,10 @@
 <script src="js/exif-gps.js"></script>
 <script src="js/peta.js"></script>
 <script src="raster-impor.js"></script>
-<script src="app.js?v=studio3"></script>
+<script src="js/ekspor.js?v=1"></script>
+<script src="app.js?v=studio7"></script>
 <script src="edl.js?v=edl1"></script>
-<script src="studio-video.js?v=studio4"></script>
+<script src="studio-video.js?v=studio5"></script>
 <script src="ai-agen.js?v=studio3"></script>
 </body>
 </html>
