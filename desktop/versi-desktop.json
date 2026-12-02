@@ -1,6 +1,6 @@
 {
-  "versi": "1.0.1",
+  "versi": "1.0.2",
   "url": "https://github.com/ppkhxi/dokumentasi-bpkhxi/releases/latest/download/spacedkpoint-win64.zip",
-  "sha256": "51d45aacfb279253f0b4e4e67587d57fa86ec742cf182c1ff916c714b0375e20",
+  "sha256": "1942f500ea04b2c996a106d259e914100c6623a98f8654d73ad3f0c46badd880",
   "catatan": "Tombol Perbarui di pojok kanan bawah jendela. Pembaruan diunduh, diperiksa SHA-256, lalu aplikasi ditutup dan dibuka lagi otomatis."
 }

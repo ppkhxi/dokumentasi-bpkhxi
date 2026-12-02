@@ -1,14 +1,14 @@
 {
   "name": "spacedkpoint-desktop",
   "productName": "spacedkpoint",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "spacedkpoint untuk desktop",
   "main": "main.js",
   "private": true,
   "author": "spacedkpoint",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-packager . spacedkpoint --platform=win32 --arch=x64 --out=dist --overwrite --asar --extra-resource=../space --icon=build/icon.ico --app-version=1.0.1 --build-version=1.0.1 --app-copyright=spacedkpoint --win32metadata.CompanyName=spacedkpoint --win32metadata.FileDescription=spacedkpoint --win32metadata.ProductName=spacedkpoint --win32metadata.InternalName=spacedkpoint --ignore=\"^/(dist|versi-desktop\\.json)\""
+    "dist:win": "electron-packager . spacedkpoint --platform=win32 --arch=x64 --out=dist --overwrite --asar --extra-resource=../space --icon=build/icon.ico --app-version=1.0.2 --build-version=1.0.2 --app-copyright=spacedkpoint --win32metadata.CompanyName=spacedkpoint --win32metadata.FileDescription=spacedkpoint --win32metadata.ProductName=spacedkpoint --win32metadata.InternalName=spacedkpoint --ignore=\"^/(dist|versi-desktop\\.json)\""
   },
   "devDependencies": {
     "@electron/packager": "^18.3.6",
