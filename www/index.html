@@ -519,6 +519,10 @@ try{var _tema=localStorage.getItem('dkpoint_tema')||'flash';document.body.setAtt
             <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
             <span>Lapisan</span>
           </button>
+          <button id="btnPetaKamera" class="btn-alat-peta btn-capture-peta" title="Foto Langsung di Peta">
+            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span>Kamera</span>
+          </button>
 
           <!-- Tombol kompatibilitas tersembunyi (dipicu lewat menu popover alat) -->
           <button id="btnPetaCapture" class="btn-alat-peta btn-capture-peta" style="display:none"><span>Capture</span></button>
@@ -560,13 +564,6 @@ try{var _tema=localStorage.getItem('dkpoint_tema')||'flash';document.body.setAtt
             <div class="teks-alat">
               <b>Digitasi Titik, Garis & Poligon</b>
               <small>Gambar objek, lalu perbaiki bentuk dan keterangannya</small>
-            </div>
-          </div>
-          <div class="popover-alat-item" id="alatItemCapture">
-            <span class="ic-alat">📸</span>
-            <div class="teks-alat">
-              <b>Foto Langsung di Peta</b>
-              <small>Ambil foto di titik koordinat ini</small>
             </div>
           </div>
           <div class="popover-alat-item" id="alatItemFilterRoom">
@@ -985,7 +982,7 @@ try{var _tema=localStorage.getItem('dkpoint_tema')||'flash';document.body.setAtt
    PORTAL DOKUMENTASI
    PWA satu halaman — satu layar aktif dalam satu waktu.
    ======================================================================= */
-const VERSI = '4.6.2';
+const VERSI = '4.6.3';
 if(/DokumentasiApp/.test(navigator.userAgent)) document.documentElement.classList.add('app-native');
 
 /* Mode jalan: 'apk' (wrapper native), 'pwa' (terpasang ke layar utama), atau 'web'. */
@@ -4692,12 +4689,6 @@ if ($('alatItemLabel')) {
     if ($('btnPetaLabelFoto')) $('btnPetaLabelFoto').click();
   };
 }
-if ($('alatItemCapture')) {
-  $('alatItemCapture').onclick = () => {
-    if ($('popoverAlatPeta')) $('popoverAlatPeta').classList.add('sembunyi');
-    if ($('btnPetaCapture')) $('btnPetaCapture').click();
-  };
-}
 if ($('alatItemFilterRoom')) {
   $('alatItemFilterRoom').onclick = () => {
     if ($('popoverAlatPeta')) $('popoverAlatPeta').classList.add('sembunyi');
@@ -5280,6 +5271,12 @@ $('btnPetaCapture').onclick = () => {
   S.kembaliKePeta = true;
   ke('kamera');
 };
+if ($('btnPetaKamera')) {
+  $('btnPetaKamera').onclick = () => {
+    if ($('popoverAlatPeta')) $('popoverAlatPeta').classList.add('sembunyi');
+    if ($('btnPetaCapture')) $('btnPetaCapture').click();
+  };
+}
 
 $('btnPetaLayer').onclick = () => {
   bukaDialogLapisan('daftar');
