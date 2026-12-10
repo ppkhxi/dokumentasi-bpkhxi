@@ -982,7 +982,7 @@ try{var _tema=localStorage.getItem('dkpoint_tema')||'flash';document.body.setAtt
    PORTAL DOKUMENTASI
    PWA satu halaman — satu layar aktif dalam satu waktu.
    ======================================================================= */
-const VERSI = '4.6.4';
+const VERSI = '4.6.5';
 if(/DokumentasiApp/.test(navigator.userAgent)) document.documentElement.classList.add('app-native');
 
 /* Mode jalan: 'apk' (wrapper native), 'pwa' (terpasang ke layar utama), atau 'web'. */
@@ -7882,7 +7882,13 @@ async function bagikanUndanganRoom(namaRoom){
         } else {
           await navigator.clipboard.writeText(link); pesan('Perangkat tidak bisa membagikan gambar. Tautan disalin.');
         }
-      }catch(e){ if(e && e.name !== 'AbortError') pesan('Gagal membagikan: ' + e.message); }
+      }catch(e){
+        if(e && e.name === 'AbortError') return;
+        // Lembar Bagikan sering gagal di WebView/APK: kirim lewat WhatsApp langsung.
+        const N2 = window.DokumentasiNative;
+        if (N2 && N2.bukaWhatsApp) { N2.bukaWhatsApp('Undangan room ' + namaRoom + '\nKode: ' + kodeToken + '\n' + link); return; }
+        pesan('Gagal membagikan: ' + e.message);
+      }
     };
 
     $('btnSalinLink').onclick = ()=>{
@@ -7902,7 +7908,13 @@ async function bagikanUndanganRoom(namaRoom){
         '🔑 *Kode undangan (5 huruf):*\n' + kodeToken + '\n\n' +
         '👉 *Tautan undangan:*\n' + link + '\n\n' +
         '_(Buka tautan, lalu masukkan kode di atas. Anggota tidak perlu login akun MEGA.)_';
-      window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(teksWA), '_blank');
+      // Di APK, tautan wa.me di dalam WebView gagal (ERR_UNKNOWN_URL_SCHEME).
+      // Jembatan native membuka aplikasi WhatsApp langsung.
+      const N = window.DokumentasiNative;
+      if (N && N.bukaWhatsApp) {
+        try { N.bukaWhatsApp(teksWA); return; } catch(e){}
+      }
+      window.open('https://wa.me/?text=' + encodeURIComponent(teksWA), '_blank');
     };
   }catch(e){
     pesan('Gagal membuat undangan: ' + e.message);

@@ -316,6 +316,32 @@ class MainActivity : Activity() {
         }
 
         /**
+         * Kirim teks undangan lewat WhatsApp. Tautan wa.me di dalam WebView berakhir
+         * dengan whatsapp:// yang tidak dikenal WebView (ERR_UNKNOWN_URL_SCHEME),
+         * jadi aplikasi WhatsApp dipanggil langsung dari sini.
+         */
+        @JavascriptInterface
+        fun bukaWhatsApp(teks: String) {
+            runOnUiThread {
+                for (paket in arrayOf("com.whatsapp", "com.whatsapp.w4b")) {
+                    val niat = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, teks)
+                        setPackage(paket)
+                    }
+                    try {
+                        startActivity(niat)
+                        return@runOnUiThread
+                    } catch (_: Exception) { }
+                }
+                // WhatsApp tidak terpasang: buka WhatsApp Web di peramban luar.
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/?text=" + Uri.encode(teks))))
+                } catch (_: Exception) { }
+            }
+        }
+
+        /**
          * Perbarui APK sekali ketuk: unduh di latar belakang, lalu buka pemasang Android.
          * Android tetap meminta satu konfirmasi "Pasang" dari pengguna; itu tidak bisa dilewati
          * untuk aplikasi di luar Play Store.
