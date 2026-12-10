@@ -982,7 +982,7 @@ try{var _tema=localStorage.getItem('dkpoint_tema')||'flash';document.body.setAtt
    PORTAL DOKUMENTASI
    PWA satu halaman — satu layar aktif dalam satu waktu.
    ======================================================================= */
-const VERSI = '4.6.3';
+const VERSI = '4.6.4';
 if(/DokumentasiApp/.test(navigator.userAgent)) document.documentElement.classList.add('app-native');
 
 /* Mode jalan: 'apk' (wrapper native), 'pwa' (terpasang ke layar utama), atau 'web'. */
@@ -5387,6 +5387,8 @@ async function bukaDialogLapisan(tabAwal = 'daftar') {
       zIndex: r.zIndex || 1,
       aktif: r.aktif !== false,
       labelAktif: false,
+      bagiRoom: r.bagiRoom === true,
+      dariRoom: r.dariRoom === true,
       raw: r
     });
   });
@@ -5405,10 +5407,11 @@ async function bukaDialogLapisan(tabAwal = 'daftar') {
     if (tab === 'daftar') {
       // Host bisa membagikan beberapa lapisan KML sekaligus ke anggota room.
       const bisaBagikanBanyak = infoRoom.host && infoRoom.cloud &&
-        layers.some(l => l.tipe === 'KML' && !l.dariRoom && !String(l.id).startsWith('track_'));
+        layers.some(l => !l.dariRoom && ((l.tipe === 'KML' && !String(l.id).startsWith('track_')) || (l.tipe === 'Raster' && l.raw && l.raw.dataUrl)));
       let listItems = layers.length ? layers.map((l, i) => {
         const isKml = l.tipe === 'KML' || l.tipe === 'Track';
-        const bisaBagi = isKml && !l.dariRoom && infoRoom.host && infoRoom.cloud;
+        const bisaBagi = !l.dariRoom && infoRoom.host && infoRoom.cloud &&
+          (isKml || (l.tipe === 'Raster' && l.raw && l.raw.dataUrl));
         const badge = l.dariRoom
           ? `<span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:#E8F0FE;color:#1565C0;flex:0 0 auto">☁️ ROOM</span>`
           : `<span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:#F2F2F7;color:var(--teks-2);flex:0 0 auto">${l.tipe} (Z:${l.zIndex})</span>`;
@@ -5742,19 +5745,34 @@ async function sinkronSpasialKeRoom(){
   if (!info.host || !info.cloud) return null;
   const kmls = await ambilSemuaKML();
   const bagi = kmls.filter(k => k.bagiRoom === true && !k.dariRoom && !String(k.id).startsWith('track_'));
-  return await MegaEngine.unggahSpasial(S.room, bagi);
+  const rasts = await ambilSemuaRaster();
+  const bagiRaster = rasts.filter(r => r.bagiRoom === true && !r.dariRoom && r.dataUrl);
+  return await MegaEngine.unggahSpasial(S.room, bagi.concat(bagiRaster));
 }
 
 // Host: tandai/batal bagikan satu lapisan, lalu sinkronkan ke cloud room
 window.toggleBagiRoom = async (id) => {
   const kmls = await ambilSemuaKML();
   const k = kmls.find(x => x.id === id);
-  if (!k) return;
-  k.bagiRoom = !k.bagiRoom;
-  await simpanKML(k);
+  let ra = null;
+  if (!k) {
+    const rasts = await ambilSemuaRaster();
+    ra = rasts.find(x => x.id === id) || null;
+  }
+  if (!k && !ra) return;
+  let dibagi = false;
+  if (k) {
+    k.bagiRoom = !k.bagiRoom;
+    await simpanKML(k);
+    dibagi = k.bagiRoom;
+  } else {
+    ra.bagiRoom = !ra.bagiRoom;
+    await simpanRaster(ra);
+    dibagi = ra.bagiRoom;
+  }
   bukaDialogLapisan('daftar');
   try {
-    pesan(k.bagiRoom ? 'Membagikan lapisan ke room…' : 'Memperbarui lapisan room…');
+    pesan(dibagi ? 'Membagikan lapisan ke room…' : 'Memperbarui lapisan room…');
     const res = await sinkronSpasialKeRoom();
     pesan(res ? ('Lapisan room diperbarui (' + res.jumlah + ' lapisan)') : 'Tidak ada room cloud untuk dibagikan');
   } catch(e){ pesan('Gagal membagikan ke room: ' + (e && e.message || e)); }
@@ -5767,8 +5785,10 @@ window.bukaDialogBagiSpasial = async () => {
   const info = infoRoomSpasial();
   if (!info.host || !info.cloud) { pesan('Hanya host room dengan akses Cloud yang bisa membagikan lapisan'); return; }
   const kmls = await ambilSemuaKML();
-  const calon = kmls.filter(k => !k.dariRoom && !String(k.id).startsWith('track_') && k.kmlText);
-  if (!calon.length) { pesan('Belum ada lapisan KML untuk dibagikan'); return; }
+  const rasts = await ambilSemuaRaster();
+  const calon = kmls.filter(k => !k.dariRoom && !String(k.id).startsWith('track_') && k.kmlText)
+    .concat(rasts.filter(r => !r.dariRoom && r.dataUrl));
+  if (!calon.length) { pesan('Belum ada lapisan untuk dibagikan'); return; }
   window._bagiSpasial = calon.map(k => ({ id: k.id, nama: k.nama || 'Lapisan', dipilih: k.bagiRoom === true }));
   tampilkanDialogBagiSpasial();
 };
@@ -5781,7 +5801,7 @@ function tampilkanDialogBagiSpasial(){
       '<span style="flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(x.nama) + '</span>' +
     '</label>').join('');
   dialog('<h3 style="margin-bottom:6px">Bagikan Lapisan ke Anggota</h3>' +
-    '<p class="catatan-kecil" style="margin:0 0 10px">Pilih satu atau beberapa lapisan KML sekaligus. Anggota room menerimanya otomatis (read-only di Peta Sebaran); lapisan yang tidak dipilih akan ditarik kembali.</p>' +
+    '<p class="catatan-kecil" style="margin:0 0 10px">Pilih satu atau beberapa lapisan KML atau raster sekaligus. Anggota room menerimanya otomatis (read-only di Peta Sebaran); lapisan yang tidak dipilih akan ditarik kembali.</p>' +
     '<button class="tombol sekunder" id="btnBagiSpasialSemua" onclick="window.pilihSemuaBagiSpasial()" style="margin:0 0 10px;width:100%">☑️ Pilih Semua</button>' +
     '<div style="margin-bottom:10px">' + baris + '</div>' +
     '<div style="display:flex;gap:8px">' +
@@ -5831,6 +5851,12 @@ window.simpanPilihanBagiSpasial = async () => {
       const mau = pilih.has(k.id);
       if ((k.bagiRoom === true) !== mau){ k.bagiRoom = mau; await simpanKML(k); }
     }
+    const rasts = await ambilSemuaRaster();
+    for (const r of rasts){
+      if (r.dariRoom) continue;
+      const mau = pilih.has(r.id);
+      if ((r.bagiRoom === true) !== mau){ r.bagiRoom = mau; await simpanRaster(r); }
+    }
     const res = await sinkronSpasialKeRoom();
     tutupDialog();
     pesan(res ? ('Room diperbarui: ' + res.jumlah + ' lapisan bisa dibuka anggota') : 'Tidak ada room cloud untuk dibagikan');
@@ -5853,8 +5879,10 @@ async function tarikSpasialRoom(diam){
     let petaAdmin = [];
     try { if (MegaEngine.tarikPetaBersama) petaAdmin = await MegaEngine.tarikPetaBersama(S.room) || []; } catch(e){ console.warn('tarikPetaBersama:', e); }
     const gabungan = []
-      .concat(perRoom.map(l => ({ idLokal: 'roomkml_' + roomUp + '_' + l.id, l })))
+      .concat(perRoom.filter(l => l && l.tipe !== 'raster').map(l => ({ idLokal: 'roomkml_' + roomUp + '_' + l.id, l })))
       .concat(petaAdmin.map(l => ({ idLokal: 'petakml_' + roomUp + '_' + l.id, l })));
+    const gabunganR = perRoom.filter(l => l && l.tipe === 'raster' && l.dataUrl)
+      .map(l => ({ idLokal: 'roomrast_' + roomUp + '_' + l.id, l }));
     const list = gabungan.map(g => g.l);
     const kmls = await ambilSemuaKML();
     const idCloud = new Set(gabungan.map(g => g.idLokal));
@@ -5883,8 +5911,36 @@ async function tarikSpasialRoom(diam){
         ts: l.ts || Date.now()
       });
     }
-    if (petaAktif) await muatSemuaKMLPadaPeta();
-    if (!diam && list.length) pesan(list.length + ' lapisan spasial dari room dimuat');
+    // Raster yang dibagikan host: simpan read-only di perangkat anggota
+    const rastsLokal = await ambilSemuaRaster();
+    const idCloudR = new Set(gabunganR.map(g => g.idLokal));
+    for (const r of rastsLokal){
+      if (r.dariRoom && r.roomAsal === roomUp && !idCloudR.has(r.id)) await hapusRaster(r.id);
+    }
+    for (const g of gabunganR){
+      const l = g.l;
+      const lama = rastsLokal.find(x => x.id === g.idLokal);
+      if (lama && lama.dataUrl === l.dataUrl && JSON.stringify(lama.bounds || null) === JSON.stringify(l.bounds || null)) continue;
+      await simpanRaster({
+        id: g.idLokal,
+        nama: l.nama || 'Peta Raster Room',
+        room: roomUp,
+        roomAsal: roomUp,
+        dataUrl: l.dataUrl,
+        bounds: l.bounds || null,
+        opasitas: l.opasitas != null ? Number(l.opasitas) : 0.75,
+        aktif: lama ? lama.aktif !== false : true,
+        zIndex: l.zIndex || 1,
+        dariRoom: true,
+        ts: l.ts || Date.now()
+      });
+    }
+    if (petaAktif) {
+      await muatSemuaKMLPadaPeta();
+      await muatSemuaRasterPadaPeta();
+    }
+    const totalLapisan = list.length + gabunganR.length;
+    if (!diam && totalLapisan) pesan(totalLapisan + ' lapisan spasial dari room dimuat');
   } catch(e){ console.warn('tarikSpasialRoom:', e); }
 }
 window.tarikSpasialRoom = tarikSpasialRoom;

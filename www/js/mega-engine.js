@@ -938,14 +938,45 @@
       if (!folderRoom) folderRoom = await storage.mkdir({ name: nama, target: master });
       if (!folderRoom) throw new Error('Folder room tidak tersedia di MEGA');
 
+      const lapisan = [];
+      const namaRasterBaru = [];
+      for (const l of (daftarLapisan || [])) {
+        if (l && l.tipe === 'raster') {
+          // Raster dibagikan sebagai berkas gambar di folder room, bukan teks.
+          if (!l.dataUrl) continue;
+          const idAman = String(l.id || ('rast_' + Date.now())).replace(/[^\w.-]/g, '_');
+          const namaBerkas = '_raster_' + idAman + '.jpg';
+          const bytes = dataUrlKeUint8Array(l.dataUrl);
+          const lamaR = (folderRoom.children || []).find(x => !x.directory && x.name === namaBerkas);
+          const aksiR = folderRoom.upload({ name: namaBerkas, size: bytes.byteLength }, bytes);
+          await withTimeout(new Promise((res, rej) => { aksiR.on('error', rej); aksiR.complete.then(res).catch(rej); }), 120000, 'Unggah raster timeout');
+          if (lamaR) { try { await lamaR.delete(true); } catch (e) {} }
+          namaRasterBaru.push(namaBerkas);
+          lapisan.push({
+            id: l.id, tipe: 'raster', nama: l.nama || 'Peta Raster',
+            namaBerkas, bounds: l.bounds || null,
+            opasitas: l.opasitas != null ? Number(l.opasitas) : 0.75,
+            zIndex: l.zIndex || 1, ts: l.ts || Date.now()
+          });
+        } else if (l && l.kmlText) {
+          lapisan.push({
+            id: l.id, nama: l.nama, warna: l.warna || '#2E7D32',
+            labelCol: l.labelCol || 'name', kmlText: l.kmlText, ts: l.ts || Date.now()
+          });
+        }
+      }
+      // Berkas raster yang sudah tidak dibagikan dibuang agar folder room tidak menumpuk.
+      for (const f of (folderRoom.children || [])) {
+        if (!f.directory && /^_raster_/.test(f.name) && namaRasterBaru.indexOf(f.name) === -1) {
+          try { await f.delete(true); } catch (e) {}
+        }
+      }
+
       const bundel = {
-        v: 1,
+        v: 2,
         diperbarui: Date.now(),
         oleh: this.getEmail() || 'host',
-        lapisan: (daftarLapisan || []).map(l => ({
-          id: l.id, nama: l.nama, warna: l.warna || '#2E7D32',
-          labelCol: l.labelCol || 'name', kmlText: l.kmlText || '', ts: l.ts || Date.now()
-        })).filter(l => l.kmlText)
+        lapisan
       };
       const bytes = new TextEncoder().encode(JSON.stringify(bundel));
       const lama = (folderRoom.children || []).find(x => !x.directory && x.name === '_spasial.json');
@@ -995,7 +1026,26 @@
       try {
         const buf = await withTimeout(berkas.downloadBuffer(), 30000, 'Tarik spasial timeout');
         const j = JSON.parse(new TextDecoder().decode(buf));
-        return Array.isArray(j.lapisan) ? j.lapisan : [];
+        const daftar = Array.isArray(j.lapisan) ? j.lapisan : [];
+        const keDataUrl = (bytes) => {
+          let bin = '';
+          const potong = 0x8000;
+          for (let i = 0; i < bytes.length; i += potong) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + potong));
+          }
+          return 'data:image/jpeg;base64,' + btoa(bin);
+        };
+        // Raster: unduh berkas gambar dari folder room lalu jadikan data URL.
+        for (const l of daftar) {
+          if (!l || l.tipe !== 'raster' || !l.namaBerkas) continue;
+          const f = (folderRoom.children || []).find(x => !x.directory && x.name === l.namaBerkas);
+          if (!f) continue;
+          try {
+            const b = await withTimeout(f.downloadBuffer(), 120000, 'Tarik raster timeout');
+            l.dataUrl = keDataUrl(new Uint8Array(b));
+          } catch (e) { console.warn('Gagal menarik raster room:', e); }
+        }
+        return daftar;
       } catch (e) { console.warn('Gagal menarik spasial room:', e); return []; }
     },
 
