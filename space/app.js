@@ -269,7 +269,11 @@
 
   /* ---------------- filter, urut, tampilan ---------------- */
   function isiFilter() {
-    const rooms = [...new Set(S.rows.map(r => r.room))].sort();
+    // Sertakan folder room dari MEGA meski belum ada foto di dalamnya.
+    const dariCloud = !S.demo && S.master
+      ? (S.master.children || []).filter(n => n.directory && n.name && !n.name.startsWith('_')).map(n => n.name)
+      : [];
+    const rooms = [...new Set(dariCloud.concat(S.rows.map(r => r.room)))].sort();
     const pil = $('fRoom'); const v = S.f.room;
     pil.innerHTML = '<option value="">Semua room</option>' + rooms.map(r => `<option ${r === v ? 'selected' : ''}>${esc(r)}</option>`).join('');
     isiPetugas();

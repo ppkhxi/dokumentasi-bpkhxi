@@ -507,10 +507,6 @@ try{var _tema=localStorage.getItem('dkpoint_tema')||'flash';document.body.setAtt
             <svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="M3 13l9 5 9-5"/></svg>
             <span id="labelPeta3D">3D</span>
           </button>
-          <button id="btnPetaGyro" class="btn-alat-peta" title="Gyro: peta mengikuti arah HP">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="m12 8 2.5 4-2.5 4-2.5-4Z"/></svg>
-            <span id="labelPetaGyro">Gyro</span>
-          </button>
           <button id="btnPetaLokasi" class="btn-alat-peta" title="Lokasi Berdiri Saya">
             <svg viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
             <span>Lokasi</span>
@@ -557,6 +553,13 @@ try{var _tema=localStorage.getItem('dkpoint_tema')||'flash';document.body.setAtt
             <div class="teks-alat">
               <b>Label Titik Foto</b>
               <small id="subTeksLabelFoto">Aktif (Ketuk untuk ON/OFF)</small>
+            </div>
+          </div>
+          <div class="popover-alat-item" id="alatItemDigitasi">
+            <span class="ic-alat">✏️</span>
+            <div class="teks-alat">
+              <b>Digitasi Titik, Garis & Poligon</b>
+              <small>Gambar objek, lalu perbaiki bentuk dan keterangannya</small>
             </div>
           </div>
           <div class="popover-alat-item" id="alatItemCapture">
@@ -624,6 +627,33 @@ try{var _tema=localStorage.getItem('dkpoint_tema')||'flash';document.body.setAtt
               <button id="btnAksiTracking" class="btn-mini-meteran" style="background:#007AFF;color:#fff;font-weight:700;display:none">▶️ Rekam</button>
               <button id="btnSimpanTracking" class="btn-mini-meteran" style="background:#34C759;color:#fff;font-weight:700">💾 Simpan</button>
               <button id="btnResetTracking" class="btn-mini-meteran" title="Reset Garis">🗑️</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating Panel Digitasi Titik / Garis / Poligon + Edit -->
+        <div id="barDigitasiPeta" class="bar-meteran-peta sembunyi">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+            <div style="display:flex;gap:3px;background:#e5e7eb;padding:2px;border-radius:8px">
+              <button id="btnDigitTitik" style="border:none;background:transparent;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;color:var(--teks-2)">📍 Titik</button>
+              <button id="btnDigitGaris" style="border:none;background:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer">✏️ Garis</button>
+              <button id="btnDigitPoligon" style="border:none;background:transparent;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;color:var(--teks-2)">⬛ Poligon</button>
+            </div>
+            <div style="display:flex;gap:4px">
+              <button id="btnUndoDigitasi" class="btn-mini-meteran" title="Hapus Titik Terakhir">↩️ Undo</button>
+              <button id="btnTutupDigitasi" class="btn-mini-meteran tutup" title="Tutup">✕</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div>
+              <div style="display:flex;align-items:baseline;gap:4px">
+                <span style="font-size:11px;font-weight:600;color:var(--teks-2)">Digitasi:</span>
+                <b id="teksJumlahTitikDigitasi" style="font-size:15px;color:#111">(0 titik)</b>
+              </div>
+              <div id="teksStatusDigitasi" style="font-size:10.5px;color:var(--teks-2)">Ketuk peta untuk menambah titik</div>
+            </div>
+            <div style="display:flex;gap:4px">
+              <button id="btnSimpanDigitasi" class="btn-mini-meteran" style="background:#34C759;color:#fff;font-weight:700">💾 Simpan</button>
             </div>
           </div>
         </div>
@@ -955,7 +985,7 @@ try{var _tema=localStorage.getItem('dkpoint_tema')||'flash';document.body.setAtt
    PORTAL DOKUMENTASI
    PWA satu halaman — satu layar aktif dalam satu waktu.
    ======================================================================= */
-const VERSI = '4.5.7';
+const VERSI = '4.6.2';
 if(/DokumentasiApp/.test(navigator.userAgent)) document.documentElement.classList.add('app-native');
 
 /* Mode jalan: 'apk' (wrapper native), 'pwa' (terpasang ke layar utama), atau 'web'. */
@@ -1109,12 +1139,49 @@ async function hapusFoto(id){
 }
 
 /* Akses data spasial KML & Raster lokal pengguna */
-async function ambilSemuaKML(){
+async function ambilSemuaKMLMentah(){
   const d=await buka();
   return new Promise((res,rej)=>{
     const r=d.transaction('peta_kml','readonly').objectStore('peta_kml').getAll();
     r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);
   });
+}
+
+/* Data spasial melekat pada room, bukan pada akun.
+   Data lama yang belum punya kolom room diberi label room yang sedang dibuka
+   satu kali saja, supaya tidak hilang dari pandangan pengguna. */
+async function pastikanRoomSpasial(){
+  const room = (typeof S !== 'undefined' && S && S.room) ? String(S.room).trim().toUpperCase() : '';
+  if (!room) return;
+  if (window._roomSpasialSiap === room) return;
+  const d = await buka();
+  const baca = (toko) => new Promise((res,rej)=>{
+    const r=d.transaction(toko,'readonly').objectStore(toko).getAll();
+    r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);
+  });
+  const tulis = (toko, rec) => new Promise((res,rej)=>{
+    const t=d.transaction(toko,'readwrite'); t.objectStore(toko).put(rec);
+    t.oncomplete=res; t.onerror=()=>rej(t.error);
+  });
+  for (const k of await baca('peta_kml')) {
+    if (!k.room && !k.dariRoom) { k.room = room; await tulis('peta_kml', k); }
+  }
+  for (const r of await baca('peta_raster')) {
+    if (!r.room) { r.room = room; await tulis('peta_raster', r); }
+  }
+  window._roomSpasialSiap = room;
+}
+
+function milikRoomIni(rec){
+  const room = (typeof S !== 'undefined' && S && S.room) ? String(S.room).trim().toUpperCase() : '';
+  if (!room) return true;
+  if (rec && rec.dariRoom) return String(rec.roomAsal || rec.room || room).trim().toUpperCase() === room;
+  return String((rec && rec.room) || room).trim().toUpperCase() === room;
+}
+
+async function ambilSemuaKML(){
+  await pastikanRoomSpasial();
+  return (await ambilSemuaKMLMentah()).filter(milikRoomIni);
 }
 async function simpanKML(rec){
   const d=await buka();
@@ -1133,12 +1200,17 @@ async function hapusKML(id){
   });
 }
 
-async function ambilSemuaRaster(){
+async function ambilSemuaRasterMentah(){
   const d=await buka();
   return new Promise((res,rej)=>{
     const r=d.transaction('peta_raster','readonly').objectStore('peta_raster').getAll();
     r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);
   });
+}
+
+async function ambilSemuaRaster(){
+  await pastikanRoomSpasial();
+  return (await ambilSemuaRasterMentah()).filter(milikRoomIni);
 }
 async function simpanRaster(rec){
   const d=await buka();
@@ -4578,16 +4650,7 @@ $('btnPeta3D').onclick = () => {
     return;
   }
   $('labelPeta3D').textContent = aktif ? '2D' : '3D';
-  if (!aktif && $('labelPetaGyro')) $('labelPetaGyro').textContent = 'Gyro';
-  pesan(aktif ? 'Mode 3D aktif. Geser dua jari untuk memutar.' : 'Kembali ke mode 2D');
-};
-
-$('btnPetaGyro').onclick = async () => {
-  if (!petaAktif || !petaAktif.mode3D) { pesan('Aktifkan mode 3D dulu.'); return; }
-  const aktif = await PETA.gyro3D(petaAktif);
-  if (aktif === null) { pesan('Izin sensor orientasi ditolak atau tidak tersedia.'); return; }
-  $('labelPetaGyro').textContent = aktif ? 'Gyro ✓' : 'Gyro';
-  pesan(aktif ? 'Gyro aktif: peta mengikuti arah HP' : 'Gyro dimatikan');
+  pesan(aktif ? 'Mode 3D aktif. Geser dua jari untuk memutar peta.' : 'Kembali ke mode 2D');
 };
 
 // Popover Menu Alat Peta
@@ -5198,6 +5261,7 @@ $('btnSimpanTracking').onclick = async () => {
   await simpanKML({
     id: 'track_' + Date.now(),
     nama: nama.trim(),
+    room: roomSpasialSekarang(),
     kmlText: kmlContent,
     warna: '#0284c7',
     labelCol: 'name',
@@ -5307,7 +5371,7 @@ async function bukaDialogLapisan(tabAwal = 'daftar') {
     layers.push({
       id: k.id,
       nama: k.nama,
-      tipe: k.id.startsWith('track_') ? 'Track' : 'KML',
+      tipe: k.id.startsWith('track_') ? 'Track' : (k.geo ? 'Digitasi' : 'KML'),
       warna: k.warna || '#2E7D32',
       zIndex: k.zIndex || 10,
       aktif: k.aktif !== false,
@@ -5370,6 +5434,7 @@ async function bukaDialogLapisan(tabAwal = 'daftar') {
                 ${bisaBagi ? `<button class="aksi-layer ${l.bagiRoom ? 'primer' : ''}" onclick="window.toggleBagiRoom('${l.id}')" title="Bagikan lapisan ini ke anggota room">${l.bagiRoom ? '☁️ Dibagi' : '☁️ Bagi'}</button>` : ''}
                 ${isKml ? `<button class="aksi-layer ${l.labelAktif ? 'ok' : 'mati'}" onclick="window.toggleLapisanLabel('${l.id}')" title="Label objek on/off">🏷️</button>` : ''}
                 ${l.tipe === 'Raster' ? `<button class="aksi-layer ingat" onclick="tutupDialog(); mulaiKalibrasiRaster('${l.id}')" title="Kalibrasi sentuh">🎯</button>` : ''}
+                ${l.raw && l.raw.geo ? `<button class="aksi-layer ingat" onclick="tutupDialog(); window.editDigitasi('${l.id}')" title="Edit bentuk & keterangan">✏️</button>` : ''}
                 <button class="aksi-layer primer" onclick="window.zoomKeLapisan('${l.id}', '${l.tipe}')" title="Fokus / zoom">🔍</button>
                 ${l.dariRoom ? '' : `<button class="aksi-layer bahaya" onclick="window.hapusSatuLapisan('${l.id}', '${l.tipe}')" title="Hapus">🗑️</button>`}
               </div>
@@ -5519,6 +5584,7 @@ async function bukaDialogLapisan(tabAwal = 'daftar') {
             await simpanKML({
               id: 'kml_' + Date.now(),
               nama,
+              room: roomSpasialSekarang(),
               kmlText: teks,
               warna: $('inWarnaLayerBaru').value,
               labelCol: $('inLabelColLayerBaru').value,
@@ -5575,6 +5641,7 @@ async function bukaDialogLapisan(tabAwal = 'daftar') {
             await simpanRaster({
               id: idBaru,
               nama,
+              room: roomSpasialSekarang(),
               dataUrl: hasilKompresi.dataUrl,
               bounds,
               opasitas,
@@ -5806,6 +5873,8 @@ async function tarikSpasialRoom(diam){
       await simpanKML({
         id: idLokal,
         nama: l.nama || 'Lapisan Room',
+        room: roomUp,
+        roomAsal: roomUp,
         kmlText: l.kmlText || '',
         warna: l.warna || '#2E7D32',
         labelCol: l.labelCol || 'name',
@@ -6168,6 +6237,163 @@ $('btnPetaFilter').onclick = () => {
 };
 
 /* ---------- PENGELOLAAN DATA SPASIAL (KML LOKAL) ---------- */
+/* ---------- DIGITASI TITIK / GARIS / POLIGON (dengan EDIT) ---------- */
+/* Hasil digitasi disimpan sebagai lapisan KML biasa, ditambah bidang `geo`.
+   Bidang itu dipakai untuk membuka lagi objek tersebut di mode edit:
+   geser titik, tambah titik, hapus titik, dan ubah keterangan. */
+let dig = null;
+
+function roomSpasialSekarang(){
+  const r = (typeof S !== 'undefined' && S && S.room) ? String(S.room).trim().toUpperCase() : '';
+  return r || 'LOKAL';
+}
+
+function kmlDariGeo(nama, ket, geo){
+  const e2 = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  let isi = '';
+  if (geo.tipe === 'titik') {
+    isi = '<Point><coordinates>' + geo.titik[0].lon + ',' + geo.titik[0].lat + ',0</coordinates></Point>';
+  } else if (geo.tipe === 'garis') {
+    isi = '<LineString><tessellate>1</tessellate><coordinates>' +
+      geo.titik.map(p => p.lon + ',' + p.lat + ',0').join(' ') + '</coordinates></LineString>';
+  } else {
+    const ring = geo.titik.concat([geo.titik[0]]).map(p => p.lon + ',' + p.lat + ',0').join(' ');
+    isi = '<Polygon><outerBoundaryIs><LinearRing><coordinates>' + ring +
+      '</coordinates></LinearRing></outerBoundaryIs></Polygon>';
+  }
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>' +
+    '<name>' + e2(nama) + '</name><Placemark><name>' + e2(nama) + '</name>' +
+    '<description>' + e2(ket || '') + '</description>' + isi +
+    '</Placemark></Document></kml>';
+}
+
+function gambarDigitasi(){
+  if (!dig || !petaAktif) return;
+  if (dig.layer) { petaAktif.removeLayer(dig.layer); dig.layer = null; }
+  (dig.penanda || []).forEach(m => petaAktif.removeLayer(m));
+  dig.penanda = [];
+  const w = dig.warna || '#D97706';
+  const ll = dig.titik.map(p => [p.lat, p.lon]);
+  if (!ll.length) return;
+  if (dig.mode === 'titik') {
+    dig.layer = L.circleMarker(ll[0], { radius: 8, color: w, fillColor: w, fillOpacity: .85, weight: 2 });
+  } else if (dig.mode === 'garis' || ll.length < 3) {
+    dig.layer = L.polyline(ll, { color: w, weight: 3, dashArray: dig.mode === 'poligon' ? '6,6' : null });
+  } else {
+    dig.layer = L.polygon(ll, { color: w, weight: 3, fillOpacity: .18 });
+  }
+  petaAktif.addLayer(dig.layer);
+  if (dig.edit) {
+    ll.forEach((p, i) => {
+      const m = L.marker(p, { draggable: true, icon: L.divIcon({ className: '', html: '<div style="width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid ' + w + '"></div>', iconSize: [16,16], iconAnchor: [8,8] }) });
+      m.on('drag', ev => { const q = ev.target.getLatLng(); dig.titik[i] = { lat: q.lat, lon: q.lng }; });
+      m.on('dragend', () => gambarDigitasi());
+      m.addTo(petaAktif);
+      dig.penanda.push(m);
+    });
+  }
+  perbaruiBarDigitasi();
+}
+
+function perbaruiBarDigitasi(){
+  const b = $('barDigitasiPeta');
+  if (!b) return;
+  if (!dig) { b.classList.add('sembunyi'); return; }
+  b.classList.remove('sembunyi');
+  if ($('teksJumlahTitikDigitasi')) $('teksJumlahTitikDigitasi').textContent = '(' + dig.titik.length + ' titik)';
+  if ($('teksStatusDigitasi')) $('teksStatusDigitasi').textContent = dig.edit
+    ? 'Mode edit: geser titik bulat untuk memperbaiki bentuk'
+    : 'Ketuk peta untuk menambah titik';
+  const petaMode = { btnDigitTitik: 'titik', btnDigitGaris: 'garis', btnDigitPoligon: 'poligon' };
+  Object.keys(petaMode).forEach(id => {
+    const el = $(id); if (!el) return;
+    const aktif = dig.mode === petaMode[id];
+    el.style.background = aktif ? '#fff' : 'transparent';
+    el.style.fontWeight = aktif ? '700' : '600';
+    el.style.color = aktif ? '#111' : 'var(--teks-2)';
+  });
+}
+
+function klikDigitasi(e){
+  if (!dig || !e.latlng) return;
+  if (dig.mode === 'titik') dig.titik = [{ lat: e.latlng.lat, lon: e.latlng.lng }];
+  else dig.titik.push({ lat: e.latlng.lat, lon: e.latlng.lng });
+  gambarDigitasi();
+  perbaruiBarDigitasi();
+}
+
+function mulaiDigitasi(mode, muatan){
+  if (!petaAktif) { pesan('Buka Peta Sebaran dulu'); return; }
+  dig = Object.assign({ mode: mode || 'garis', titik: [], edit: false, warna: '#D97706', ket: '' }, muatan || {});
+  petaAktif.off('click', klikDigitasi);
+  petaAktif.on('click', klikDigitasi);
+  petaAktif.getContainer().style.cursor = 'crosshair';
+  gambarDigitasi();
+  perbaruiBarDigitasi();
+}
+
+function tutupDigitasi(){
+  if (petaAktif) {
+    petaAktif.off('click', klikDigitasi);
+    petaAktif.getContainer().style.cursor = '';
+    if (dig && dig.layer) petaAktif.removeLayer(dig.layer);
+    ((dig && dig.penanda) || []).forEach(m => petaAktif.removeLayer(m));
+  }
+  dig = null;
+  perbaruiBarDigitasi();
+}
+
+async function simpanDigitasi(){
+  if (!dig || !dig.titik.length) { pesan('Belum ada titik digitasi'); return; }
+  const min = dig.mode === 'poligon' ? 3 : (dig.mode === 'garis' ? 2 : 1);
+  if (dig.titik.length < min) { pesan('Titik belum cukup untuk bentuk ' + dig.mode); return; }
+  const nama = (prompt('Nama objek digitasi:', dig.nama || ('Digitasi ' + new Date().toLocaleDateString('id-ID'))) || '').trim();
+  if (!nama) return;
+  const ket = prompt('Keterangan objek (boleh kosong):', dig.ket || '') || '';
+  const geo = { tipe: dig.mode, titik: dig.titik.slice() };
+  await simpanKML({
+    id: dig.id || ('digit_' + Date.now()),
+    nama: nama,
+    ket: ket,
+    geo: geo,
+    kmlText: kmlDariGeo(nama, ket, geo),
+    warna: dig.warna || '#D97706',
+    labelCol: 'name',
+    labelAktif: true,
+    aktif: true,
+    room: roomSpasialSekarang(),
+    ts: Date.now()
+  });
+  pesan('Digitasi "' + nama + '" tersimpan di Lapisan');
+  if (petaAktif && dig && dig.layer) petaAktif.removeLayer(dig.layer);
+  tutupDigitasi();
+  await muatSemuaKMLPadaPeta();
+}
+
+window.editDigitasi = async (id) => {
+  const semua = await ambilSemuaKMLMentah();
+  const rec = semua.find(x => x.id === id);
+  if (!rec || !rec.geo) { pesan('Objek ini tidak punya data geometri untuk diedit'); return; }
+  mulaiDigitasi(rec.geo.tipe, {
+    titik: (rec.geo.titik || []).map(p => ({ lat: p.lat, lon: p.lon })),
+    edit: true, id: rec.id, nama: rec.nama, ket: rec.ket || '', warna: rec.warna || '#D97706'
+  });
+  pesan('Mode edit: geser titik bulat, lalu tekan Simpan');
+};
+
+if ($('alatItemDigitasi')) {
+  $('alatItemDigitasi').onclick = () => {
+    if ($('popoverAlatPeta')) $('popoverAlatPeta').classList.add('sembunyi');
+    mulaiDigitasi('garis');
+  };
+}
+$('btnDigitTitik').onclick = () => { if (!dig) mulaiDigitasi('titik'); else { dig.mode = 'titik'; if (dig.titik.length > 1) dig.titik = [dig.titik[dig.titik.length - 1]]; gambarDigitasi(); perbaruiBarDigitasi(); } };
+$('btnDigitGaris').onclick = () => { if (!dig) mulaiDigitasi('garis'); else { dig.mode = 'garis'; gambarDigitasi(); perbaruiBarDigitasi(); } };
+$('btnDigitPoligon').onclick = () => { if (!dig) mulaiDigitasi('poligon'); else { dig.mode = 'poligon'; gambarDigitasi(); perbaruiBarDigitasi(); } };
+$('btnUndoDigitasi').onclick = () => { if (!dig) return; dig.titik.pop(); gambarDigitasi(); perbaruiBarDigitasi(); };
+$('btnTutupDigitasi').onclick = () => tutupDigitasi();
+$('btnSimpanDigitasi').onclick = () => simpanDigitasi();
+
 async function muatSemuaKMLPadaPeta(peta = petaAktif){
   if (!peta || !peta.lapisKML) return;
   peta.lapisKML.clearLayers();
@@ -6253,6 +6479,7 @@ async function bukaDialogKML(){
     await simpanKML({
       id: 'kml_' + Date.now(),
       nama,
+      room: roomSpasialSekarang(),
       kmlText: teks,
       warna,
       labelCol: $('inLabelCol').value,

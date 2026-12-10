@@ -532,6 +532,7 @@ function gambarRoom(){
       <div class="link-undangan">
         <input readonly value="${esc(linkLengkap(r))}" id="tautan${i}">
         <button class="kecil" data-salin="tautan${i}">Salin</button>
+        <button class="kecil" data-wa="${i}">WhatsApp</button>
       </div>
       <p class="catatan" style="margin-top:6px">Link ini sudah membawa alamat server — petugas
         cukup membukanya sekali di HP, tidak perlu mengisi apa pun di menu Setelan.</p>
@@ -545,6 +546,13 @@ function gambarRoom(){
       </div>
     </div>`).join('');
 
+  // Kirim undangan lewat WhatsApp langsung (tanpa bergantung pada lembar Bagikan HP).
+  $('isiRoom').querySelectorAll('[data-wa]').forEach(b=> b.onclick=()=>{
+    const r = A.rooms[b.dataset.wa];
+    if(!r) return;
+    const teks = 'Undangan room ' + r.nama + '\n\nBuka tautan ini untuk bergabung:\n' + linkLengkap(r);
+    window.open('https://wa.me/?text=' + encodeURIComponent(teks), '_blank');
+  });
   $('isiRoom').querySelectorAll('[data-salin]').forEach(b=> b.onclick=()=>{
     const el = $(b.dataset.salin); el.select();
     navigator.clipboard.writeText(el.value)
@@ -585,7 +593,13 @@ function gambarRoom(){
       }
       await navigator.clipboard.writeText(teks);
       kabar('Perangkat ini tidak bisa membagikan gambar. Link disalin.');
-    }catch(e){ if(e && e.name !== 'AbortError') kabar('Gagal membagikan: ' + e.message, true); }
+    }catch(e){
+      if(e && e.name === 'AbortError') return;
+      // Lembar Bagikan gagal (umum di WebView/APK): buka WhatsApp langsung dengan link undangan.
+      try{ await navigator.clipboard.writeText(teks); }catch(_){}
+      window.open('https://wa.me/?text=' + encodeURIComponent('Undangan room ' + r.nama + '\n\nBuka tautan ini untuk bergabung:\n' + teks), '_blank');
+      kabar('Gambar tidak bisa dibagikan. Link undangan dibuka di WhatsApp.');
+    }
   });
   $('isiRoom').querySelectorAll('[data-aksi]').forEach(b=> b.onclick=async ()=>{
     const perintah=b.dataset.aksi, nama=b.dataset.room;
