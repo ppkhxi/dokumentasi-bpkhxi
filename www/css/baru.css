@@ -1043,3 +1043,16 @@ body.ui-baru .makior-input-wrap{position:relative!important;display:block!import
 body.ui-baru .makior-input-wrap .makior-input-ic{position:absolute!important;left:12px!important;top:50%!important;transform:translateY(-50%)!important;width:16px!important;height:16px!important;margin:0!important;pointer-events:none;display:flex!important;align-items:center;justify-content:center;z-index:1}
 body.ui-baru .makior-input-wrap .makior-input-ic svg{width:16px!important;height:16px!important}
 body.ui-baru #inCatatanKamera{padding-left:38px!important;box-sizing:border-box!important;width:100%!important}
+/* Tabel Rekap: tabel murni potret (4.23.0) */
+body.ui-baru .tabel-rekap-wadah{background:#fff!important;border:1px solid #D5DEEA!important;border-radius:10px!important;overflow:hidden!important}
+body.ui-baru .tabel-rekap{min-width:0!important;max-width:100%!important;width:100%!important;border-collapse:collapse!important;table-layout:fixed!important;font-size:11px!important;line-height:1.35!important;color:#0F2A44!important}
+body.ui-baru .tabel-rekap th{text-transform:none!important;letter-spacing:0!important;white-space:normal!important;background:#0F2A44!important;color:#fff!important;font-weight:600!important;font-size:10.5px!important;text-align:left!important;padding:7px 5px!important;border-right:1px solid rgba(255,255,255,.15)!important}
+body.ui-baru .tabel-rekap td{white-space:normal!important;padding:6px 5px!important;border-top:1px solid #E1E7EF!important;border-right:1px solid #E1E7EF!important;vertical-align:top!important;word-break:break-word!important;overflow-wrap:anywhere!important}
+body.ui-baru .tabel-rekap th:last-child,body.ui-baru .tabel-rekap td:last-child{border-right:0!important}
+body.ui-baru .tabel-rekap tbody tr:nth-child(even) td{background:#F7F9FC!important}
+body.ui-baru .tabel-rekap tbody tr:active td{background:#E6EEF8!important}
+body.ui-baru .tabel-rekap .tr-no{text-align:center!important;color:#5B6B80!important}
+body.ui-baru .tabel-rekap .tr-koord{font-variant-numeric:tabular-nums!important;font-size:10.5px!important}
+body.ui-baru .tabel-rekap-kaki{font-size:10.5px!important;color:#64748B!important;text-align:right!important;margin:8px 2px 0!important}
+body.ui-baru .tabel-rekap .tr-waktu{font-variant-numeric:tabular-nums!important}
+body.ui-baru .tabel-rekap .tr-waktu{white-space:nowrap!important;font-size:10.5px!important;overflow-wrap:normal!important;word-break:normal!important}
