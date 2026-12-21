@@ -33,6 +33,13 @@ class WidgetCapture : AppWidgetProvider() {
         private val ID_BARIS = intArrayOf(R.id.wvR1, R.id.wvR2, R.id.wvR3)
         private val ID_NAMA = intArrayOf(R.id.wvR1Nama, R.id.wvR2Nama, R.id.wvR3Nama)
         private val ID_AKSI = intArrayOf(R.id.wvR1Aksi, R.id.wvR2Aksi, R.id.wvR3Aksi)
+        private val ID_BUKA = intArrayOf(R.id.wvR1Buka, R.id.wvR2Buka, R.id.wvR3Buka)
+        private val ID_DOT = intArrayOf(R.id.wvR1Dot, R.id.wvR2Dot, R.id.wvR3Dot)
+        private val ID_STATUS = intArrayOf(R.id.wvR1Status, R.id.wvR2Status, R.id.wvR3Status)
+        private val ID_SUB = intArrayOf(R.id.wvR1Sub, R.id.wvR2Sub, R.id.wvR3Sub)
+
+        /** Room yang sedang disiapkan kanalnya dari widget (untuk status "Menyambung…" di barisnya). */
+        @Volatile var roomPindah: String? = null
 
         /** Pesan singkat di widget saat pindah room (mis. galat jaringan). */
         @Volatile var pesanPindah: String? = null
@@ -69,6 +76,7 @@ class WidgetCapture : AppWidgetProvider() {
             // Room aktif (disimpan saat layanan PTT dimulai dari aplikasi).
             val room = PttConfig.room(ctx)
             rv.setTextViewText(R.id.wvRoom, if (room.isBlank()) "Belum ada room" else room)
+            rv.setTextViewText(R.id.wvPttNama, if (room.isBlank()) "WALKIE-TALKIE" else "ROOM ${PttConfig.rapikanRoom(room)} · AKTIF")
 
             // Aksi cepat.
             rv.setOnClickPendingIntent(R.id.wvVideo, aksi(ctx, MainActivity.AKSI_VIDEO, REQ_VIDEO))
@@ -173,14 +181,26 @@ class WidgetCapture : AppWidgetProvider() {
             rv.setOnClickPendingIntent(R.id.wvTambahRoom, atur)
             val aktif = PttConfig.rapikanRoom(room)
             val lain = PttConfig.roomWidget(ctx).filter { it != aktif }
+            val jalan = state.running && !state.paused
             for (i in 0 until 3) {
                 val r = lain.getOrNull(i)
                 if (r == null) { rv.setViewVisibility(ID_BARIS[i], android.view.View.GONE); continue }
                 rv.setViewVisibility(ID_BARIS[i], android.view.View.VISIBLE)
-                rv.setTextViewText(ID_NAMA[i], r)
-                rv.setOnClickPendingIntent(ID_NAMA[i], atur)
-                val jalan = state.running && !state.paused
-                rv.setTextViewText(ID_AKSI[i], if (jalan) "BICARA" else "BUKA")
+                rv.setTextViewText(ID_NAMA[i], "ROOM $r")
+                rv.setOnClickPendingIntent(ID_BUKA[i], atur)
+                val disiapkan = roomPindah == r
+                val (st, sb) = when {
+                    disiapkan -> "Menyambung…" to "Menyiapkan kanal suara room ini"
+                    !state.running -> "PTT belum aktif" to "Buka aplikasi untuk menyalakan"
+                    state.paused -> "PTT dijeda" to "Buka aplikasi untuk melanjutkan"
+                    else -> "Siaga" to "Ketuk BICARA untuk bicara di room ini"
+                }
+                rv.setTextViewText(ID_STATUS[i], st)
+                rv.setTextViewText(ID_SUB[i], sb)
+                rv.setImageViewResource(ID_DOT[i], when { disiapkan -> R.drawable.widget_dot_amber; jalan -> R.drawable.widget_dot_green; else -> R.drawable.widget_dot_gray })
+                rv.setTextViewText(ID_AKSI[i], if (disiapkan) "..." else if (jalan) "BICARA" else "BUKA")
+                rv.setInt(ID_AKSI[i], "setBackgroundResource", when { disiapkan -> R.drawable.widget_bg_talk_wait; jalan -> R.drawable.widget_bg_talk; else -> R.drawable.widget_bg_talk_muted })
+                rv.setTextColor(ID_AKSI[i], if (disiapkan) Color.parseColor("#3B2503") else if (jalan) Color.WHITE else Color.parseColor("#E2EAF4"))
                 val niat = if (jalan) PendingIntent.getBroadcast(ctx, REQ_PINDAH + i,
                     Intent(ctx, WidgetCapture::class.java).setAction(ACTION_PINDAH).putExtra(EXTRA_ROOM, r), bendera())
                 else buka
@@ -229,6 +249,7 @@ class WidgetCapture : AppWidgetProvider() {
             val app = context.applicationContext
             val tunda = goAsync()
             pesanPindah = "Menyiapkan kanal $room…"
+            roomPindah = PttConfig.rapikanRoom(room)
             refreshAll(app)
             Thread {
                 try {
@@ -244,6 +265,7 @@ class WidgetCapture : AppWidgetProvider() {
                 } catch (e: Exception) {
                     pesanPindah = "Gagal pindah ke $room: ${e.message ?: "jaringan"}"
                 } finally {
+                    roomPindah = null
                     refreshAll(app)
                     tunda.finish()
                 }

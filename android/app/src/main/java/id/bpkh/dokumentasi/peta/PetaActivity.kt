@@ -196,6 +196,7 @@ const val GARIS = 0xFFE4E8EF.toInt()
 const val OK = 0xFF1E8E3E.toInt()
 const val WARN = 0xFFE37400.toInt()
 const val BAD = 0xFFD93025.toInt()
+const val EKOR_DETIK = 60                 // panjang jejak gerak memudar (detik)
 const val TINGGI_LACI = 64                 // tinggi bilah menu bawah (dp), sama dengan navbar dkpoint
 const val SNAP = 0xFFE91E63.toInt()
 const val FOTO = 0xFF7B1FA2.toInt()
@@ -1123,6 +1124,15 @@ class PetaActivity : Activity() {
         petaKerja.clear(); petaKerja += db.petaKerja(room)
         petaKerja.forEach { gambarPetaKerja(it) }
         lapisan = db.lapisan(room); objek.clear()
+        lapisan.forEach { l ->                                   // Kondisi tidak lagi wajib + pilihan "Lainnya"
+            var ubah = false
+            l.kolom = l.kolom.map { k ->
+                if (k.tipe == "pilihan" && k.nama.trim().equals("kondisi", true) && (k.wajib || "Lainnya" !in k.opsi)) {
+                    ubah = true; k.copy(wajib = false, opsi = if ("Lainnya" in k.opsi) k.opsi else k.opsi + "Lainnya")
+                } else k
+            }
+            if (ubah) db.simpanLapisan(l)
+        }
         lapisan.forEach { objek[it.id] = db.objek(it.id); gambarLapisan(it) }
 
         // foto geotag (cluster)
@@ -1152,6 +1162,11 @@ class PetaActivity : Activity() {
             PF.textColor(INK), PF.textHaloColor(Color.WHITE), PF.textHaloWidth(2.2f),
             PF.textOffset(Expression.switchCase(Expression.eq(Expression.get("v"), true), Expression.literal(arrayOf(0f, -1.3f)), Expression.literal(arrayOf(0f, 0f)))),
             PF.textAllowOverlap(true), PF.textIgnorePlacement(true)))
+        s.addSource(GeoJsonSource("ekor"))                       // jejak gerak 60 detik terakhir, memudar
+        s.addLayer(LineLayer("ekor-line", "ekor").withProperties(
+            PF.lineColor(PRI), PF.lineWidth(4f), PF.lineCap(Property.LINE_CAP_ROUND), PF.lineJoin(Property.LINE_JOIN_ROUND),
+            PF.lineOpacity(Expression.interpolate(Expression.linear(), Expression.get("umur"),
+                Expression.stop(0, 0.85f), Expression.stop(EKOR_DETIK * 0.5, 0.5f), Expression.stop(EKOR_DETIK, 0f)))))
         s.addLayer(LineLayer("jejak-line", "jejak").withProperties(PF.lineColor(BAD), PF.lineWidth(4f), PF.lineCap(Property.LINE_CAP_ROUND)))
         s.addLayer(LineLayer("nav-line", "nav").withProperties(PF.lineColor(PRI), PF.lineWidth(2.5f), PF.lineDasharray(arrayOf(2f, 2f))))
         gambarDraft(); gambarJejak()
@@ -1163,15 +1178,19 @@ class PetaActivity : Activity() {
         val m = map ?: return; val s = gaya ?: return
         if (!punyaLokasi() || !s.isFullyLoaded) return
         val lc = m.locationComponent
-        if (!lc.isLocationComponentActivated) lc.activateLocationComponent(LocationComponentActivationOptions.builder(this, s).build())
+        // Titik biru diberi makan dari GPS yang sama dengan chip GNSS (bukan lokasi jaringan/Wi-Fi bawaan MapLibre)
+        if (!lc.isLocationComponentActivated) lc.activateLocationComponent(
+            LocationComponentActivationOptions.builder(this, s).useDefaultLocationEngine(false).build())
+        lc.locationEngine = null
         lc.isLocationComponentEnabled = true
+        lokasiTerakhir?.let { try { lc.forceLocationUpdate(it) } catch (_: Exception) {} }
         lc.renderMode = RenderMode.COMPASS                     // titik biru + arah + lingkaran akurasi
     }
 
     @Suppress("MissingPermission")
     private fun posisiSaya(): Location? {
         val m = map ?: return lokasiTerakhir
-        return try { if (m.locationComponent.isLocationComponentActivated) m.locationComponent.lastKnownLocation ?: lokasiTerakhir else lokasiTerakhir } catch (e: Exception) { lokasiTerakhir }
+        return lokasiTerakhir ?: try { if (m.locationComponent.isLocationComponentActivated) m.locationComponent.lastKnownLocation else null } catch (e: Exception) { null }
     }
 
     private fun keLokasiSaya() {
@@ -1438,6 +1457,7 @@ class PetaActivity : Activity() {
             when (k.tipe) {
                 "pilihan" -> {
                     val rg = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+                    var terpilih = -1                                     // ketuk lagi pilihan yang sama = kosongkan
                     k.opsi.forEachIndexed { i, op ->
                         rg.addView(RadioButton(this).apply {
                             id = View.generateViewId(); text = op; buttonDrawable = null; gravity = Gravity.CENTER; minHeight = dp(48)
@@ -1445,6 +1465,8 @@ class PetaActivity : Activity() {
                             background = latar(Color.WHITE, 12, 2, PAL[i % PAL.size])
                             setOnCheckedChangeListener { v, c -> v.background = latar(if (c) PAL[i % PAL.size] else Color.WHITE, 12, 2, PAL[i % PAL.size]); (v as TextView).setTextColor(if (c) Color.WHITE else INK) }
                             isChecked = dasar.optString(k.k) == op
+                            if (isChecked) terpilih = id
+                            setOnClickListener { v -> if (terpilih == v.id) { rg.clearCheck(); terpilih = -1 } else terpilih = v.id }
                         }, RadioGroup.LayoutParams(-2, -2).apply { setMargins(0, 0, dp(8), 0) })
                     }
                     isi.addView(HorizontalScrollView(this).apply { addView(rg) })
@@ -1790,9 +1812,14 @@ class PetaActivity : Activity() {
 
     private var gnssJalan = false
     private val dengarLokGnss = LocationListener { loc ->
-        lokasiTerakhir = loc
-        geserTitikSaya(loc)
         gnss.waktuLokasi = System.currentTimeMillis(); gnss.akurasi = loc.accuracy
+        val lama = lokasiTerakhir
+        // Tolak lonjakan: fix buruk (>50 m) bila 15 detik terakhir ada fix yang jauh lebih baik
+        if (lama != null && loc.accuracy > 50 && lama.accuracy < loc.accuracy / 2 && loc.time - lama.time < 15_000) return@LocationListener
+        lokasiTerakhir = loc
+        try { map?.locationComponent?.takeIf { it.isLocationComponentActivated }?.forceLocationUpdate(loc) } catch (_: Exception) {}
+        tambahEkor(loc)
+        geserTitikSaya(loc)
         gnss.akurasiV = if (Build.VERSION.SDK_INT >= 26 && loc.hasVerticalAccuracy()) loc.verticalAccuracyMeters else Float.NaN
     }
     private val dengarStatus = object : GnssStatus.Callback() {
@@ -1812,7 +1839,31 @@ class PetaActivity : Activity() {
     }
     private val dengarNmea = OnNmeaMessageListener { pesan, _ -> Nmea.baca(pesan, gnss) }
     private val detakGnss = object : Runnable {
-        override fun run() { perbaruiChipGnss(); ui.postDelayed(this, 1000) }
+        override fun run() { perbaruiChipGnss(); gambarEkor(); ui.postDelayed(this, 1000) }
+    }
+
+    /* Jejak gerak memudar (ala AlpineQuest): titik GPS 60 detik terakhir, makin lama makin transparan, lalu hilang. */
+    private val ekor = ArrayDeque<DoubleArray>()              // [lon, lat, waktu ms]
+
+    private fun tambahEkor(loc: Location) {
+        if (loc.accuracy > 30) return                              // titik kasar tidak digambar
+        val t = System.currentTimeMillis()
+        ekor.lastOrNull()?.let { if (Geo.jarak(it[1], it[0], loc.latitude, loc.longitude) < 1.5) return }
+        ekor.addLast(doubleArrayOf(loc.longitude, loc.latitude, t.toDouble()))
+        gambarEkor()
+    }
+
+    private fun gambarEkor() {
+        val s = gaya ?: return
+        val now = System.currentTimeMillis()
+        while (ekor.isNotEmpty() && now - ekor.first()[2] > EKOR_DETIK * 1000) ekor.removeFirst()
+        val f = mutableListOf<Feature>()
+        val a = ekor.toList()
+        for (i in 1 until a.size) {
+            val g = LineString.fromLngLats(listOf(Point.fromLngLat(a[i - 1][0], a[i - 1][1]), Point.fromLngLat(a[i][0], a[i][1])))
+            f += Feature.fromGeometry(g).apply { addNumberProperty("umur", (now - a[i - 1][2]) / 1000.0) }
+        }
+        try { s.getSourceAs<GeoJsonSource>("ekor")?.setGeoJson(FeatureCollection.fromFeatures(f)) } catch (_: Exception) {}
     }
 
     @Suppress("MissingPermission", "DEPRECATION")
@@ -2262,7 +2313,7 @@ class PetaActivity : Activity() {
     /**
      * Buat lapisan baru. Kolom ditulis satu per baris:  nama | tipe | wajib | opsi1,opsi2
      * contoh:  Nomor patok | teks | wajib
-     *          Kondisi | pilihan | wajib | Baik,Rusak,Hilang
+     *          Kondisi | pilihan | | Baik,Rusak,Hilang,Lainnya
      *          Foto | foto
      */
     private fun buatLapisan(jenisTetap: String? = null, selesai: (Lapisan) -> Unit) {
@@ -2278,7 +2329,7 @@ class PetaActivity : Activity() {
         isi.addView(swRoom, lp(atas = 10))
         isi.addView(teks("Kolom atribut — satu per baris:\nnama | tipe(teks/angka/pilihan/foto) | wajib | opsi1,opsi2", 12f, T2), lp(atas = 10))
         val eKolom = EditText(this).apply {
-            setText("Nama | teks | wajib\nKondisi | pilihan | wajib | Baik,Rusak,Hilang\nKeterangan | teks\nFoto | foto")
+            setText("Nama | teks | wajib\nKondisi | pilihan | | Baik,Rusak,Hilang,Lainnya\nKeterangan | teks\nFoto | foto")
             minLines = 4; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE; typeface = Typeface.MONOSPACE; textSize = 13f
         }
         isi.addView(eKolom)

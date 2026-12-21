@@ -128,10 +128,12 @@
                         android:src="@drawable/widget_dot_gray" />
 
                     <TextView
+                        android:id="@+id/wvPttNama"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:ellipsize="end"
                         android:includeFontPadding="false"
-                        android:letterSpacing="0.12"
+                        android:letterSpacing="0.08"
                         android:singleLine="true"
                         android:text="WALKIE-TALKIE"
                         android:textColor="#8CD3F8"
@@ -263,7 +265,7 @@
                 android:includeFontPadding="false"
                 android:letterSpacing="0.11"
                 android:singleLine="true"
-                android:text="ROOM PTT LAIN"
+                android:text="ROOM PTT LAINNYA"
                 android:textColor="#64748B"
                 android:textSize="8.5sp"
                 android:textStyle="bold" />
@@ -284,142 +286,277 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <!-- Room 2: panel sama dengan room 1 -->
         <LinearLayout
             android:id="@+id/wvR1"
             android:layout_width="match_parent"
-            android:layout_height="34dp"
-            android:layout_marginTop="5dp"
-            android:background="@drawable/widget_bg_btn_soft"
+            android:layout_height="60dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/widget_bg_ptt_panel"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingEnd="4dp"
+            android:padding="8dp"
             android:visibility="gone">
-
-            <TextView
-                android:id="@+id/wvR1Nama"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:clickable="true"
-                android:ellipsize="end"
-                android:gravity="center_vertical"
-                android:includeFontPadding="false"
-                android:singleLine="true"
-                android:text="Room"
-                android:textColor="#0F2A44"
-                android:textSize="12sp"
-                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/wvR1Aksi"
-                android:layout_width="wrap_content"
-                android:layout_height="26dp"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/widget_bg_btn_blue"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/widget_bg_talk"
                 android:clickable="true"
+                android:contentDescription="Tombol bicara room 2"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:minWidth="74dp"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:singleLine="true"
                 android:text="BICARA"
                 android:textColor="#FFFFFF"
-                android:textSize="10.5sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/wvR1Buka"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="11dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/wvR1Dot"
+                        android:layout_width="7dp"
+                        android:layout_height="7dp"
+                        android:layout_marginEnd="5dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/widget_dot_gray" />
+
+                    <TextView
+                        android:id="@+id/wvR1Nama"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.08"
+                        android:singleLine="true"
+                        android:text="ROOM"
+                        android:textColor="#8CD3F8"
+                        android:textSize="9sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/wvR1Status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:text="Siaga"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/wvR1Sub"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:text="Ketuk BICARA untuk bicara di room ini"
+                    android:textColor="#B9D7EA"
+                    android:textSize="9.5sp" />
+            </LinearLayout>
         </LinearLayout>
 
+        <!-- Room 3: panel sama dengan room 1 -->
         <LinearLayout
             android:id="@+id/wvR2"
             android:layout_width="match_parent"
-            android:layout_height="34dp"
-            android:layout_marginTop="5dp"
-            android:background="@drawable/widget_bg_btn_soft"
+            android:layout_height="60dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/widget_bg_ptt_panel"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingEnd="4dp"
+            android:padding="8dp"
             android:visibility="gone">
-
-            <TextView
-                android:id="@+id/wvR2Nama"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:clickable="true"
-                android:ellipsize="end"
-                android:gravity="center_vertical"
-                android:includeFontPadding="false"
-                android:singleLine="true"
-                android:text="Room"
-                android:textColor="#0F2A44"
-                android:textSize="12sp"
-                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/wvR2Aksi"
-                android:layout_width="wrap_content"
-                android:layout_height="26dp"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/widget_bg_btn_blue"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/widget_bg_talk"
                 android:clickable="true"
+                android:contentDescription="Tombol bicara room 3"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:minWidth="74dp"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:singleLine="true"
                 android:text="BICARA"
                 android:textColor="#FFFFFF"
-                android:textSize="10.5sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/wvR2Buka"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="11dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/wvR2Dot"
+                        android:layout_width="7dp"
+                        android:layout_height="7dp"
+                        android:layout_marginEnd="5dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/widget_dot_gray" />
+
+                    <TextView
+                        android:id="@+id/wvR2Nama"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.08"
+                        android:singleLine="true"
+                        android:text="ROOM"
+                        android:textColor="#8CD3F8"
+                        android:textSize="9sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/wvR2Status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:text="Siaga"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/wvR2Sub"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:text="Ketuk BICARA untuk bicara di room ini"
+                    android:textColor="#B9D7EA"
+                    android:textSize="9.5sp" />
+            </LinearLayout>
         </LinearLayout>
 
+        <!-- Room 4: panel sama dengan room 1 -->
         <LinearLayout
             android:id="@+id/wvR3"
             android:layout_width="match_parent"
-            android:layout_height="34dp"
-            android:layout_marginTop="5dp"
-            android:background="@drawable/widget_bg_btn_soft"
+            android:layout_height="60dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/widget_bg_ptt_panel"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingEnd="4dp"
+            android:padding="8dp"
             android:visibility="gone">
 
             <TextView
-                android:id="@+id/wvR3Nama"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:clickable="true"
-                android:ellipsize="end"
-                android:gravity="center_vertical"
-                android:includeFontPadding="false"
-                android:singleLine="true"
-                android:text="Room"
-                android:textColor="#0F2A44"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
                 android:id="@+id/wvR3Aksi"
-                android:layout_width="wrap_content"
-                android:layout_height="26dp"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/widget_bg_btn_blue"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/widget_bg_talk"
                 android:clickable="true"
+                android:contentDescription="Tombol bicara room 4"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:minWidth="74dp"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:singleLine="true"
                 android:text="BICARA"
                 android:textColor="#FFFFFF"
-                android:textSize="10.5sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/wvR3Buka"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="11dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/wvR3Dot"
+                        android:layout_width="7dp"
+                        android:layout_height="7dp"
+                        android:layout_marginEnd="5dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/widget_dot_gray" />
+
+                    <TextView
+                        android:id="@+id/wvR3Nama"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.08"
+                        android:singleLine="true"
+                        android:text="ROOM"
+                        android:textColor="#8CD3F8"
+                        android:textSize="9sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/wvR3Status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:text="Siaga"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/wvR3Sub"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:text="Ketuk BICARA untuk bicara di room ini"
+                    android:textColor="#B9D7EA"
+                    android:textSize="9.5sp" />
+            </LinearLayout>
         </LinearLayout>
 
         <TextView
