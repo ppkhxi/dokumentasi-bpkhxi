@@ -21,7 +21,8 @@ object PttConfig {
             .putString("server", server.trim().trimEnd('/'))
             .putString("code", normalizeCode(code))
             .putString("name", name.filter { it >= ' ' }.trim().take(24))
-            .apply()        simpanKanal(ctx, room(ctx), server, code)   // room disimpan aplikasi lebih dulu (pttRoom)
+            .apply()
+        simpanKanal(ctx, room(ctx), server, code)   // room disimpan aplikasi lebih dulu (pttRoom)
     }
 
     fun server(ctx: Context) = p(ctx).getString("server", "").orEmpty()
