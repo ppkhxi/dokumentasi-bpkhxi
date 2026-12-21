@@ -20,6 +20,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import id.bpkh.dokumentasi.ptt.PttConfig
 import id.bpkh.dokumentasi.ptt.PttService
 import java.io.File
 import java.net.HttpURLConnection
@@ -44,6 +45,7 @@ class MainActivity : Activity() {
         const val EXTRA_AKSI = "aksi_widget"
         const val AKSI_VIDEO = "video"
         const val AKSI_FOTO = "foto"
+        const val AKSI_PTT = "ptt"
     }
 
     /** Satu klip video hasil kamera HP yang siap dibaca halaman web. */
@@ -225,6 +227,7 @@ class MainActivity : Activity() {
         val js = when (aksi) {
             AKSI_VIDEO -> "if(typeof rekamKameraHp==='function')rekamKameraHp()"
             AKSI_FOTO -> "if(typeof ke==='function')ke('kamera')"
+            AKSI_PTT -> "if(typeof ke==='function')ke('ptt')"
             else -> return
         }
         web.postDelayed({
@@ -533,6 +536,15 @@ class MainActivity : Activity() {
             }
         }
 
+        /** Simpan nama room aktif agar widget menampilkan room yang benar. */
+        @JavascriptInterface
+        fun pttRoom(room: String) {
+            try {
+                PttConfig.saveRoom(this@MainActivity, room)
+                WidgetCapture.refreshAll(this@MainActivity)
+            } catch (_: Exception) {}
+        }
+
         /** Sambungkan layanan PTT ke kanal room. Dipanggil saat aplikasi terlihat. */
         @JavascriptInterface
         fun pttMulai(server: String, code: String, nama: String): Boolean {
@@ -544,6 +556,7 @@ class MainActivity : Activity() {
             }
             return try {
                 PttService.connect(this@MainActivity, server, code, nama)
+                WidgetCapture.refreshAll(this@MainActivity)
                 true
             } catch (e: Exception) { false }
         }

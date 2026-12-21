@@ -3,45 +3,184 @@ package id.bpkh.dokumentasi
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.widget.RemoteViews
+import id.bpkh.dokumentasi.ptt.PttConfig
+import id.bpkh.dokumentasi.ptt.PttService
+import id.bpkh.dokumentasi.ptt.PttState
 
 /**
- * Widget layar utama DKPoint: pintasan Capture Video, Capture Foto, dan portal spacedkpoint.
- * Tombol Video/Foto membuka MainActivity lalu memicu aksi di halaman web setelah selesai dimuat;
- * tombol Portal membuka peramban.
+ * Widget layar utama DKPoint: Walkie-Talkie per room, Capture Video, Capture Foto, dan portal spacedkpoint.
+ *
+ * Tombol PTT di widget:
+ *  - Saat layanan PTT aktif: sekali ketuk mulai bicara, ketuk lagi berhenti (atau batalkan giliran).
+ *  - Saat layanan belum aktif: membuka layar Walkie-Talkie di aplikasi.
+ *  - Bagian status/room juga membuka layar Walkie-Talkie.
+ * Status widget diperbarui otomatis oleh PttService setiap keadaan PTT berubah.
  */
 class WidgetCapture : AppWidgetProvider() {
 
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val tampilan = tampilan(context)
-        ids.forEach { id -> manager.updateAppWidget(id, tampilan) }
-    }
+    companion object {
+        const val ACTION_PTT = "id.bpkh.dokumentasi.action.WIDGET_PTT"
+        private const val REQ_VIDEO = 101
+        private const val REQ_FOTO = 102
+        private const val REQ_PORTAL = 103
+        private const val REQ_OPEN_PTT = 104
+        private const val REQ_TOGGLE_PTT = 201
 
-    private fun tampilan(ctx: Context): RemoteViews {
-        val rv = RemoteViews(ctx.packageName, R.layout.widget_capture)
-        rv.setOnClickPendingIntent(R.id.wvVideo, aksi(ctx, MainActivity.AKSI_VIDEO, 101))
-        rv.setOnClickPendingIntent(R.id.wvFoto, aksi(ctx, MainActivity.AKSI_FOTO, 102))
-        val portal = PendingIntent.getActivity(
-            ctx, 103,
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://spacedkpoint.pages.dev"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        rv.setOnClickPendingIntent(R.id.wvPortal, portal)
-        return rv
-    }
-
-    private fun aksi(ctx: Context, aksi: String, kode: Int): PendingIntent {
-        val niat = Intent(ctx, MainActivity::class.java).apply {
-            putExtra(MainActivity.EXTRA_AKSI, aksi)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        /** Perbarui semua widget di layar utama dengan keadaan PTT terbaru. */
+        fun refreshAll(ctx: Context, state: PttState = PttService.state.value) {
+            try {
+                val mgr = AppWidgetManager.getInstance(ctx)
+                val ids = mgr.getAppWidgetIds(ComponentName(ctx, WidgetCapture::class.java))
+                if (ids.isEmpty()) return
+                val app = ctx.applicationContext
+                ids.forEach { id -> mgr.updateAppWidget(id, tampilan(app, state)) }
+            } catch (_: Exception) { }
         }
-        return PendingIntent.getActivity(
-            ctx, kode, niat,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+
+        private fun bendera(): Int = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+
+        private fun bukaPtt(ctx: Context): PendingIntent {
+            val niat = Intent(ctx, MainActivity::class.java).apply {
+                putExtra(MainActivity.EXTRA_AKSI, MainActivity.AKSI_PTT)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            return PendingIntent.getActivity(ctx, REQ_OPEN_PTT, niat, bendera())
+        }
+
+        private fun tampilan(ctx: Context, state: PttState): RemoteViews {
+            val rv = RemoteViews(ctx.packageName, R.layout.widget_capture)
+
+            // Room aktif (disimpan saat layanan PTT dimulai dari aplikasi).
+            val room = PttConfig.room(ctx)
+            rv.setTextViewText(R.id.wvRoom, if (room.isBlank()) "Belum ada room" else room)
+
+            // Aksi cepat.
+            rv.setOnClickPendingIntent(R.id.wvVideo, aksi(ctx, MainActivity.AKSI_VIDEO, REQ_VIDEO))
+            rv.setOnClickPendingIntent(R.id.wvFoto, aksi(ctx, MainActivity.AKSI_FOTO, REQ_FOTO))
+            val portal = PendingIntent.getActivity(
+                ctx, REQ_PORTAL,
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://spacedkpoint.pages.dev"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                bendera()
+            )
+            rv.setOnClickPendingIntent(R.id.wvPortal, portal)
+
+            // Status PTT.
+            val buka = bukaPtt(ctx)
+            rv.setOnClickPendingIntent(R.id.wvPttBuka, buka)
+            rv.setOnClickPendingIntent(R.id.wvRoom, buka)
+
+            var status = "PTT belum aktif"
+            var sub = "Ketuk untuk membuka Walkie-Talkie"
+            var label = "BUKA"
+            var latar = R.drawable.widget_bg_talk
+            var titik = R.drawable.widget_dot_gray
+            var warnaTeks = Color.WHITE
+            val talker = state.talker
+
+            when {
+                state.meTalking -> {
+                    status = "Anda sedang bicara"
+                    sub = "Ketuk STOP untuk mengakhiri"
+                    label = "STOP"
+                    latar = R.drawable.widget_bg_talk_on
+                    titik = R.drawable.widget_dot_red
+                }
+                state.waiting -> {
+                    status = "Menunggu giliran…"
+                    sub = "Menyiapkan mikrofon"
+                    label = "BATAL"
+                    latar = R.drawable.widget_bg_talk_wait
+                    titik = R.drawable.widget_dot_amber
+                    warnaTeks = Color.parseColor("#3B2503")
+                }
+                state.running && state.connected && talker != null -> {
+                    status = "$talker sedang bicara"
+                    sub = "Tunggu sampai selesai"
+                    label = "TUNGGU"
+                    latar = R.drawable.widget_bg_talk_muted
+                    titik = R.drawable.widget_dot_amber
+                    warnaTeks = Color.parseColor("#E2EAF4")
+                }
+                !state.running -> {
+                    val pesan = state.message?.takeIf { it.isNotBlank() }
+                    if (pesan != null) sub = pesan
+                }
+                !state.connected -> {
+                    val pesan = state.message?.takeIf { it.isNotBlank() }
+                    status = "Menyambung…"
+                    sub = if (pesan != null && !pesan.startsWith("Menyambung")) pesan else "Menyambungkan ke kanal suara"
+                    label = "BUKA"
+                    latar = R.drawable.widget_bg_talk_muted
+                    titik = R.drawable.widget_dot_amber
+                    warnaTeks = Color.parseColor("#E2EAF4")
+                }
+                else -> {
+                    val jumlah = state.members.size.coerceAtLeast(1)
+                    status = "SIAP · $jumlah online"
+                    sub = "Ketuk BICARA untuk mulai"
+                    label = "BICARA"
+                    latar = R.drawable.widget_bg_talk
+                    titik = R.drawable.widget_dot_green
+                }
+            }
+
+            rv.setImageViewResource(R.id.wvPttDot, titik)
+            rv.setTextViewText(R.id.wvPttStatus, status)
+            rv.setTextViewText(R.id.wvPttSub, sub)
+            rv.setTextViewText(R.id.wvPtt, label)
+            rv.setTextColor(R.id.wvPtt, warnaTeks)
+            rv.setInt(R.id.wvPtt, "setBackgroundResource", latar)
+
+            // Tombol bicara: kendalikan layanan yang sudah berjalan, atau buka aplikasi bila belum aktif.
+            val tombol = if (state.running) {
+                val niat = Intent(ctx, WidgetCapture::class.java).setAction(ACTION_PTT)
+                PendingIntent.getBroadcast(ctx, REQ_TOGGLE_PTT, niat, bendera())
+            } else {
+                buka
+            }
+            rv.setOnClickPendingIntent(R.id.wvPtt, tombol)
+            return rv
+        }
+
+        private fun aksi(ctx: Context, aksi: String, kode: Int): PendingIntent {
+            val niat = Intent(ctx, MainActivity::class.java).apply {
+                putExtra(MainActivity.EXTRA_AKSI, aksi)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            return PendingIntent.getActivity(ctx, kode, niat, bendera())
+        }
+    }
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val state = PttService.state.value
+        ids.forEach { id -> manager.updateAppWidget(id, tampilan(context.applicationContext, state)) }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == ACTION_PTT) {
+            val s = PttService.state.value
+            if (s.running) {
+                try {
+                    if (s.meTalking || s.waiting) PttService.releaseTalk() else PttService.pressTalk()
+                } catch (_: Exception) { }
+            } else {
+                // Layanan sudah berhenti sejak widget digambar: buka layar Walkie-Talkie.
+                try {
+                    context.startActivity(Intent(context, MainActivity::class.java).apply {
+                        putExtra(MainActivity.EXTRA_AKSI, MainActivity.AKSI_PTT)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    })
+                } catch (_: Exception) { }
+            }
+            refreshAll(context, PttService.state.value)
+        }
     }
 }

@@ -4,62 +4,108 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>spacedkpoint</title>
+<meta name="theme-color" content="#0F2A44">
+<title>spacedkpoint — DKPoint</title>
 <link rel="icon" href="favicon-96.png">
 <link rel="stylesheet" href="js/leaflet.css">
-<link rel="stylesheet" href="app.css?v=studio9">
+<link rel="stylesheet" href="app.css?v=ruang1">
 </head>
 <body>
 
-<section id="login">
+<section id="login" class="login">
   <form id="formLogin" class="kartu-login" autocomplete="on">
-    <img src="logo-dokumentasi.png" alt="" class="logo">
-    <h1>spacedkpoint</h1>
-    <p class="sub">Kelola tabel, galeri, dan peta DKPoint dari desktop. Masuk dengan <b>akun MEGA yang sama</b> dengan di HP.</p>
-    <label>Email MEGA<input id="email" type="email" autocomplete="username" required></label>
-    <label>Kata sandi<input id="sandi" type="password" autocomplete="current-password" required></label>
-    <label id="barisKode" hidden>Kode 2FA<input id="kode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digit"></label>
-    <label class="centang"><input id="ingat" type="checkbox"> Ingat di perangkat ini</label>
-    <button id="btnMasuk" class="utama" type="submit">Masuk</button>
-    <p id="galatLogin" class="galat" role="alert"></p>
-    <p class="kecil">Kata sandi dikirim langsung ke MEGA dari browser ini dan tidak disimpan. Server DKPoint tidak pernah menerimanya. <a href="#" id="linkDemo">Coba mode demo</a></p>
-    <a id="linkDesktop" class="unduh unduh-lebar" href="https://github.com/ppkhxi/dokumentasi-bpkhxi/releases/latest/download/spacedkpoint-win64.zip" title="spacedkpoint untuk Windows 10/11 (64-bit), ±121 MB">Unduh aplikasi Windows (.exe)</a>
+    <div class="login-merek">
+      <div class="login-logo"><img src="logo-dokumentasi.png" alt="DKPoint"></div>
+      <span class="login-eyebrow">DKPoint Workspace</span>
+      <h1>space<span>dkpoint</span></h1>
+      <p class="sub">Satu ruang kerja untuk tabel, galeri, peta, ceklist, dan video dokumentasi lapangan. Masuk dengan <b>akun MEGA yang sama</b> seperti di HP.</p>
+      <ul class="login-fitur">
+        <li>Tabel &amp; galeri foto lapangan</li>
+        <li>Peta, KML, shapefile, dan raster</li>
+        <li>Ekspor PDF, Word, CSV, dan KML</li>
+        <li>Studio video otomatis per room</li>
+      </ul>
+      <div class="login-kaki"><span class="login-titik"></span>Data tersimpan di MEGA milik Anda</div>
+    </div>
+    <div class="login-panel">
+      <div class="lf-kepala">
+        <h2>Masuk ke ruang kerja</h2>
+        <p>Gunakan akun MEGA yang sama dengan aplikasi DKPoint di HP.</p>
+      </div>
+      <label class="lf-field">Email MEGA<input id="email" type="email" autocomplete="username" placeholder="nama@email.com" required></label>
+      <label class="lf-field">Kata sandi<input id="sandi" type="password" autocomplete="current-password" placeholder="Kata sandi MEGA" required></label>
+      <label id="barisKode" class="lf-field" hidden>Kode 2FA<input id="kode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digit"></label>
+      <label class="centang"><input id="ingat" type="checkbox"> Ingat di perangkat ini</label>
+      <button id="btnMasuk" class="utama lebar" type="submit">Masuk</button>
+      <p id="galatLogin" class="galat" role="alert"></p>
+      <p class="kecil lf-catatan">Kata sandi dikirim langsung ke MEGA dari peramban ini dan tidak disimpan. Server DKPoint tidak pernah menerimanya. <a href="#" id="linkDemo">Coba mode demo</a></p>
+      <a id="linkDesktop" class="unduh unduh-lebar" href="https://github.com/ppkhxi/dokumentasi-bpkhxi/releases/latest/download/spacedkpoint-win64.zip" title="spacedkpoint untuk Windows 10/11 (64-bit), ±121 MB">Unduh aplikasi Windows (.exe)</a>
+    </div>
   </form>
 </section>
 
 <div id="app" hidden>
   <header class="atas">
-    <div class="merek"><img src="favicon-96.png" alt=""><b>space</b>dkpoint</div>
-    <nav class="tab" id="tab">
-      <button data-v="tabel" class="pilih">Tabel</button>
-      <button data-v="galeri">Galeri</button>
-      <button data-v="peta">Peta</button>
-      <button data-v="ceklist">Ceklist</button>
-      <button data-v="video">Video</button>
+    <div class="merek">
+      <span class="merek-logo"><img src="logo-dokumentasi.png" alt=""></span>
+      <span class="merek-teks"><b>space</b><span>dkpoint</span></span>
+    </div>
+    <nav class="tab" id="tab" role="tablist" aria-label="Menu utama">
+      <button data-v="tabel" class="pilih" role="tab">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M9.5 9.5v10M3.5 14.5h17"/></svg>
+        <span>Tabel</span>
+      </button>
+      <button data-v="galeri" role="tab">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3 16 4.8-4.8 3.7 3.7 3.2-3.2L21 17"/><circle cx="8.3" cy="9.4" r="1.3"/></svg>
+        <span>Galeri</span>
+      </button>
+      <button data-v="peta" role="tab">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5 3.5 6.8v12.7L9 17.2l6 2.3 5.5-2.3V4.5L15 6.8Z"/><path d="M9 4.5v12.7M15 6.8v12.7"/></svg>
+        <span>Peta</span>
+      </button>
+      <button data-v="ceklist" role="tab">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2.6"/><path d="m8 9 1.6 1.6L12.2 8M8 15l1.6 1.6L12.2 14M14.5 10h2M14.5 16h2"/></svg>
+        <span>Ceklist</span>
+      </button>
+      <button data-v="video" role="tab">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.8" y="6.2" width="13" height="11.6" rx="2.4"/><path d="m15.8 10.8 5.4-2.9v8.2l-5.4-2.9Z"/></svg>
+        <span>Video</span>
+      </button>
     </nav>
     <div class="saring">
-      <select id="fRoom" title="Room"></select>
-      <select id="fPetugas" title="Petugas"></select>
-      <input id="fCari" type="search" placeholder="Cari catatan / nomor / petugas">
+      <label class="cari">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.6 15.6 4.4 4.4"/></svg>
+        <input id="fCari" type="search" placeholder="Cari catatan / petugas" aria-label="Cari catatan, nomor, atau petugas">
+      </label>
+      <select id="fRoom" title="Room" aria-label="Filter room"></select>
+      <select id="fPetugas" title="Petugas" aria-label="Filter petugas"></select>
     </div>
     <div class="akun">
-      <span id="infoAkun"></span><span id="terakhir" class="kecil"></span>
-      <a id="btnDesktop" class="unduh" href="https://github.com/ppkhxi/dokumentasi-bpkhxi/releases/latest/download/spacedkpoint-win64.zip" title="spacedkpoint untuk Windows 10/11 (64-bit), ±121 MB">Unduh desktop</a>
-      <button id="btnMuat" title="Baca ulang dari MEGA">Muat ulang</button>
-      <button id="btnKeluar">Keluar</button>
+      <div class="akun-profil">
+        <span class="akun-avatar">DK</span>
+        <span class="akun-teks"><b id="infoAkun"></b><span id="terakhir" class="kecil"></span></span>
+      </div>
+      <a id="btnDesktop" class="unduh" href="https://github.com/ppkhxi/dokumentasi-bpkhxi/releases/latest/download/spacedkpoint-win64.zip" title="spacedkpoint untuk Windows 10/11 (64-bit), ±121 MB">Desktop</a>
+      <button id="btnMuat" class="tombol hantu kecil" title="Baca ulang dari MEGA">Muat ulang</button>
+      <button id="btnKeluar" class="tombol hantu kecil" title="Keluar dari akun">Keluar</button>
     </div>
   </header>
-  <div id="status" class="status"></div>
+  <div id="status" class="status" role="status"></div>
 
   <main>
     <section id="vTabel" class="view">
-      <div class="alat">
-        <span id="jumlah"></span>
-        <span class="rapat"></span>
-        <button id="btnCsv">Unduh CSV</button>
-        <button id="btnKml">Unduh KML</button>
-        <button id="btnPdf">Ekspor PDF</button>
-        <button id="btnWord">Ekspor Word</button>
+      <div class="view-kepala">
+        <div class="vk-judul">
+          <span class="vk-eyebrow">Data lapangan</span>
+          <h2>Dokumentasi</h2>
+          <p id="jumlah" class="view-sub"></p>
+        </div>
+        <div class="alat">
+          <button id="btnCsv" class="tombol hantu">CSV</button>
+          <button id="btnKml" class="tombol hantu">KML</button>
+          <button id="btnPdf" class="tombol hantu">PDF</button>
+          <button id="btnWord" class="tombol utama">Word</button>
+        </div>
       </div>
       <div class="gulir">
         <table id="tabel">
@@ -71,42 +117,60 @@
           <tbody></tbody>
         </table>
       </div>
-      <p class="kecil" id="catatanEdit">Edit menimpa berkas foto di MEGA (EXIF GPS, deskripsi, dan nama berkas) serta indeks petugas. Tulisan watermark di dalam gambar tidak berubah.</p>
+      <p class="kecil catatan-bawah" id="catatanEdit">Edit menimpa berkas foto di MEGA (EXIF GPS, deskripsi, dan nama berkas) serta indeks petugas. Tulisan watermark di dalam gambar tidak berubah.</p>
     </section>
 
     <section id="vGaleri" class="view" hidden>
-      <div class="alat">
-        <span id="jumlahGaleri"></span>
-        <span class="rapat"></span>
-        <button id="btnPdfGaleri">Ekspor PDF</button>
-        <button id="btnWordGaleri">Ekspor Word</button>
+      <div class="view-kepala">
+        <div class="vk-judul">
+          <span class="vk-eyebrow">Berkas foto</span>
+          <h2>Galeri</h2>
+          <p id="jumlahGaleri" class="view-sub"></p>
+        </div>
+        <div class="alat">
+          <span class="rapat"></span>
+          <button id="btnPdfGaleri" class="tombol hantu">Ekspor PDF</button>
+          <button id="btnWordGaleri" class="tombol utama">Ekspor Word</button>
+        </div>
       </div>
       <div id="grid" class="grid"></div>
     </section>
 
     <section id="vPeta" class="view" hidden>
       <div class="petaWadah">
-        <div id="peta"></div>
+        <div class="petaKolom">
+          <div id="peta"></div>
+        </div>
         <aside class="lapisan">
-          <h3>Lapisan</h3>
+          <div class="lapisan-kepala">
+            <span class="vk-eyebrow">Peta sebaran</span>
+            <h3>Lapisan peta</h3>
+          </div>
           <div class="dasar">
             <label><input type="radio" name="dasar" value="osm" checked> Peta jalan</label>
             <label><input type="radio" name="dasar" value="sat"> Satelit</label>
           </div>
+          <div class="lapisan-sub">Lapisan aktif</div>
           <ul id="daftarLapisan"></ul>
-          <label class="tambah">+ Tambah KML <input id="fileKml" type="file" accept=".kml,application/vnd.google-earth.kml+xml" hidden></label>
-          <label class="tambah" style="margin-top:6px">+ Tambah Shapefile (.zip, atau .shp + .dbf + .prj) <input id="fileShp" type="file" accept=".zip,.shp,.dbf,.prj,.cpg" multiple hidden></label>
-          <label class="tambah" style="margin-top:6px">+ Tambah Raster (JPG / PNG / PDF) <input id="fileRaster" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden></label>
-          <p class="kecil">KML, shapefile (disimpan sebagai GeoJSON), dan raster disimpan di folder <code>_peta</code> pada MEGA. Sinkron otomatis ke HP menyusul.</p>
+          <div class="lapisan-tambah">
+            <label class="tambah">+ Tambah KML <input id="fileKml" type="file" accept=".kml,application/vnd.google-earth.kml+xml" hidden></label>
+            <label class="tambah">+ Tambah Shapefile (.zip, atau .shp + .dbf + .prj) <input id="fileShp" type="file" accept=".zip,.shp,.dbf,.prj,.cpg" multiple hidden></label>
+            <label class="tambah">+ Tambah Raster (JPG / PNG / PDF) <input id="fileRaster" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden></label>
+          </div>
+          <p class="kecil lapisan-catatan">KML, shapefile (disimpan sebagai GeoJSON), dan raster disimpan di folder <code>_peta</code> pada MEGA. Sinkron otomatis ke HP menyusul.</p>
         </aside>
       </div>
     </section>
 
     <section id="vCeklist" class="view" hidden>
-      <div style="max-width:860px;margin:0 auto;padding:4px 2px">
-        <div class="alat">
-          <button id="ckMuatUlang" title="Ambil progres ceklist terbaru dari MEGA">↻ Muat ulang ceklist</button>
-          <span class="kecil">Sinkronkan progres terbaru dari MEGA.</span>
+      <div class="ckWadah">
+        <div class="ckAlat">
+          <div class="vk-judul">
+            <span class="vk-eyebrow">Pekerjaan lapangan</span>
+            <h2>Ceklist lokasi</h2>
+            <p class="kecil">Pilih room di atas, lalu bagikan daftar lokasi ke anggota. Sinkronkan progres terbaru dari MEGA.</p>
+          </div>
+          <button id="ckMuatUlang" class="tombol hantu" title="Ambil progres ceklist terbaru dari MEGA">Muat ulang ceklist</button>
         </div>
         <div id="isiCeklist"></div>
       </div>
@@ -116,13 +180,13 @@
       <div class="cc">
         <header class="ccTop">
           <div class="ccMerek">
-            <span class="ccLogo">◒</span>
+            <span class="ccLogo"><img src="logo-dokumentasi.png" alt=""></span>
             <span class="ccMerekTeks"><b>Studio Video</b><span class="kecil">spacedkpoint</span></span>
           </div>
           <div class="ccAktif"><span class="ccLabel">KLIP AKTIF</span><b id="stNamaKlip">Belum ada klip terpilih</b></div>
           <div class="ccTopAksi">
             <span id="stTotal" class="ccTotal">0 klip</span>
-            <button type="button" id="stBukaEkspor" class="ccTombol utama">Ekspor</button>
+            <button type="button" id="stBukaEkspor" class="ccTombol utama">Ekspor video</button>
           </div>
         </header>
 
@@ -135,21 +199,21 @@
             <div id="stDaftarKlip" class="stDaftar" title="Klip dari ROOM/VIDEO/PETUGAS. Klik untuk pratinjau di kanvas."></div>
             <div class="ccPratinjauBar">
               <span id="stPratinjauNama" class="ccPratinjauNama">Pilih media untuk pratinjau</span>
-              <button type="button" id="stTambahKlip" class="ccTombol utama" disabled>＋ Tambah ke timeline</button>
+              <button type="button" id="stTambahKlip" class="ccTombol utama" disabled>+ Tambah ke timeline</button>
             </div>
             <div class="ccMediaAksi">
-              <label class="ccImpor">＋ Impor video<input id="stFile" type="file" accept="video/mp4,video/webm,video/quicktime" multiple hidden></label>
-              <button type="button" id="stTambahSemua" class="ccTombol hantu" title="Tambahkan semua klip semua room ke timeline (maks 30) — otomatis urut room &amp; waktu">＋ Semua</button>
-              <button type="button" id="stMuatUlang" class="ccTombol hantu" title="Muat ulang daftar dari MEGA">↻</button>
+              <label class="ccImpor">+ Impor video<input id="stFile" type="file" accept="video/mp4,video/webm,video/quicktime" multiple hidden></label>
+              <button type="button" id="stTambahSemua" class="ccTombol hantu" title="Tambahkan semua klip semua room ke timeline (maks 30) — otomatis urut room &amp; waktu">+ Semua</button>
+              <button type="button" id="stMuatUlang" class="ccTombol hantu" title="Muat ulang daftar dari MEGA">Muat ulang</button>
             </div>
             <details class="ccLipat">
               <summary>Audio · backsound &amp; voiceover</summary>
               <div class="ccLipatIsi">
                 <label class="ccFile">Backsound<input id="stAudio" type="file" accept="audio/*" hidden></label>
-                <div class="stKecil"><span id="stNamaAudio">Belum ada backsound</span><button type="button" id="stHapusAudio" class="mini">✕</button></div>
+                <div class="stKecil"><span id="stNamaAudio">Belum ada backsound</span><button type="button" id="stHapusAudio" class="mini" title="Hapus backsound">×</button></div>
                 <label class="ccStack">Volume backsound <b id="stVolNilai">35%</b><input id="stVol" type="range" min="0" max="100" value="35"></label>
                 <label class="ccFile">Voiceover / narasi<input id="stVoiceover" type="file" accept="audio/*" hidden></label>
-                <div class="stKecil"><span id="stNamaVoiceover">Belum ada voiceover</span><button type="button" id="stHapusVoiceover" class="mini">✕</button></div>
+                <div class="stKecil"><span id="stNamaVoiceover">Belum ada voiceover</span><button type="button" id="stHapusVoiceover" class="mini" title="Hapus voiceover">×</button></div>
                 <label class="ccStack">Volume voiceover <b id="stVolVoiceoverNilai">100%</b><input id="stVolVoiceover" type="range" min="0" max="150" value="100"></label>
               </div>
             </details>
@@ -166,7 +230,7 @@
               <button type="button" id="stPutar" class="ccPlay" title="Putar urutan (Space)">▶</button>
               <span id="stSeqWaktu" class="ccWaktu">00:00 / 00:00</span>
               <input id="stSeqRange" type="range" min="0" max="0" step="0.01" value="0" aria-label="Posisi pemutaran urutan">
-              <button type="button" id="stPecah" class="ccTombol hantu" title="Pecah klip di posisi pemutar (S)">✂ Pecah</button>
+              <button type="button" id="stPecah" class="ccTombol hantu" title="Pecah klip di posisi pemutar (S)">Pecah</button>
             </div>
             <p class="ccShortcut"><b>Space</b> putar/jeda · <b>S</b> pecah · <b>Del</b> keluarkan · <b>←/→</b> satu frame</p>
           </section>
@@ -181,7 +245,7 @@
               <label class="ccStack">Deskripsi kegiatan
                 <textarea id="stAiDeskripsi" rows="5" maxlength="1500" placeholder="Contoh: Survei patok 012 di Desa Ciasih. Tim tiba pagi, menyiapkan alat, lalu mengukur dan memasang patok. Tutup dengan suasana tim."></textarea>
               </label>
-              <button type="button" id="stAiBuat" class="ccTombol ai-buat">✨ Susun video</button>
+              <button type="button" id="stAiBuat" class="ccTombol ai-buat">Susun video</button>
               <p id="stAiStatus" class="kecil ai-status-teks" role="status"></p>
               <div id="stAiHasil" class="ai-hasil"></div>
               <div id="stAiAksi" class="ai-aksi" hidden>
@@ -231,14 +295,14 @@
           </div>
           <div class="ccBagian">
             <div class="ccSeksi">Narasi voiceover (teks)</div>
-            <label class="ccStack"><span class="kecil">Dibacakan browser atau disalin untuk direkam terpisah.</span><textarea id="stNarasi" rows="4" maxlength="4000" placeholder="Teks narasi yang menceritakan rangkaian video. Bisa dibuat otomatis oleh Agen AI."></textarea></label>
+            <label class="ccStack"><span class="kecil">Dibacakan peramban atau disalin untuk direkam terpisah.</span><textarea id="stNarasi" rows="4" maxlength="4000" placeholder="Teks narasi yang menceritakan rangkaian video. Bisa dibuat otomatis oleh Agen AI."></textarea></label>
             <div class="ccDua">
-              <button type="button" id="stBacakan" class="ccTombol hantu">🔊 Bacakan</button>
+              <button type="button" id="stBacakan" class="ccTombol hantu">Bacakan</button>
               <button type="button" id="stSalinNarasi" class="ccTombol hantu">Salin teks</button>
             </div>
           </div>
           <label class="centang kecil"><input id="stSimpanCloud" type="checkbox" checked> Simpan juga ke <code>VIDEO/HASIL</code> di MEGA</label>
-          <p class="kecil ccHint">Render memakai ffmpeg.wasm di browser (±32 MB, diunduh sekali). Jangan tutup tab selama render.</p>
+          <p class="kecil ccHint">Render memakai ffmpeg.wasm di peramban (±32 MB, diunduh sekali). Jangan tutup tab selama render.</p>
         </div>
         <div class="ccDialogKaki">
           <div id="stProgres" class="stProgres"></div>
@@ -254,9 +318,10 @@
     <button class="tutup" id="lbTutup" aria-label="Tutup">×</button>
     <div class="gambar"><img id="lbGambar" alt=""><div id="lbMuat">Mengunduh foto…</div></div>
     <div class="rincian">
+      <span class="vk-eyebrow">Detail foto</span>
       <h3 id="lbJudul"></h3>
       <dl id="lbRincian"></dl>
-      <a id="lbUnduh" class="tombol" download>Unduh foto</a>
+      <a id="lbUnduh" class="tombol utama lebar" download>Unduh foto</a>
     </div>
   </div>
 </div>
@@ -268,9 +333,9 @@
 <script src="js/peta.js"></script>
 <script src="raster-impor.js"></script>
 <script src="js/ekspor.js?v=1"></script>
-<script src="app.js?v=studio7"></script>
+<script src="app.js?v=ruang1"></script>
 <script src="edl.js?v=edl1"></script>
-<script src="studio-video.js?v=studio5"></script>
-<script src="ai-agen.js?v=studio3"></script>
+<script src="studio-video.js?v=ruang1"></script>
+<script src="ai-agen.js?v=ruang1"></script>
 </body>
 </html>

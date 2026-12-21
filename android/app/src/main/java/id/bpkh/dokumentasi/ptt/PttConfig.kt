@@ -27,6 +27,13 @@ object PttConfig {
     fun server(ctx: Context) = p(ctx).getString("server", "").orEmpty()
     fun code(ctx: Context) = p(ctx).getString("code", "").orEmpty()
     fun name(ctx: Context) = p(ctx).getString("name", "").orEmpty()
+    fun room(ctx: Context) = p(ctx).getString("room", "").orEmpty()
+
+    /** Simpan nama room aktif untuk ditampilkan di widget layar utama. */
+    fun saveRoom(ctx: Context, room: String) {
+        val bersih = room.filter { it >= ' ' }.trim().replace(Regex("\\s+"), " ").uppercase().take(60)
+        p(ctx).edit().putString("room", bersih).apply()
+    }
 
     fun isComplete(ctx: Context) =
         server(ctx).let { it.startsWith("wss://") || it.startsWith("ws://") } &&

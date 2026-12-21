@@ -26,10 +26,17 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import id.bpkh.dokumentasi.WidgetCapture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -57,7 +64,8 @@ data class PttState(
 /**
  * Mesin PTT satu room: foreground service yang menjaga WebSocket ke relay,
  * merekam saat tombol ditahan, dan memutar suara anggota lain (juga saat layar terkunci).
- * Diturunkan dari PttService Raka PTT, tanpa room B, VOX, peta dan widget.
+ * Diturunkan dari PttService Raka PTT, tanpa room B, VOX, dan peta.
+ * Perubahan keadaan dilaporkan ke widget layar utama (WidgetCapture).
  */
 class PttService : Service() {
 
@@ -76,6 +84,7 @@ class PttService : Service() {
         fun connect(ctx: Context, server: String, code: String, name: String) {
             PttConfig.save(ctx, server, code, name)
             ContextCompat.startForegroundService(ctx, Intent(ctx, PttService::class.java).setAction(ACTION_CONNECT))
+            WidgetCapture.refreshAll(ctx)
         }
 
         fun disconnect(ctx: Context) {
@@ -91,6 +100,7 @@ class PttService : Service() {
     }
 
     private val main = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val http = OkHttpClient.Builder()
         .pingInterval(45, TimeUnit.SECONDS) // hemat baterai
         .readTimeout(0, TimeUnit.MILLISECONDS)
@@ -121,6 +131,8 @@ class PttService : Service() {
         instance = this
         tones = try { ToneGenerator(AudioManager.STREAM_MUSIC, 70) } catch (e: Exception) { null }
         startPlayback()
+        // Widget layar utama mengikuti setiap perubahan keadaan PTT.
+        scope.launch { state.collect { WidgetCapture.refreshAll(applicationContext, it) } }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -141,10 +153,12 @@ class PttService : Service() {
 
     override fun onDestroy() {
         shutdown()
+        scope.cancel()
         playing = false
         playThread?.interrupt()
         tones?.release(); tones = null
         instance = null
+        WidgetCapture.refreshAll(applicationContext, _state.value)
         super.onDestroy()
     }
 

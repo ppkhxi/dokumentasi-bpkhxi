@@ -39,7 +39,7 @@
       t.textContent = 'Tunggu ' + sisa + ' dtk';
     } else {
       t.disabled = false;
-      t.textContent = '✨ Susun video';
+      t.textContent = 'Susun video';
     }
     const u = $('stAiUlang');
     if (u) u.disabled = S.sibuk || sisa > 0;

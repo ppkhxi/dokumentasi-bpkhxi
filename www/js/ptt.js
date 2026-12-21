@@ -496,6 +496,7 @@
             }
           } else if (Date.now() - cobaTerakhir > 2000) {
             cobaTerakhir = Date.now();
+            try { if (typeof native.pttRoom === 'function') native.pttRoom(roomAktif); } catch (e) {}
             try { native.pttMulai(relay, kode, namaSaya()); } catch (e) {}
           }
         }
@@ -514,6 +515,7 @@
       native = N;
       mode = 'native';
       let ok = false;
+      try { if (typeof N.pttRoom === 'function') N.pttRoom(roomAktif); } catch (e) {}
       try { ok = !!N.pttMulai(relay, kode, namaSaya()); } catch (e) { ok = false; }
       render();
       if (!ok) {

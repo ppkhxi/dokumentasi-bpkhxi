@@ -1,6 +1,6 @@
 {
-  "versi": "1.0.2",
+  "versi": "1.1.0",
   "url": "https://github.com/ppkhxi/dokumentasi-bpkhxi/releases/latest/download/spacedkpoint-win64.zip",
-  "sha256": "1942f500ea04b2c996a106d259e914100c6623a98f8654d73ad3f0c46badd880",
-  "catatan": "Tombol Perbarui di pojok kanan bawah jendela. Pembaruan diunduh, diperiksa SHA-256, lalu aplikasi ditutup dan dibuka lagi otomatis."
+  "sha256": "f2d73c73e06b37b8d218ff93727fddc0c5b597c1baa33a7b8ee7622e81218ef1",
+  "catatan": "Tampilan baru spacedkpoint: tema terang DKPoint, halaman masuk baru, tabel/galeri/peta/ceklist lebih rapi, dan Studio Video bernuansa navy-biru. Tombol Perbarui di pojok kanan bawah jendela; pembaruan diunduh, diperiksa SHA-256, lalu aplikasi ditutup dan dibuka lagi otomatis."
 }

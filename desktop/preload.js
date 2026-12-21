@@ -22,17 +22,17 @@ function pasangTombol() {
 
   const gaya = document.createElement('style');
   gaya.textContent = [
-    '#dkPerbarui{position:fixed;right:16px;bottom:16px;z-index:2147483000;display:flex;align-items:center;gap:8px;',
-    'padding:9px 15px;border-radius:999px;border:1px solid #2a312b;background:rgba(24,29,25,.94);color:#e8ede9;',
-    'font:600 12.5px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer;',
-    'box-shadow:0 6px 20px rgba(0,0,0,.45);backdrop-filter:blur(6px);transition:border-color .15s,color .15s}',
-    '#dkPerbarui:hover{border-color:#22c55e}',
-    '#dkPerbarui .titik{width:8px;height:8px;border-radius:50%;background:#8a958c;flex:0 0 auto}',
-    '#dkPerbarui[data-ada="1"]{border-color:#22c55e;color:#86efac}',
-    '#dkPerbarui[data-ada="1"] .titik{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.18)}',
+    '#dkPerbarui{position:fixed;right:18px;bottom:18px;z-index:2147483000;display:flex;align-items:center;gap:8px;',
+    'padding:9px 15px;border-radius:999px;border:1px solid #DDE6F0;background:rgba(255,255,255,.95);color:#0B1F36;',
+    'font:650 12.5px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer;',
+    'box-shadow:0 8px 24px rgba(15,42,68,.16);backdrop-filter:blur(8px);transition:border-color .15s,color .15s,background .15s}',
+    '#dkPerbarui:hover{border-color:#0A84FF;color:#006FE0;background:#fff}',
+    '#dkPerbarui .titik{width:8px;height:8px;border-radius:50%;background:#94A3B8;flex:0 0 auto}',
+    '#dkPerbarui[data-ada="1"]{border-color:#0A84FF;color:#006FE0;background:#EAF6FE}',
+    '#dkPerbarui[data-ada="1"] .titik{background:#0A84FF;box-shadow:0 0 0 3px rgba(10,132,255,.18)}',
     '#dkPerbarui[data-sibuk="1"]{cursor:progress}',
-    '#dkPerbarui[data-galat="1"]{border-color:#ef4444;color:#fca5a5}',
-    '#dkPerbarui[data-galat="1"] .titik{background:#ef4444}'
+    '#dkPerbarui[data-galat="1"]{border-color:#DC2626;color:#B91C1C;background:#FEF2F2}',
+    '#dkPerbarui[data-galat="1"] .titik{background:#DC2626}'
   ].join('');
   document.head.appendChild(gaya);
 

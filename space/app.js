@@ -101,7 +101,10 @@
 
   async function bukaApp(label) {
     $('login').hidden = true; $('app').hidden = false;
-    $('infoAkun').textContent = S.demo ? 'Mode demo' : (label || (S.storage && S.storage.name) || 'Akun MEGA');
+    const namaTampil = S.demo ? 'Mode demo' : (label || (S.storage && S.storage.name) || 'Akun MEGA');
+    $('infoAkun').textContent = namaTampil;
+    const avatar = document.querySelector('.akun-avatar');
+    if (avatar) avatar.textContent = S.demo ? 'DE' : namaTampil.trim().slice(0, 2).toUpperCase();
     await muatData(false);
   }
 
@@ -304,6 +307,7 @@
   }
 
   document.querySelectorAll('#tab button').forEach(b => b.onclick = () => {
+    if (S.tab !== b.dataset.v) status('');
     S.tab = b.dataset.v;
     document.querySelectorAll('#tab button').forEach(x => x.classList.toggle('pilih', x === b));
     ['tabel', 'galeri', 'peta', 'ceklist', 'video'].forEach(v => $('v' + v[0].toUpperCase() + v.slice(1)).hidden = v !== S.tab);
@@ -536,7 +540,7 @@
 
   /* ---------------- peta & lapisan ---------------- */
   let peta = null, dasarOsm, dasarSat, lapisFoto, petaSiap = false;
-  const WARNA = ['#f59e0b', '#38bdf8', '#e879f9', '#a3e635', '#fb7185', '#2dd4bf'];
+  const WARNA = ['#0A84FF', '#0EA5E9', '#14B8A6', '#F59E0B', '#8B5CF6', '#EC4899'];
 
   function pastikanPeta() {
     if (!window.L) return;
@@ -560,8 +564,8 @@
   function gambarTitikFoto() {
     lapisFoto.clearLayers();
     tersaring().filter(r => r.lat != null && r.lon != null).forEach(r => {
-      L.circleMarker([r.lat, r.lon], { radius: 6, color: '#052e16', weight: 1.5, fillColor: '#22c55e', fillOpacity: .9 })
-        .bindPopup(`<b>${esc(r.room)} · ${esc(r.no == null ? '–' : r.no)}</b><br>${esc(r.petugas)}<br>${esc(r.catatan || '')}<br>${r.th ? `<img src="${r.th}" style="width:160px;border-radius:6px;margin-top:4px">` : ''}`)
+      L.circleMarker([r.lat, r.lon], { radius: 6, color: '#0B2545', weight: 1.5, fillColor: '#0A84FF', fillOpacity: .92 })
+        .bindPopup(`<b>${esc(r.room)} · ${esc(r.no == null ? '–' : r.no)}</b><br>${esc(r.petugas)}<br>${esc(r.catatan || '')}<br>${r.th ? `<img src="${r.th}" style="width:160px;border-radius:8px;margin-top:6px">` : ''}`)
         .addTo(lapisFoto);
     });
     if (lapisFoto.getLayers().length && !S.sudahZoom) { peta.fitBounds(lapisFoto.getBounds().pad(.2)); S.sudahZoom = true; }
@@ -630,7 +634,7 @@
       <button class="mini" data-a="zoom" title="Perbesar ke lapisan">⌖</button><button class="mini" data-a="hapus" title="Hapus">✕</button></div>
       <input type="range" data-a="opa" min="0.1" max="1" step="0.1" value="${k.opa}" title="Transparansi"></li>`).join('') +
       S.raster.map((r, i) => `<li data-r="${i}"><div class="baris">
-      <label title="${esc(r.nama)}"><input type="checkbox" data-a="raktif" ${r.aktif ? 'checked' : ''}> 🗺 ${esc(r.nama)}</label>
+      <label title="${esc(r.nama)}"><input type="checkbox" data-a="raktif" ${r.aktif ? 'checked' : ''}> <span style="color:#0A84FF">●</span> ${esc(r.nama)}</label>
       <button class="mini" data-a="rzoom" title="Perbesar ke raster">⌖</button><button class="mini" data-a="rhapus" title="Hapus">✕</button></div>
       <input type="range" data-a="ropa" min="0.1" max="1" step="0.05" value="${r.opa}" title="Transparansi">
       <div class="baris" style="margin-top:6px;flex-wrap:wrap">
@@ -975,45 +979,53 @@
     const baris = def.items.map(it => {
       const pelaku = doneBy[it.no] || []; const sudah = pelaku.length > 0; const saya = adminSel.has(Number(it.no));
       const terkunci = sudah && !saya;   // dikerjakan orang lain -> tidak bisa dobel ceklist
-      return '<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid ' + (sudah ? 'rgba(74,222,128,.5)' : 'rgba(255,255,255,.12)') + ';background:' + (sudah ? 'rgba(74,222,128,.10)' : 'rgba(255,255,255,.03)') + ';border-radius:9px;margin-bottom:5px;cursor:' + (terkunci?'not-allowed':'pointer') + '">' +
-        '<input type="checkbox" ' + (sudah ? 'checked' : '') + (terkunci?' disabled':'') + ' data-no="' + it.no + '" class="ckAdminItem" style="width:18px;height:18px;flex:0 0 auto">' +
-        '<span style="flex:0 0 30px;font-weight:700;color:' + (sudah ? '#4ade80' : '#9aa') + '">' + it.no + '</span>' +
-        '<span style="flex:1;min-width:0">' + esc(it.nama) + (pelaku.length ? '<br><span class="kecil" style="color:#4ade80">✓ ' + esc(pelaku.join(', ')) + '</span>' : '') + '</span></label>';
+      return '<label class="ckItem' + (sudah ? ' selesai' : '') + (terkunci ? ' terkunci' : '') + '">' +
+        '<input type="checkbox" ' + (sudah ? 'checked' : '') + (terkunci ? ' disabled' : '') + ' data-no="' + it.no + '" class="ckAdminItem">' +
+        '<span class="ckNo">' + it.no + '</span>' +
+        '<span class="ckNama">' + esc(it.nama) + (pelaku.length ? '<small>Dicentang ' + esc(pelaku.join(', ')) + '</small>' : '') + '</span></label>';
     }).join('');
     wrap.innerHTML =
-      '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 6px">' +
-        '<h2 style="margin:0">Ceklist — Room ' + esc(room) + '</h2>' +
-        '<button id="ckEdit">✏️ Edit daftar</button></div>' +
-      '<div style="display:flex;align-items:center;gap:10px;margin:0 0 8px"><b>' + esc(def.judul || 'Ceklist') + '</b>' +
-        '<span class="kecil" style="color:#4ade80;font-weight:700">' + doneSet.size + '/' + total + ' (' + persen + '%)</span></div>' +
-      '<p class="kecil" style="margin:0 0 10px">Centang di sini dicatat sebagai <b>Admin</b> dan ikut muncul hijau di peta HP anggota.</p>' +
-      '<div>' + baris + '</div>' +
-      '<h3 style="margin:16px 0 6px">Progres tim</h3><div id="ckProgres" class="kecil"></div>';
+      '<div class="ckKepala"><div><h2>Ceklist — Room ' + esc(room) + '</h2></div>' +
+        '<button id="ckEdit" class="tombol hantu">Edit daftar</button></div>' +
+      '<div class="ckRingkasan"><div class="ckRingkasAtas"><b>' + esc(def.judul || 'Ceklist') + '</b>' +
+        '<span class="ckPersen">' + doneSet.size + '/' + total + ' · ' + persen + '%</span></div>' +
+        '<div class="ckBar"><i style="width:' + persen + '%"></i></div>' +
+        '<p class="kecil">Centang di sini dicatat sebagai <b>Admin</b> dan ikut tampil di peta HP anggota.</p></div>' +
+      '<div class="ckDaftar">' + baris + '</div>' +
+      '<div class="ckTim"><h3>Progres tim</h3><div id="ckProgres" class="ckProgres"></div></div>';
     $('ckEdit').onclick = () => { window._ckEdit = true; muatCeklistSpace(); };
     wrap.querySelectorAll('.ckAdminItem').forEach(cb => cb.onchange = () => toggleCeklistAdmin(+cb.dataset.no, cb.checked));
     const el = $('ckProgres');
-    el.innerHTML = peserta.length ? '<ul>' + peserta.map(a => '<li>' + esc(a.nama || a.userId) + ': ' + (a.selesai || []).length + ' lokasi</li>').join('') + '</ul>' : 'Belum ada progres.';
+    el.innerHTML = peserta.length ? peserta.map(a => {
+      const n = (a.selesai || []).length, pct = total ? Math.round(n / total * 100) : 0;
+      const nama = a.nama || a.userId || 'Anggota';
+      return '<div class="ckAnggota"><span class="ckAvatar">' + esc(String(nama).trim().slice(0, 2).toUpperCase()) + '</span>' +
+        '<span class="ckAnggotaNama">' + esc(nama) + '</span><span class="ckAnggotaNilai">' + n + '/' + total + '</span>' +
+        '<div class="ckMiniBar"><i style="width:' + pct + '%"></i></div></div>';
+    }).join('') : '<p class="kecil" style="margin:0">Belum ada progres.</p>';
   }
 
   // Form BUAT/EDIT daftar
   function renderCekFormSpace(wrap, def, room, adaDef) {
     const opsiKml = (S.kml || []).map((k, i) => `<option value="${i}">${esc(k.nama)}</option>`).join('');
     wrap.innerHTML =
-      '<h2 style="margin:0 0 4px">Ceklist Lokasi — Room ' + esc(room) + '</h2>' +
-      '<p class="kecil" style="margin:0 0 12px">Daftar dibagikan ke anggota <b>room ' + esc(room) + '</b>. Admin & anggota bisa menandai lokasi yang sudah dikerjakan; statusnya muncul di peta HP.</p>' +
-      '<div style="border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:14px">' +
-        '<label class="kecil">Judul</label><br>' +
-        '<input id="ckJudul" value="' + esc(def ? def.judul : '') + '" placeholder="Contoh: Survei Patok Blok A" style="width:100%;margin-bottom:8px">' +
-        '<div style="display:flex;gap:8px;margin:4px 0 8px;align-items:center;flex-wrap:wrap">' +
-          '<label class="kecil">Ambil dari KML:</label>' +
+      '<div class="ckKepala"><div><h2>Ceklist Lokasi — Room ' + esc(room) + '</h2></div></div>' +
+      '<p class="ckIntro">Daftar dibagikan ke anggota <b>room ' + esc(room) + '</b>. Admin dan anggota bisa menandai lokasi yang sudah dikerjakan; statusnya muncul di peta HP.</p>' +
+      '<div class="ckFormKartu">' +
+        '<label class="ckLabel" for="ckJudul">Judul</label>' +
+        '<input id="ckJudul" value="' + esc(def ? def.judul : '') + '" placeholder="Contoh: Survei Patok Blok A">' +
+        '<div class="ckFormBaris">' +
+          '<label class="ckLabel" for="ckDariKml">Ambil dari KML</label>' +
           '<select id="ckDariKml"><option value="">— pilih lapisan —</option>' + opsiKml + '</select>' +
-          '<button id="ckBtnDariKml" type="button">Ambil fitur</button>' +
-          '<span id="ckInfoGeo" class="kecil"></span>' +
+          '<button id="ckBtnDariKml" type="button" class="tombol hantu">Ambil fitur</button>' +
+          '<span id="ckInfoGeo" class="kecil ckInfo"></span>' +
         '</div>' +
-        '<label class="kecil">Daftar lokasi (1 baris = 1 lokasi)</label><br>' +
-        '<textarea id="ckItems" rows="10" style="width:100%" placeholder="Patok 001 - Dusun Ciasih&#10;Patok 002 - Tepi Sungai">' + esc(def ? (def.items || []).map(it => it.nama).join('\n') : '') + '</textarea><br>' +
-        '<button id="ckSimpan" class="tombol" style="margin-top:8px">Simpan &amp; Bagikan ke anggota</button>' +
-        (adaDef ? ' <button id="ckBatal" style="margin-top:8px">Batal</button>' : '') +
+        '<label class="ckLabel" for="ckItems">Daftar lokasi (1 baris = 1 lokasi)</label>' +
+        '<textarea id="ckItems" rows="10" placeholder="Patok 001 - Dusun Ciasih&#10;Patok 002 - Tepi Sungai">' + esc(def ? (def.items || []).map(it => it.nama).join('\n') : '') + '</textarea>' +
+        '<div class="ckAksi">' +
+          '<button id="ckSimpan" class="tombol utama">Simpan &amp; bagikan ke anggota</button>' +
+          (adaDef ? '<button id="ckBatal" class="tombol hantu">Batal</button>' : '') +
+        '</div>' +
       '</div>';
     $('ckBtnDariKml').onclick = () => {
       const sel = $('ckDariKml'); const i = +sel.value;
@@ -1022,7 +1034,7 @@
       if (!fitur.length) { status('Tidak ada fitur di lapisan ini.', true); return; }
       window._ckItems = fitur;
       $('ckItems').value = fitur.map(f => f.nama).join('\n');
-      $('ckInfoGeo').textContent = '✅ ' + fitur.length + ' fitur spasial siap (muncul di peta HP).';
+      $('ckInfoGeo').textContent = fitur.length + ' fitur spasial siap (muncul di peta HP).';
     };
     $('ckSimpan').onclick = simpanCeklistSpace;
     if ($('ckBatal')) $('ckBatal').onclick = () => { window._ckEdit = false; muatCeklistSpace(); };

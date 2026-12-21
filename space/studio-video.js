@@ -92,7 +92,7 @@
     if (nama) nama.textContent = k ? (k.nama + ' · ' + detik(k.durasi) + ' · ' + ukuranTeks(k.ukuran)) : 'Pilih media untuk pratinjau';
     if (tombol) {
       tombol.disabled = !k || sudah;
-      tombol.textContent = sudah ? '✓ Sudah di timeline' : '＋ Tambah ke timeline';
+      tombol.textContent = sudah ? 'Sudah di timeline' : '+ Tambah ke timeline';
     }
   }
 
@@ -114,7 +114,7 @@
       '<span class="kecil">' + esc(ket) + '</span>' +
       (ST.pilih.some(p => p.id === k.id) ? '<span class="stCek">✓</span>' : '');
     const kepalaGrup = (judul, n, atribut) => '<div class="stGrupKepala"><b>' + esc(judul) + ' <span class="kecil">' + n + ' klip</span></b>' +
-      '<button type="button" class="stTambahGrup" ' + atribut + ' title="Tambahkan semua klip grup ini ke timeline">＋ Semua</button></div>';
+      '<button type="button" class="stTambahGrup" ' + atribut + ' title="Tambahkan semua klip grup ini ke timeline">+ Semua</button></div>';
     const grupLokal = lokal.length
       ? '<div class="stGrup">' + kepalaGrup('Lokal', lokal.length, 'data-grup-lokal="1"') +
         lokal.map(k => '<button class="' + kelasklip(k) + '" data-lokal="' + esc(k.id) + '">' +
@@ -330,7 +330,7 @@
     box.innerHTML = ST.pilih.map((k, i) => {
       const d = durasiKlip(k) || Number(k.durasi) || 0;
       return '<div class="stKlipTL' + (k === ST.terpilih ? ' pilih' : '') + (ST.putar && ST.idx === i ? ' aktif' : '') + '" data-i="' + i + '" draggable="true" style="width:' + lebarKlip(d) + 'px" title="' + esc(k.nama) + (k.narasi ? ' — ' + esc(k.narasi) : '') + '">' +
-        (k.thumb ? '<img src="' + esc(k.thumb) + '" alt="" draggable="false">' : '<div class="stTanpaThumb">🎞</div>') +
+        (k.thumb ? '<img src="' + esc(k.thumb) + '" alt="" draggable="false">' : '<div class="stTanpaThumb">Klip</div>') +
         '<span class="stDur">' + detik(d) + '</span>' +
         '<span class="stHandle kiri" data-h="awal" title="Tarik untuk memotong awal"></span>' +
         '<span class="stHandle kanan" data-h="akhir" title="Tarik untuk memotong akhir"></span>' +

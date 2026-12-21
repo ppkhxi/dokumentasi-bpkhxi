@@ -20,7 +20,7 @@ const AKAR_WEB = app.isPackaged
   ? path.join(process.resourcesPath, 'space')
   : path.join(__dirname, '..', 'space');
 
-const WARNA = '#0f1210';
+const WARNA = '#F2F5FA';
 let jendela = null;
 let server = null;
 let penjagaTidur = null;
@@ -67,10 +67,10 @@ function buatJendela(url) {
     height: u.tinggi,
     x: u.x,
     y: u.y,
-    minWidth: 1000,
-    minHeight: 640,
+    minWidth: 1040,
+    minHeight: 680,
     backgroundColor: WARNA,
-    title: 'spacedkpoint',
+    title: 'spacedkpoint — DKPoint',
     icon: path.join(__dirname, 'build', 'icon.ico'),
     autoHideMenuBar: true,
     show: false,
