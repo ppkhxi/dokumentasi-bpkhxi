@@ -12,3 +12,7 @@
 
 /dl/*
   Cache-Control: no-cache, no-store, must-revalidate
+
+/dl/dkpoint-ios.mobileconfig
+  Content-Type: application/x-apple-aspen-config
+  Content-Disposition: attachment; filename="dkpoint-ios.mobileconfig"

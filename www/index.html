@@ -8,6 +8,11 @@
 <meta name="description" content="dkpoint - Aplikasi dokumentasi foto lapangan berwatermark">
 <link rel="icon" href="icons/favicon-96.png" sizes="96x96">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="DKPoint">
 <title>Dokumentasi</title>
 <script src="js/util.js"></script>
 <script src="js/video.js"></script>
@@ -17,9 +22,9 @@
 <script src="js/mega-engine.js"></script>
 <script src="js/qrcode.js"></script>
 <script src="peta.js"></script>
-<script src="js/ptt.js?v=4.23.0"></script>
+<script src="js/ptt.js?v=4.24.0"></script>
 <link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/baru.css?v=4.23.0">
+<link rel="stylesheet" href="css/baru.css?v=4.24.0">
 </head>
 <body data-layar="login">
 <script>/* Gaya tampilan dikunci ke modern (Material You); pilihan skin dihapus. */
@@ -29,6 +34,9 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
 /* DKPoint hanya untuk APK Android. Di peramban/PWA, tampilkan gerbang unduh APK. */
 (function(){
   var lewatApk = /DokumentasiApp/.test(navigator.userAgent) || !!window.DokumentasiNative;
+  // iPhone/iPad (uji coba iOS): web app dibuka penuh tanpa gerbang APK.
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if(ios) lewatApk = true;
   if(!lewatApk) document.documentElement.classList.add('wajib-apk');
 })();
 </script>
@@ -142,7 +150,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
               Belum punya akun? <a href="https://mega.nz/register" target="_blank" rel="noopener">Daftar gratis di MEGA</a>
             </p>
           </details>
-          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.23.0</span></div>
+          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.24.0</span></div>
           </div>
         </div>
       </div>
@@ -1069,7 +1077,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
    PORTAL DOKUMENTASI
    PWA satu halaman — satu layar aktif dalam satu waktu.
    ======================================================================= */
-const VERSI = '4.23.0';
+const VERSI = '4.24.0';
 if(/DokumentasiApp/.test(navigator.userAgent)) document.documentElement.classList.add('app-native');
 
 /* Mode jalan: 'apk' (wrapper native), 'pwa' (terpasang ke layar utama), atau 'web'. */
@@ -8560,7 +8568,11 @@ function kabarkanBubbleNative(aktif){
   try{ if(window.DokumentasiNative && DokumentasiNative.setBubble) DokumentasiNative.setBubble(!!aktif); }catch(e){}
 }
 function bubbleAktif(){
-  try{ return localStorage.getItem('dkpoint_bubble_aktif') !== 'false'; }catch(_){ return true; }
+  try{
+    const v = localStorage.getItem('dkpoint_bubble_aktif');
+    if(v === null && !window.DokumentasiNative) return false;   // iOS/web: kamera sudah ada di navbar
+    return v !== 'false';
+  }catch(_){ return true; }
 }
 function perbaruiBubbleCapture(nama){
   if(document.body.classList.contains('modo-flyout')) return;
