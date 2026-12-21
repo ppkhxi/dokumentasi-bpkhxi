@@ -196,6 +196,7 @@ const val GARIS = 0xFFE4E8EF.toInt()
 const val OK = 0xFF1E8E3E.toInt()
 const val WARN = 0xFFE37400.toInt()
 const val BAD = 0xFFD93025.toInt()
+const val TINGGI_LACI = 64                 // tinggi bilah menu bawah (dp), sama dengan navbar dkpoint
 const val SNAP = 0xFFE91E63.toInt()
 const val FOTO = 0xFF7B1FA2.toInt()
 val PAL = intArrayOf(0xFF1E8E3E.toInt(), 0xFFE37400.toInt(), 0xFFD93025.toInt(), 0xFF7B1FA2.toInt(), 0xFF00838F.toInt(), 0xFF5D4037.toInt())
@@ -616,10 +617,10 @@ class KualitasGnss {
     }
 
     fun ringkas(): String {
-        if (!adaFix()) return "🔴 Belum fix · ${satDipakai}/${satTerlihat} sat"
-        val ikon = arrayOf("🟢", "🟠", "🔴")[tingkat()]
+        if (!adaFix()) return "BELUM FIX · ${satDipakai}/${satTerlihat} sat"
+        val ikon = arrayOf("BAIK", "SEDANG", "BURUK")[tingkat()]
         val h = if (hdop.isNaN()) "" else String.format(Locale.US, " · HDOP %.1f", hdop)
-        return "$ikon ${dimensi()} · ${status()} · ±${akurasi.roundToInt()} m · ${satDipakai}/${satTerlihat} sat$h"
+        return "$ikon · ${dimensi()} · ${status()} · ±${akurasi.roundToInt()} m · ${satDipakai}/${satTerlihat} sat$h"
     }
 
     companion object {
@@ -725,12 +726,16 @@ class PetaActivity : Activity() {
     private lateinit var infoMode: TextView
     private lateinit var tombolMode: LinearLayout
     private lateinit var navBawah: LinearLayout
-    private lateinit var pilLabel: Button
+    private lateinit var pilLabel: TextView
     private lateinit var tombolRoom: Button
     private lateinit var barUndo: LinearLayout
     private lateinit var teksUndo: TextView
     private lateinit var kartuNav: LinearLayout
-    private lateinit var panahNav: TextView
+    private lateinit var panahNav: View
+    private lateinit var garisGnss: View
+    private lateinit var laci: LinearLayout
+    private lateinit var pegangan: TextView
+    private var laciTersembunyi = false
     private lateinit var teksNav: TextView
     private lateinit var kolomApung: LinearLayout
     private var aksiUndo: (() -> Unit)? = null
@@ -841,6 +846,17 @@ class PetaActivity : Activity() {
     private fun dialog() = AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
+    /** Lebar blok UI: penuh di HP tegak, dibatasi 520 dp di layar lebar/landscape agar tidak melar. */
+    private fun lebarBlok(): Int = minOf(resources.displayMetrics.widthPixels - dp(28), dp(520))
+
+    /** Item bilah bawah: teks saja (tanpa ikon), meniru navbar dkpoint. */
+    private fun itemNav(judul: String, klik: () -> Unit) = TextView(this).apply {
+        text = judul; textSize = 13f; setTextColor(INK); gravity = Gravity.CENTER
+        setTypeface(typeface, Typeface.BOLD); isClickable = true; isFocusable = true
+        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x220A56D0), null, latar(Color.WHITE, 14))
+        setOnClickListener { klik() }
+    }
+
     private fun bangunUi(): View {
         val akar = FrameLayout(this)
         akar.addView(mapView, FrameLayout.LayoutParams(-1, -1))
@@ -848,38 +864,45 @@ class PetaActivity : Activity() {
         silang = Silang(this).apply { alpha = 0.75f }                 // selalu tampil: penanda pusat peta
         akar.addView(silang, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
 
-        // bilah atas: room + cari, lalu koordinat
-        val atas = kolomVertikal(10)
+        // ---- bilah atas: room + cari, lalu kartu info (GNSS + koordinat) ----
+        val atas = kolomVertikal(0).apply { setPadding(0, dp(8), 0, 0) }
         val b1 = baris()
-        tombolRoom = tombol("Room: ${room.ifEmpty { "-" }}", INK) { pilihRoom() }
-        b1.addView(tombolRoom, lp(0, -2, 1f))
-        b1.addView(tombol("🔍 Cari", INK) { bukaCari() }, lp(kiri = 8))
+        tombolRoom = tombol("Room: ${room.ifEmpty { "-" }}", INK) { pilihRoom() }.apply { minHeight = dp(44); minimumHeight = dp(44); gravity = Gravity.START or Gravity.CENTER_VERTICAL }
+        b1.addView(tombolRoom, lp(0, dp(44), 1f))
+        b1.addView(tombol("Cari", INK) { bukaCari() }.apply { minHeight = dp(44); minimumHeight = dp(44) }, lp(-2, dp(44), kiri = 8))
         atas.addView(b1)
-        chipGnss = teks("📡 Menunggu GNSS…", 13f, INK, true).apply {
-            background = latar(0xEEFFFFFF.toInt(), 10, 1); setPadding(dp(10), dp(6), dp(10), dp(6))
-            setOnClickListener { bukaPanelGnss() }
-        }
-        atas.addView(chipGnss, lp(-1, -2, atas = 6))
-        barKoord = teks("", 12f, INK).apply { background = latar(0xEEFFFFFF.toInt(), 10); setPadding(dp(10), dp(6), dp(10), dp(6)); typeface = Typeface.MONOSPACE }
-        atas.addView(barKoord, lp(-1, -2, atas = 6))
+
+        val kartuInfo = baris().apply { background = latar(0xF2FFFFFF.toInt(), 12, 1); gravity = Gravity.TOP }
+        garisGnss = View(this).apply { background = latar(T2, 2) }
+        kartuInfo.addView(garisGnss, LinearLayout.LayoutParams(dp(4), -1).apply { setMargins(dp(6), dp(8), 0, dp(8)) })
+        val isiInfo = kolomVertikal(0).apply { setPadding(dp(10), dp(6), dp(10), dp(6)) }
+        chipGnss = teks("Menunggu GNSS…", 13f, INK, true).apply { setOnClickListener { bukaPanelGnss() } }
+        isiInfo.addView(chipGnss)
+        barKoord = teks("", 12f, T2).apply { typeface = Typeface.MONOSPACE }
+        isiInfo.addView(barKoord, lp(-1, -2, atas = 2))
+        kartuInfo.addView(isiInfo, lp(0, -2, 1f))
+        kartuInfo.setOnClickListener { bukaPanelGnss() }
+        atas.addView(kartuInfo, lp(-1, -2, atas = 6))
+
         pilStatus = teks("", 13f, Color.WHITE, true).apply { background = latar(INK, 20); setPadding(dp(14), dp(8), dp(14), dp(8)); visibility = View.GONE; gravity = Gravity.CENTER }
         pilStatus.setOnClickListener { if (merekam) hentikanRekam(true) }
         atas.addView(pilStatus, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(6) })
         kartuNav = baris().apply { background = latar(0xF2FFFFFF.toInt(), 14, 1); setPadding(dp(12), dp(6), dp(12), dp(6)); visibility = View.GONE }
-        panahNav = teks("➤", 30f, PRI, true)
+        panahNav = Panah(this)
         teksNav = teks("", 14f, INK, true)
-        kartuNav.addView(panahNav); kartuNav.addView(teksNav, lp(0, -2, 1f, kiri = 10))
+        kartuNav.addView(panahNav, LinearLayout.LayoutParams(dp(36), dp(36))); kartuNav.addView(teksNav, lp(0, -2, 1f, kiri = 10))
         kartuNav.addView(tombol("Stop", BAD) { hentikanNavigasi() })
         atas.addView(kartuNav, lp(-1, -2, atas = 6))
-        akar.addView(atas, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        akar.addView(atas, FrameLayout.LayoutParams(lebarBlok(), -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
 
-        // tombol apung kanan: Arah (utara) & Lokasi
+        // ---- tombol apung kanan: Utara & Lokasi (ringkas, di atas bilah bawah) ----
         kolomApung = kolomVertikal()
-        kolomApung.addView(tombol("🧭 Utara", INK) { map?.animateCamera(CameraUpdateFactory.bearingTo(0.0)) })
-        kolomApung.addView(tombol("◎ Lokasi", PRI) { keLokasiSaya() }, lp(atas = 8))
-        akar.addView(kolomApung, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.BOTTOM).apply { setMargins(0, 0, dp(10), dp(150)) })
+        fun apung(t: String, w: Int, k: () -> Unit) = tombol(t, w) { k() }.apply { minHeight = dp(44); minimumHeight = dp(44); minWidth = dp(84); minimumWidth = dp(84); textSize = 13f; elevation = dp(2).toFloat() }
+        kolomApung.addView(apung("Utara", INK) { map?.animateCamera(CameraUpdateFactory.bearingTo(0.0)) })
+        kolomApung.addView(apung("Lokasi", PRI) { keLokasiSaya() }, lp(atas = 8))
+        akar.addView(kolomApung, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.BOTTOM).apply { setMargins(0, 0, dp(10), dp(TINGGI_LACI + 22)) })
 
-        // bar urungkan (5 detik)
+        // ---- bar urungkan (5 detik) ----
         barUndo = baris().apply { background = latar(INK, 12); setPadding(dp(14), dp(4), dp(6), dp(4)); visibility = View.GONE }
         teksUndo = teks("", 14f, Color.WHITE)
         barUndo.addView(teksUndo, lp(0, -2, 1f))
@@ -887,33 +910,70 @@ class PetaActivity : Activity() {
             text = "Urungkan"; isAllCaps = false; setTextColor(0xFF8AB4F8.toInt()); background = null
             setOnClickListener { aksiUndo?.invoke(); aksiUndo = null; barUndo.visibility = View.GONE }
         })
-        akar.addView(barUndo, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(96)) })
+        akar.addView(barUndo, FrameLayout.LayoutParams(lebarBlok(), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(TINGGI_LACI + 22) })
 
-        // panel mode (digitasi/ukur/edit/ikat) di zona jempol
-        panelMode = kolomVertikal(12).apply { background = latar(Color.WHITE, 18, 1); visibility = View.GONE }
+        // ---- panel mode (digitasi/ukur/edit/ikat) di zona jempol ----
+        panelMode = kolomVertikal(12).apply { background = latar(Color.WHITE, 18, 1); visibility = View.GONE; elevation = dp(4).toFloat() }
         infoMode = teks("", 14f, INK, true)
         panelMode.addView(infoMode)
         tombolMode = baris()
         panelMode.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tombolMode) }, lp(-1, -2, atas = 8))
-        akar.addView(panelMode, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
+        akar.addView(panelMode, FrameLayout.LayoutParams(lebarBlok(), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(12) })
 
-        // navigasi bawah: Lapisan · Alat · [Digitasi] · Label · Kamera
-        navBawah = baris().apply { background = latar(Color.WHITE, 22, 1); setPadding(dp(6), dp(6), dp(6), dp(6)) }
-        navBawah.addView(tombol("☰ Lapisan", INK) { bukaPanelLapisan() }, lp(0, -2, 1f))
-        navBawah.addView(tombol("🛠 Alat", INK) { bukaAlat() }, lp(0, -2, 1f, kiri = 4))
-        navBawah.addView(tombol("＋ Digitasi", PRI, true) { mulaiDigitasi() }, lp(0, dp(56), 1.3f, kiri = 4))
-        pilLabel = tombol("", OK) { labelSemua = !labelSemua; perbaruiPilLabel(); lapisan.forEach { gambarLapisan(it) } }
-        navBawah.addView(pilLabel, lp(0, -2, 1f, kiri = 4))
-        navBawah.addView(tombol("📷 Kamera", INK) { bukaKamera() }, lp(0, -2, 1f, kiri = 4))
-        akar.addView(navBawah, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
+        // ---- laci bawah: pegangan + bilah menu (bisa disembunyikan) ----
+        laci = kolomVertikal(0).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        pegangan = teks("Sembunyikan menu", 12f, T2, true).apply {
+            gravity = Gravity.CENTER; background = latar(0xF2FFFFFF.toInt(), 14, 1); setPadding(dp(16), dp(6), dp(16), dp(6))
+            setOnClickListener { aturLaci(!laciTersembunyi, true) }
+        }
+        laci.addView(pegangan, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(6) })
+        navBawah = baris().apply { background = latar(Color.WHITE, 22, 1); setPadding(dp(6), dp(6), dp(6), dp(6)); elevation = dp(6).toFloat() }
+        navBawah.addView(itemNav("Lapisan") { bukaPanelLapisan() }, lp(0, -1, 1f))
+        navBawah.addView(itemNav("Alat") { bukaAlat() }, lp(0, -1, 1f, kiri = 2))
+        navBawah.addView(tombol("Digitasi", PRI, true) { mulaiDigitasi() }.apply { textSize = 14f; setTypeface(typeface, Typeface.BOLD); elevation = dp(3).toFloat() },
+            lp(0, -1, 1.25f, kiri = 4))
+        pilLabel = itemNav("Label") { labelSemua = !labelSemua; perbaruiPilLabel(); lapisan.forEach { gambarLapisan(it) } }
+        navBawah.addView(pilLabel, lp(0, -1, 1f, kiri = 4))
+        navBawah.addView(itemNav("Kamera") { bukaKamera() }, lp(0, -1, 1f, kiri = 2))
+        laci.addView(navBawah, LinearLayout.LayoutParams(-1, dp(TINGGI_LACI)))
+        akar.addView(laci, FrameLayout.LayoutParams(lebarBlok(), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(12) })
         perbaruiPilLabel()
+        aturLaci(prefs.getBoolean("laci_tersembunyi", false), false)
         return akar
     }
 
+    /** Sembunyikan / tampilkan bilah menu bawah. Pegangan tetap terlihat agar bisa dibuka lagi. */
+    private fun aturLaci(sembunyi: Boolean, animasi: Boolean) {
+        laciTersembunyi = sembunyi
+        prefs.edit().putBoolean("laci_tersembunyi", sembunyi).apply()
+        pegangan.text = if (sembunyi) "Tampilkan menu" else "Sembunyikan menu"
+        val geser = (dp(TINGGI_LACI) + dp(6)).toFloat()
+        val tY = if (sembunyi) geser else 0f
+        val turunApung = if (sembunyi) geser else 0f
+        if (animasi) {
+            laci.animate().translationY(tY).setDuration(180).start()
+            navBawah.animate().alpha(if (sembunyi) 0f else 1f).setDuration(180).start()
+            kolomApung.animate().translationY(turunApung).setDuration(180).start()
+        } else { laci.translationY = tY; navBawah.alpha = if (sembunyi) 0f else 1f; kolomApung.translationY = turunApung }
+        navBawah.isEnabled = !sembunyi
+        for (i in 0 until navBawah.childCount) navBawah.getChildAt(i).isEnabled = !sembunyi
+    }
+
     private fun perbaruiPilLabel() {
-        pilLabel.text = if (labelSemua) "Label ON" else "Label OFF"
-        pilLabel.setTextColor(if (labelSemua) Color.WHITE else T2)
-        pilLabel.background = latar(if (labelSemua) OK else Color.WHITE, 12, if (labelSemua) 0 else 1)
+        pilLabel.text = if (labelSemua) "Label\nON" else "Label\nOFF"
+        pilLabel.setTextColor(if (labelSemua) OK else T2)
+    }
+
+    /** Panah arah navigasi, digambar (bukan karakter), menunjuk ke atas pada rotasi 0. */
+    inner class Panah(ctx: Context) : View(ctx) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PRI; style = Paint.Style.FILL }
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            val path = android.graphics.Path().apply {
+                moveTo(w / 2, h * 0.08f); lineTo(w * 0.86f, h * 0.9f); lineTo(w / 2, h * 0.68f); lineTo(w * 0.14f, h * 0.9f); close()
+            }
+            c.drawPath(path, p)
+        }
     }
 
     /** Tanda silang tengah: biru = bebas, merah muda = menempel (snap). */
@@ -1010,6 +1070,9 @@ class PetaActivity : Activity() {
     private fun siapkanPeta(m: MapLibreMap) {
         m.uiSettings.isRotateGesturesEnabled = true
         m.uiSettings.isTiltGesturesEnabled = false          // 3D tidak diperlukan
+        m.uiSettings.isLogoEnabled = false                  // tanpa ikon di atas peta; atribusi data ada di Paket peta
+        m.uiSettings.isAttributionEnabled = false
+        m.uiSettings.isCompassEnabled = false               // diganti tombol Utara
         m.addOnCameraMoveListener { saatKameraGerak() }
         m.addOnCameraIdleListener { saatKameraGerak() }
         m.addOnMapClickListener { titik ->
@@ -1106,7 +1169,7 @@ class PetaActivity : Activity() {
         val mpp = m.projection.getMetersPerPixelAtLatitude(p[1])
         val skala = (mpp * 160 / 0.0254).roundToInt()
         barKoord.text = String.format(Locale.US, "%.6f, %.6f   %s\n≈1:%,d%s", p[1], p[0], Geo.teksUtm(p[1], p[0]), skala,
-            if (lok != null) "   GPS ±${lok.accuracy.roundToInt()} m · ✛ ${Geo.teksJarak(Geo.jarak(lok.latitude, lok.longitude, p[1], p[0]))} dari Anda" else "   GPS -")
+            if (lok != null) "   GPS ±${lok.accuracy.roundToInt()} m · pusat ${Geo.teksJarak(Geo.jarak(lok.latitude, lok.longitude, p[1], p[0]))} dari Anda" else "   GPS -")
         // snapping hanya saat mode menggambar/mengukur/mengedit
         titikSnap = null
         if (snapAktif && (mode == Mode.DIGIT || mode == Mode.UKUR || mode == Mode.EDIT)) {
@@ -1255,7 +1318,7 @@ class PetaActivity : Activity() {
         data class Kena(val judul: String, val aksi: () -> Unit)
         val kena = LinkedHashMap<String, Kena>()
         for (f in hasil) {
-            if (f.hasProperty("_foto")) { val u = f.getStringProperty("_foto"); kena[u] = Kena("📷 Foto ${f.getStringProperty("waktu")}") { infoFoto(u) }; continue }
+            if (f.hasProperty("_foto")) { val u = f.getStringProperty("_foto"); kena[u] = Kena("Foto ${f.getStringProperty("waktu")}") { infoFoto(u) }; continue }
             val uuid = if (f.hasProperty("_uuid")) f.getStringProperty("_uuid") else continue
             val l = lapisan.firstOrNull { it.id == f.getNumberProperty("_lap").toLong() } ?: continue
             val o = objek[l.id]?.firstOrNull { it.uuid == uuid } ?: continue
@@ -1298,21 +1361,21 @@ class PetaActivity : Activity() {
         }
         isi.addView(teks(ukuran, 13f, INK).apply { typeface = Typeface.MONOSPACE }, lp(atas = 12))
         val sumber = when (o.attr.optString("_sumber")) {
-            "gps" -> "📡 GPS rata-rata ${o.attr.optString("_n")}× · ±${o.attr.optString("_akurasi")} m · ${o.attr.optString("_status")} · ${o.attr.optString("_sat")} sat" +
+            "gps" -> "GPS rata-rata ${o.attr.optString("_n")}× · ±${o.attr.optString("_akurasi")} m · ${o.attr.optString("_status")} · ${o.attr.optString("_sat")} sat" +
                     o.attr.optString("_hdop").let { if (it.isEmpty()) "" else " · HDOP $it" }
-            "silang" -> "✛ Posisi dari tanda silang (digitasi di peta)"
+            "silang" -> "Posisi dari tanda silang (digitasi di peta)"
             else -> ""
         }
         if (sumber.isNotEmpty()) isi.addView(teks(sumber, 12f, T2), lp(atas = 6))
         isi.addView(teks("Dibuat ${o.dibuatOleh} · ${tgl(o.dibuatPada)}" + if (o.diubahPada != o.dibuatPada) "\nDiubah ${tgl(o.diubahPada)}" else "", 12f, T2), lp(atas = 8))
         val milikSaya = o.dibuatOleh == saya
-        if (!milikSaya) isi.addView(teks("🔒 Hanya ${o.dibuatOleh} yang dapat mengubah objek ini.", 13f, WARN, true), lp(atas = 10))
+        if (!milikSaya) isi.addView(teks("Terkunci: hanya ${o.dibuatOleh} yang dapat mengubah objek ini.", 13f, WARN, true), lp(atas = 10))
 
         val b = dialog().setTitle("${l.nama} · ${judulObjek(o, l)}").setView(ScrollView(this).apply { addView(isi) })
             .setPositiveButton("Navigasi ke sini") { _, _ -> val c = pusatGeom(o.geom); mulaiNavigasi(c, judulObjek(o, l)) }
             .setNegativeButton("Tutup", null)
         if (milikSaya) b.setNeutralButton("Ubah…") { _, _ ->
-            dialog().setItems(arrayOf("✏️ Edit atribut", "📐 Edit bentuk", "🗑 Hapus")) { _, i ->
+            dialog().setItems(arrayOf("Edit atribut", "Edit bentuk", "Hapus")) { _, i ->
                 when (i) {
                     0 -> formAtribut(l, o.attr) { baru -> o.attr.keys().forEach { if (it.startsWith("_")) baru.put(it, o.attr.get(it)) }; o.attr = baru; o.diubahPada = System.currentTimeMillis(); db.simpanObjek(o); gambarLapisan(l) }
                     1 -> mulaiEditBentuk(o, l)
@@ -1361,8 +1424,8 @@ class PetaActivity : Activity() {
                 }
                 "foto" -> {
                     var jalur = dasar.optString(k.k)
-                    val tb = tombol(if (jalur.isNotEmpty()) "📷 Foto tersimpan — ambil ulang" else "📷 Ambil foto", PRI) {}
-                    tb.setOnClickListener { ambilFoto { p -> jalur = p; tb.text = "📷 Foto tersimpan — ambil ulang" } }
+                    val tb = tombol(if (jalur.isNotEmpty()) "Foto tersimpan — ambil ulang" else "Ambil foto", PRI) {}
+                    tb.setOnClickListener { ambilFoto { p -> jalur = p; tb.text = "Foto tersimpan — ambil ulang" } }
                     isi.addView(tb, lp(-1, -2))
                     pengambil[k] = { jalur }
                 }
@@ -1421,13 +1484,13 @@ class PetaActivity : Activity() {
 
     private fun mulaiDigitasi() {
         val daftar = lapisanBolehDiisi()
-        val nama = daftar.map { "${ikonJenis(it.jenis)} ${it.nama}  (${objek[it.id]?.size ?: 0} objek)" } + "＋ Lapisan baru…"
+        val nama = daftar.map { "${it.nama}  (${ikonJenis(it.jenis)}, ${objek[it.id]?.size ?: 0} objek)" } + "Lapisan baru…"
         dialog().setTitle("Digitasi ke lapisan").setItems(nama.toTypedArray()) { _, i ->
             if (i == daftar.size) buatLapisan { l -> masukModeDigit(l) } else masukModeDigit(daftar[i])
         }.show()
     }
 
-    private fun ikonJenis(j: String) = when (j) { "titik" -> "●"; "garis" -> "〰"; else -> "▱" }
+    private fun ikonJenis(j: String) = when (j) { "titik" -> "titik"; "garis" -> "garis"; else -> "poligon" }
 
     private fun masukModeDigit(l: Lapisan) {
         if (!l.tampil) { l.tampil = true; db.simpanLapisan(l); gambarLapisan(l) }
@@ -1435,13 +1498,13 @@ class PetaActivity : Activity() {
         aturMode(Mode.DIGIT)
         val btn = mutableListOf<Button>()
         if (l.jenis == "titik") {
-            btn += tombol("＋ Titik di silang", PRI, true) { simpanObjekBaru(l, mutableListOf(titikSilang()), JSONObject().put("_sumber", "silang")) }
-            btn += tombol("📡 GPS rata-rata", INK) { rataGps { p, meta -> simpanObjekBaru(l, mutableListOf(p), meta) } }
+            btn += tombol("Tambah titik di silang", PRI, true) { simpanObjekBaru(l, mutableListOf(titikSilang()), JSONObject().put("_sumber", "silang")) }
+            btn += tombol("GPS rata-rata", INK) { rataGps { p, meta -> simpanObjekBaru(l, mutableListOf(p), meta) } }
         } else {
-            btn += tombol("＋ Titik", PRI, true) { riwayat += draft.map { it.copyOf() }; draft += titikSilang(); gambarDraft(); perbaruiInfoMode() }
-            btn += tombol("📡 GPS", INK) { rataGps { p, _ -> riwayat += draft.map { it.copyOf() }; draft += p; gambarDraft(); perbaruiInfoMode() } }
-            btn += tombol("↶ Urungkan", INK) { urungkan() }
-            btn += tombol("✔ Simpan objek", OK, true) {
+            btn += tombol("Tambah titik", PRI, true) { riwayat += draft.map { it.copyOf() }; draft += titikSilang(); gambarDraft(); perbaruiInfoMode() }
+            btn += tombol("Titik dari GPS", INK) { rataGps { p, _ -> riwayat += draft.map { it.copyOf() }; draft += p; gambarDraft(); perbaruiInfoMode() } }
+            btn += tombol("Urungkan", INK) { urungkan() }
+            btn += tombol("Simpan objek", OK, true) {
                 val min = if (l.jenis == "garis") 2 else 3
                 if (draft.size < min) toast("Minimal $min titik") else simpanObjekBaru(l, draft.map { it.copyOf() }.toMutableList())
             }
@@ -1473,12 +1536,12 @@ class PetaActivity : Activity() {
         if (!punyaLokasi()) { toast("Izin lokasi belum diberikan"); return }
         val lm = getSystemService(LOCATION_SERVICE) as LocationManager
         val kumpul = mutableListOf<Location>()
-        pilStatus.visibility = View.VISIBLE; pilStatus.text = "📡 Merata-rata GPS 0/5"
+        pilStatus.visibility = View.VISIBLE; pilStatus.text = "Merata-rata GPS 0/5"
         lateinit var dengar: LocationListener
         val habis = Runnable { lm.removeUpdates(dengar); pilStatus.visibility = View.GONE; toast("GPS belum stabil, coba di tempat terbuka") }
         dengar = LocationListener { loc ->
             if (loc.accuracy > 30) return@LocationListener
-            kumpul += loc; pilStatus.text = "📡 Merata-rata GPS ${kumpul.size}/5 · ±${loc.accuracy.roundToInt()} m"
+            kumpul += loc; pilStatus.text = "Merata-rata GPS ${kumpul.size}/5 · ±${loc.accuracy.roundToInt()} m"
             if (kumpul.size >= 5) {
                 lm.removeUpdates(dengar); ui.removeCallbacks(habis); pilStatus.visibility = if (merekam) View.VISIBLE else View.GONE
                 if (merekam) perbaruiPilRekam()
@@ -1502,18 +1565,18 @@ class PetaActivity : Activity() {
         aturMode(Mode.EDIT)
         map?.animateCamera(CameraUpdateFactory.newLatLng(LatLng(draft[0][1], draft[0][0])))
         val btn = mutableListOf(
-            tombol("◎ Pilih titik", PRI, true) { pilihVertexTerdekat() },
-            tombol("✥ Pindah ke silang", INK) { if (vSel < 0) toast("Pilih titik dulu") else { riwayat += draft.map { it.copyOf() }; draft[vSel] = titikSilang(); gambarDraft() } },
+            tombol("Pilih titik", PRI, true) { pilihVertexTerdekat() },
+            tombol("Pindah ke silang", INK) { if (vSel < 0) toast("Pilih titik dulu") else { riwayat += draft.map { it.copyOf() }; draft[vSel] = titikSilang(); gambarDraft() } },
         )
         if (l.jenis != "titik") {
-            btn += tombol("＋ Sisip", INK) { sisipVertex() }
-            btn += tombol("✕ Hapus titik", BAD) {
+            btn += tombol("Sisip titik", INK) { sisipVertex() }
+            btn += tombol("Hapus titik", BAD) {
                 val min = if (l.jenis == "garis") 2 else 3
                 if (vSel < 0) toast("Pilih titik dulu") else if (draft.size <= min) toast("Minimal $min titik") else { riwayat += draft.map { it.copyOf() }; draft.removeAt(vSel); vSel = -1; gambarDraft(); perbaruiInfoMode() }
             }
         }
-        btn += tombol("↶ Urungkan", INK) { urungkan() }
-        btn += tombol("✔ Simpan", OK, true) {
+        btn += tombol("Urungkan", INK) { urungkan() }
+        btn += tombol("Simpan", OK, true) {
             val lama = o.geom.map { it.copyOf() }.toMutableList()
             o.geom = draft.map { it.copyOf() }.toMutableList(); o.diubahPada = System.currentTimeMillis(); db.simpanObjek(o); gambarLapisan(l)
             keluarMode(); tampilUndo("Bentuk disimpan") { o.geom = lama; db.simpanObjek(o); gambarLapisan(l) }
@@ -1560,7 +1623,7 @@ class PetaActivity : Activity() {
         val aktif = m != Mode.NORMAL
         silang.alpha = if (aktif) 1f else 0.75f
         panelMode.visibility = if (aktif) View.VISIBLE else View.GONE
-        navBawah.visibility = if (aktif) View.GONE else View.VISIBLE     // sembunyikan tombol lain agar tidak tertekan
+        laci.visibility = if (aktif) View.GONE else View.VISIBLE         // sembunyikan tombol lain agar tidak tertekan
         kolomApung.visibility = if (aktif) View.GONE else View.VISIBLE
         pilStatus.visibility = if (aktif || merekam) View.VISIBLE else View.GONE
         if (!aktif && merekam) perbaruiPilRekam()
@@ -1579,20 +1642,20 @@ class PetaActivity : Activity() {
     }
 
     private fun perbaruiInfoMode() {
-        val snap = if (titikSnap != null) "  · 🧲 menempel" else ""
+        val snap = if (titikSnap != null) "  · menempel" else ""
         when (mode) {
             Mode.DIGIT -> {
                 val l = lapDigit ?: return
-                pilStatus.text = "✏️ Digitasi · ${l.nama}"
+                pilStatus.text = "Digitasi · ${l.nama}"
                 infoMode.text = when (l.jenis) {
-                    "titik" -> "Arahkan silang ke lokasi, lalu tekan ＋ Titik$snap"
+                    "titik" -> "Arahkan silang ke lokasi, lalu tekan Tambah titik$snap"
                     "garis" -> "${draft.size} titik · ${Geo.teksJarak(Geo.panjang(draft))}$snap"
                     else -> "${draft.size} titik · ${Geo.teksLuas(Geo.luas(draft))}$snap"
                 }
             }
             Mode.UKUR -> {
-                pilStatus.text = if (ukurDariSaya) "📏 Ukur dari posisi Anda" else "📏 Mengukur"
-                val seg = (1 until draft.size).map { i -> "${namaTitikUkur(i - 1)}→${namaTitikUkur(i)} ${Geo.teksJarak(Geo.jarak(draft[i - 1][1], draft[i - 1][0], draft[i][1], draft[i][0]))}" }
+                pilStatus.text = if (ukurDariSaya) "Ukur dari posisi Anda" else "Mengukur"
+                val seg = (1 until draft.size).map { i -> "${namaTitikUkur(i - 1)}–${namaTitikUkur(i)} ${Geo.teksJarak(Geo.jarak(draft[i - 1][1], draft[i - 1][0], draft[i][1], draft[i][0]))}" }
                 val awal = when {
                     draft.isEmpty() -> "Ketuk peta untuk titik pertama (GPS belum ada)"
                     draft.size == 1 -> if (ukurDariSaya) "Ketuk peta: jarak dari Anda ke titik itu" else "Ketuk peta untuk titik berikutnya"
@@ -1600,8 +1663,8 @@ class PetaActivity : Activity() {
                 }
                 infoMode.text = awal + (if (draft.size >= 3) " · Luas ${Geo.teksLuas(Geo.luas(draft))}" else "") + snap
             }
-            Mode.EDIT -> { pilStatus.text = "📐 Edit bentuk"; infoMode.text = "${draft.size} titik · ${if (vSel >= 0) "titik ${vSel + 1} dipilih" else "belum ada titik dipilih"}$snap" }
-            Mode.IKAT -> { pilStatus.text = "📌 Titik ikat · ${pkIkat?.nama}"; infoMode.text = "${pkIkat?.ikat?.length() ?: 0} titik ikat. Arahkan silang ke titik yang koordinatnya diketahui." }
+            Mode.EDIT -> { pilStatus.text = "Edit bentuk"; infoMode.text = "${draft.size} titik · ${if (vSel >= 0) "titik ${vSel + 1} dipilih" else "belum ada titik dipilih"}$snap" }
+            Mode.IKAT -> { pilStatus.text = "Titik ikat · ${pkIkat?.nama}"; infoMode.text = "${pkIkat?.ikat?.length() ?: 0} titik ikat. Arahkan silang ke titik yang koordinatnya diketahui." }
             Mode.NORMAL -> {}
         }
     }
@@ -1618,15 +1681,15 @@ class PetaActivity : Activity() {
         aturMode(Mode.UKUR)
         if (lok == null) toast("GPS belum ada: titik pertama dari ketukan pertama")
         isiTombolMode(listOf(
-            tombol("＋ Titik di ✛", PRI, true) { tambahTitikUkur(titikSilang()) },
-            tombol("↶ Urungkan", INK) { urungkan() },
-            tombol("💾 Simpan ke lapisan", OK) { simpanUkur() },
+            tombol("Tambah titik di silang", PRI, true) { tambahTitikUkur(titikSilang()) },
+            tombol("Urungkan", INK) { urungkan() },
+            tombol("Simpan ke lapisan", OK) { simpanUkur() },
             tombol("Ulang", INK) { mulaiUkur() },
             tombol("Tutup", INK) { keluarMode() }
         ))
     }
 
-    /** Ketuk peta atau tombol ＋: tambah titik ukur. */
+    /** Ketuk peta atau tombol Tambah titik: tambah titik ukur. */
     private fun tambahTitikUkur(p: DoubleArray) {
         riwayat += draft.map { it.copyOf() }; draft += p
         gambarDraft(); perbaruiInfoMode()
@@ -1645,7 +1708,7 @@ class PetaActivity : Activity() {
         val cocok = lapisanBolehDiisi().filter { it.jenis in jenis }
         if (cocok.isEmpty()) { toast("Buat dulu lapisan ${jenis.joinToString("/")}"); return }
         val g = draft.map { it.copyOf() }.toMutableList()
-        dialog().setTitle("Simpan hasil ukur ke").setItems(cocok.map { "${ikonJenis(it.jenis)} ${it.nama}" }.toTypedArray()) { _, i -> simpanObjekBaru(cocok[i], g) }.show()
+        dialog().setTitle("Simpan hasil ukur ke").setItems(cocok.map { "${it.nama} (${ikonJenis(it.jenis)})" }.toTypedArray()) { _, i -> simpanObjekBaru(cocok[i], g) }.show()
     }
 
     /* ============================================================
@@ -1672,7 +1735,7 @@ class PetaActivity : Activity() {
         toast("Rekam jejak dimulai. Layar tetap menyala selama menu peta terbuka.")
     }
 
-    private fun perbaruiPilRekam() { if (mode == Mode.NORMAL) pilStatus.text = "● Merekam ${Geo.teksJarak(Geo.panjang(jejak))} · ketuk untuk berhenti" }
+    private fun perbaruiPilRekam() { if (mode == Mode.NORMAL) pilStatus.text = "Merekam ${Geo.teksJarak(Geo.panjang(jejak))} · ketuk untuk berhenti" }
 
     private fun hentikanRekam(tanyaSimpan: Boolean) {
         val d = dengarJejak ?: return
@@ -1683,7 +1746,7 @@ class PetaActivity : Activity() {
         if (jejak.size < 2) { jejak.clear(); gambarJejak(); return }
         val g = jejak.map { it.copyOf() }.toMutableList()
         val garis = lapisanBolehDiisi().filter { it.jenis == "garis" }
-        val pilihan = garis.map { "〰 ${it.nama}" } + "＋ Lapisan garis baru…" + "Buang jejak"
+        val pilihan = garis.map { it.nama } + "Lapisan garis baru…" + "Buang jejak"
         dialog().setTitle("Jejak ${Geo.teksJarak(Geo.panjang(g))} — simpan ke").setItems(pilihan.toTypedArray()) { _, i ->
             when {
                 i < garis.size -> simpanObjekBaru(garis[i], g)
@@ -1733,7 +1796,7 @@ class PetaActivity : Activity() {
             if (Build.VERSION.SDK_INT >= 30) { lm.registerGnssStatusCallback(mainExecutor, dengarStatus); lm.addNmeaListener(mainExecutor, dengarNmea) }
             else { lm.registerGnssStatusCallback(dengarStatus, ui); lm.addNmeaListener(dengarNmea, ui) }
             gnssJalan = true; ui.post(detakGnss)
-        } catch (e: Exception) { chipGnss.text = "📡 GNSS tidak tersedia" }
+        } catch (e: Exception) { chipGnss.text = "GNSS tidak tersedia" }
     }
 
     private fun hentikanGnss() {
@@ -1746,7 +1809,7 @@ class PetaActivity : Activity() {
     private fun perbaruiChipGnss() {
         chipGnss.text = gnss.ringkas()
         val w = intArrayOf(OK, WARN, BAD)[gnss.tingkat()]
-        chipGnss.background = latar(0xF2FFFFFF.toInt(), 10, 2, w)
+        garisGnss.background = latar(w, 2)
     }
 
     private fun bukaPanelGnss() {
@@ -1762,10 +1825,10 @@ class PetaActivity : Activity() {
             sb.append("Dual-frekuensi (L5/E5a): ${if (g.l5) "ya" else "tidak terdeteksi"}\n\n")
             sb.append("Konstelasi (dipakai/terlihat)\n")
             g.perKonstelasi.forEach { (n, a) -> sb.append(String.format(Locale.US, "  %-8s %2d / %2d\n", n, a[0], a[1])) }
-            sb.append("\nKekuatan sinyal C/N0 (✓ = dipakai)\n")
+            sb.append("\nKekuatan sinyal C/N0 (ya = dipakai)\n")
             g.sinyal.take(24).forEach { (n, c, u) ->
                 val bar = "█".repeat((c / 4).roundToInt().coerceIn(0, 12))
-                sb.append(String.format(Locale.US, "  %-10s %-12s %2.0f %s\n", n, bar, c, if (u) "✓" else ""))
+                sb.append(String.format(Locale.US, "  %-10s %-12s %2.0f %s\n", n, bar, c, if (u) "ya" else ""))
             }
             sb.append("\nBaik: ±5 m & ≥8 sat · Sedang: ±5–15 m · Buruk: >15 m\nRTK Fix/Float tampil bila memakai receiver RTK eksternal.")
             tv.text = sb.toString()
@@ -1820,7 +1883,7 @@ class PetaActivity : Activity() {
         val l = posisiSaya() ?: run { teksNav.text = "$namaTarget\nMenunggu GPS…"; return }
         val d = Geo.jarak(l.latitude, l.longitude, t[1], t[0])
         val b = Geo.arah(l.latitude, l.longitude, t[1], t[0])
-        panahNav.rotation = (b - arahHp - 90).toFloat()        // "➤" menunjuk ke kanan, jadi -90°
+        panahNav.rotation = (b - arahHp).toFloat()             // panah digambar menunjuk ke atas
         teksNav.text = "$namaTarget\n${Geo.teksJarak(d)} · arah ${b.roundToInt()}° · ±${l.accuracy.roundToInt()} m"
         kartuNav.background = latar(if (d <= 5) 0xFFE6F4EA.toInt() else 0xF2FFFFFF.toInt(), 14, 1)
         if (d <= 5 && !sudahGetar) {
@@ -1846,23 +1909,23 @@ class PetaActivity : Activity() {
         judul("FOTO GEOTAG DKPOINT")
         val kf = kartu()
         val bf = baris()
-        bf.addView(teks("📷 Foto (${fotoSaring().size} dari ${foto.size})", 15f, INK, true), lp(0, -2, 1f))
+        bf.addView(teks("Foto (${fotoSaring().size} dari ${foto.size})", 15f, INK, true), lp(0, -2, 1f))
         bf.addView(Switch(this).apply { isChecked = fotoTampil; setOnCheckedChangeListener { _, c -> fotoTampil = c; gambarFoto() } })
         kf.addView(bf)
         kf.addView(Switch(this).apply { text = "Hanya foto room $room"; isChecked = fotoHanyaRoom; setOnCheckedChangeListener { _, c -> fotoHanyaRoom = c; gambarFoto() } })
         isi.addView(kf, lp(-1, -2, atas = 4))
 
         judul("LAPISAN KERJA (ROOM $room)")
-        if (lapisan.isEmpty()) isi.addView(teks("Belum ada lapisan. Tekan ＋ Lapisan baru atau Impor.", 13f, T2))
+        if (lapisan.isEmpty()) isi.addView(teks("Belum ada lapisan. Tekan Lapisan baru atau Impor.", 13f, T2))
         for (l in lapisan) isi.addView(kartuLapisan(l), lp(-1, -2, atas = 6))
         val b2 = baris()
-        b2.addView(tombol("＋ Lapisan baru", PRI, true) { buatLapisan { bukaPanelLapisan() } }, lp(0, -2, 1f))
+        b2.addView(tombol("Lapisan baru", PRI, true) { buatLapisan { bukaPanelLapisan() } }, lp(0, -2, 1f))
         b2.addView(tombol("⤓ Impor", PRI) { pilihFile(RQ_IMPOR, arrayOf("*/*")) }, lp(0, -2, 1f, kiri = 8))
         isi.addView(b2, lp(-1, -2, atas = 8))
 
         judul("PETA KERJA (PDF / GAMBAR)")
         for (p in petaKerja) isi.addView(kartuPetaKerja(p), lp(-1, -2, atas = 6))
-        isi.addView(tombol("＋ Tambah GeoPDF / gambar", PRI) { pilihFile(RQ_PETAKERJA, arrayOf("application/pdf", "image/*")) }, lp(-1, -2, atas = 6))
+        isi.addView(tombol("Tambah GeoPDF / gambar", PRI) { pilihFile(RQ_PETAKERJA, arrayOf("application/pdf", "image/*")) }, lp(-1, -2, atas = 6))
 
         judul("PETA DASAR OFFLINE")
         val pa = paketAktif()
@@ -1878,8 +1941,8 @@ class PetaActivity : Activity() {
         val k = kartu()
         val b1 = baris()
         b1.addView(View(this).apply { background = latar(gayaEfektif(l).optInt("warna", l.warna), 8) }, LinearLayout.LayoutParams(dp(14), dp(14)))
-        val kunci = if (l.owner != saya) " 🔒" else ""
-        b1.addView(teks("${ikonJenis(l.jenis)} ${l.nama}$kunci", 15f, INK, true), lp(0, -2, 1f, kiri = 8))
+        val kunci = if (l.owner != saya) " (terkunci)" else ""
+        b1.addView(teks("${l.nama}$kunci", 15f, INK, true), lp(0, -2, 1f, kiri = 8))
         b1.addView(Switch(this).apply { isChecked = l.tampil; setOnCheckedChangeListener { _, c -> l.tampil = c; db.simpanLapisan(l); gambarLapisan(l) } })
         k.addView(b1)
         k.addView(teks("${objek[l.id]?.size ?: 0} objek · ${if (l.scope == "room") "lapisan room (dibuat ${l.owner})" else "pribadi"}", 12f, T2))
@@ -1906,7 +1969,7 @@ class PetaActivity : Activity() {
         b3.addView(tombol("Label tampil: ${skala.firstOrNull { it.first == l.labelMinZoom }?.second ?: "z${l.labelMinZoom}"}", INK) {
             dialog().setTitle("Label muncul mulai skala").setItems(skala.map { it.second }.toTypedArray()) { _, i -> l.labelMinZoom = skala[i].first; db.simpanLapisan(l); gambarLapisan(l); bukaPanelLapisan() }.show()
         }, lp(0, -2, 1f))
-        b3.addView(tombol("🎨 Simbologi: ${ringkasGaya(l)}", INK) { bukaSimbologi(l) }, lp(0, -2, 1f, kiri = 6))
+        b3.addView(tombol("Simbologi: ${ringkasGaya(l)}", INK) { bukaSimbologi(l) }, lp(0, -2, 1f, kiri = 6))
         k.addView(b3, lp(-1, -2, atas = 6))
 
         // legenda simbologi
@@ -2029,7 +2092,7 @@ class PetaActivity : Activity() {
         val akar = kolomVertikal(16)
         val detail = kolomVertikal(0)
         val pilihTipe = baris()
-        akar.addView(teks("${ikonJenis(l.jenis)} ${l.nama} · ${objek[l.id]?.size ?: 0} objek", 13f, T2))
+        akar.addView(teks("${l.nama} · ${ikonJenis(l.jenis)} · ${objek[l.id]?.size ?: 0} objek", 13f, T2))
         akar.addView(HorizontalScrollView(this).apply { addView(pilihTipe) }, lp(-1, -2, atas = 6))
         akar.addView(detail)
 
@@ -2151,7 +2214,7 @@ class PetaActivity : Activity() {
         }
         bangun()
 
-        val d = dialog().setTitle("🎨 Simbologi").setView(ScrollView(this).apply { addView(akar) })
+        val d = dialog().setTitle("Simbologi").setView(ScrollView(this).apply { addView(akar) })
             .setPositiveButton("Simpan") { _, _ -> l.gaya = g; if (Simbologi.tipe(g) != "kategori") l.symField = ""; db.simpanLapisan(l); gambarLapisan(l); bukaPanelLapisan() }
             .setNegativeButton("Batal") { _, _ -> l.gaya = asal; gambarLapisan(l); bukaPanelLapisan() }
             .setCancelable(false).show()
@@ -2179,7 +2242,7 @@ class PetaActivity : Activity() {
         isi.addView(eNama)
         val jenis = listOf("titik", "garis", "poligon")
         val rg = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-        jenis.forEachIndexed { i, j -> rg.addView(RadioButton(this).apply { id = 100 + i; text = "${ikonJenis(j)} $j"; isEnabled = jenisTetap == null || jenisTetap == j }) }
+        jenis.forEachIndexed { i, j -> rg.addView(RadioButton(this).apply { id = 100 + i; text = j.replaceFirstChar { it.uppercase() }; isEnabled = jenisTetap == null || jenisTetap == j }) }
         rg.check(100 + jenis.indexOf(jenisTetap ?: "titik"))
         isi.addView(teks("Jenis geometri", 12f, T2, true), lp(atas = 10)); isi.addView(rg)
         val swRoom = Switch(this).apply { text = "Lapisan room (semua anggota bisa menambah objek)"; isChecked = true }
@@ -2326,7 +2389,7 @@ class PetaActivity : Activity() {
     private fun kartuPetaKerja(p: PetaKerja): View {
         val k = kartu()
         val b1 = baris()
-        b1.addView(teks("🗺 ${p.nama}", 15f, INK, true), lp(0, -2, 1f))
+        b1.addView(teks(p.nama, 15f, INK, true), lp(0, -2, 1f))
         b1.addView(Switch(this).apply { isChecked = p.tampil; setOnCheckedChangeListener { _, c -> p.tampil = c; db.simpanPetaKerja(p, room); gambarPetaKerja(p) } })
         k.addView(b1)
         val info = if (p.sumber == "geopdf") "Georeferensi GeoPDF · ${p.zona}${if (p.selatan) "S" else "N"}" else "Kalibrasi manual · ${p.ikat.length()} titik ikat"
@@ -2344,7 +2407,7 @@ class PetaActivity : Activity() {
         b2.addView(tombol("Ke lokasi", INK) {
             val q = quad(p); zoomKe(listOf(q.topLeft, q.topRight, q.bottomRight, q.bottomLeft).map { doubleArrayOf(it.longitude, it.latitude) }); panel?.dismiss()
         }, lp(0, -2, 1f))
-        b2.addView(tombol("📌 Titik ikat", INK) { panel?.dismiss(); mulaiIkat(p) }, lp(0, -2, 1f, kiri = 6))
+        b2.addView(tombol("Titik ikat", INK) { panel?.dismiss(); mulaiIkat(p) }, lp(0, -2, 1f, kiri = 6))
         b2.addView(tombol("Hapus", BAD) {
             gaya?.removeLayer("pk-${p.id}-r"); gaya?.removeSource("pk-${p.id}"); File(p.file).delete(); db.hapusPetaKerja(p.id); petaKerja.remove(p); bukaPanelLapisan()
         }, lp(0, -2, 1f, kiri = 6))
@@ -2403,7 +2466,7 @@ class PetaActivity : Activity() {
     private fun mulaiIkat(p: PetaKerja) {
         pkIkat = p; aturMode(Mode.IKAT)
         isiTombolMode(listOf(
-            tombol("📌 Ambil titik di silang", PRI, true) { tambahTitikIkat(p) },
+            tombol("Ambil titik di silang", PRI, true) { tambahTitikIkat(p) },
             tombol("Tabel & terapkan", OK) { tabelIkat(p) },
             tombol("Selesai", INK) { keluarMode() }
         ))
@@ -2442,7 +2505,7 @@ class PetaActivity : Activity() {
             val r = sqrt((q[0] - o.getDouble("e")).pow(2) + (q[1] - o.getDouble("n")).pow(2))
             if (o.optBoolean("aktif", true)) jumlah += r * r
             isi.addView(CheckBox(this).apply {
-                text = String.format(Locale.US, "Titik %d · residual %.1f m", i + 1, r) + if (r > 10) "  ⚠" else ""
+                text = String.format(Locale.US, "Titik %d · residual %.1f m", i + 1, r) + if (r > 10) "  (besar)" else ""
                 setTextColor(if (r > 10) BAD else INK); isChecked = o.optBoolean("aktif", true)
                 setOnCheckedChangeListener { _, c -> o.put("aktif", c) }
             })
@@ -2471,14 +2534,15 @@ class PetaActivity : Activity() {
         var d: AlertDialog? = null
         for (f in file) {
             val k = kartu()
-            k.addView(teks((if (f.name == aktif) "✔ " else "") + f.name, 15f, if (f.name == aktif) OK else INK, true))
+            k.addView(teks(f.name + (if (f.name == aktif) "  (dipakai)" else ""), 15f, if (f.name == aktif) OK else INK, true))
             k.addView(teks("${ukuranFile(f.length())} · ${tgl(f.lastModified())} · ${if (f.name.endsWith(".json")) "style" else if (paketVektor(f)) "vektor" else "raster"}", 12f, T2))
             val b = baris()
             b.addView(tombol("Pakai", PRI, f.name == aktif) { prefs.edit().putString("paket", f.name).apply(); d?.dismiss(); muatGaya() }, lp(0, -2, 1f))
             b.addView(tombol("Hapus", BAD) { f.delete(); if (f.name == aktif) prefs.edit().remove("paket").apply(); d?.dismiss(); muatGaya(); kelolaPaket() }, lp(0, -2, 1f, kiri = 6))
             k.addView(b, lp(-1, -2, atas = 6)); isi.addView(k, lp(-1, -2, atas = 6))
         }
-        isi.addView(tombol("＋ Tambah paket dari penyimpanan", PRI, true) { d?.dismiss(); pilihFile(RQ_PAKET, arrayOf("*/*")) }, lp(-1, -2, atas = 10))
+        isi.addView(tombol("Tambah paket dari penyimpanan", PRI, true) { d?.dismiss(); pilihFile(RQ_PAKET, arrayOf("*/*")) }, lp(-1, -2, atas = 10))
+        isi.addView(teks("Atribusi data: peta OSM © kontributor OpenStreetMap; peta lain sesuai sumber paketnya.", 11f, T2), lp(atas = 10))
         d = dialog().setTitle("Paket peta offline").setView(ScrollView(this).apply { addView(isi) }).setPositiveButton("Tutup", null).show()
     }
 
@@ -2566,7 +2630,7 @@ class PetaActivity : Activity() {
             "Dari ArcGIS Pro, ekspor seperti ini:\n" +
             "• Data vektor (titik, garis, poligon): Export Features / Feature Class to GeoPackage (.gpkg), atau Shapefile lalu ZIP. Impor lewat Lapisan › ⤓ Impor.\n" +
             "• Peta dasar / citra: Create Tile Package dengan format .tpkx (skema WGS84 Web Mercator). Tambahkan lewat Kelola paket peta.\n" +
-            "• Layout peta: Export Layout ke GeoPDF, lalu ＋ Tambah GeoPDF.")
+            "• Layout peta: Export Layout ke GeoPDF, lalu Tambah GeoPDF.")
             .setPositiveButton("Mengerti", null).show()
     }
 
@@ -2738,14 +2802,14 @@ class PetaActivity : Activity() {
 
     private fun bukaAlat() {
         val item = listOf(
-            "📏 Ukur jarak & luas" to { mulaiUkur() },
-            (if (merekam) "⏹ Hentikan rekam jejak" else "⏺ Rekam jejak GPS") to { if (merekam) hentikanRekam(true) else mulaiRekam() },
-            "🎯 Navigasi ke koordinat" to { masukanKoordinat("Navigasi ke") { ll -> mulaiNavigasi(doubleArrayOf(ll[1], ll[0]), "Koordinat") } },
-            "🔍 Cari objek / koordinat" to { bukaCari() },
-            "🧲 Snapping: ${if (snapAktif) "ON" else "OFF"}" to { snapAktif = !snapAktif; toast("Snapping ${if (snapAktif) "ON" else "OFF"}") },
-            "☀️ Mode terik matahari: ${if (modeTerik) "ON" else "OFF"}" to { modeTerik = !modeTerik; lapisan.forEach { gambarLapisan(it) }; toast("Mode terik ${if (modeTerik) "ON" else "OFF"}") },
-            "🗺 Paket peta offline" to { kelolaPaket() },
-            "🔄 Muat ulang foto geotag" to { pindaiFoto(); toast("Memindai Pictures/dkpoint…") }
+            "Ukur jarak & luas" to { mulaiUkur() },
+            (if (merekam) "Hentikan rekam jejak" else "Rekam jejak GPS") to { if (merekam) hentikanRekam(true) else mulaiRekam() },
+            "Navigasi ke koordinat" to { masukanKoordinat("Navigasi ke") { ll -> mulaiNavigasi(doubleArrayOf(ll[1], ll[0]), "Koordinat") } },
+            "Cari objek / koordinat" to { bukaCari() },
+            "Snapping: ${if (snapAktif) "ON" else "OFF"}" to { snapAktif = !snapAktif; toast("Snapping ${if (snapAktif) "ON" else "OFF"}") },
+            "Mode terik matahari: ${if (modeTerik) "ON" else "OFF"}" to { modeTerik = !modeTerik; lapisan.forEach { gambarLapisan(it) }; toast("Mode terik ${if (modeTerik) "ON" else "OFF"}") },
+            "Paket peta offline" to { kelolaPaket() },
+            "Muat ulang foto geotag" to { pindaiFoto(); toast("Memindai Pictures/dkpoint…") }
         )
         dialog().setTitle("Alat").setItems(item.map { it.first }.toTypedArray()) { _, i -> item[i].second() }.show()
     }
@@ -2789,7 +2853,7 @@ class PetaActivity : Activity() {
 
     private fun pilihRoom() {
         val daftar = rooms.toList()
-        dialog().setTitle("Pilih room").setItems((daftar.map { if (it == room) "✔ $it" else it } + "＋ Masukkan kode room…").toTypedArray()) { _, i ->
+        dialog().setTitle("Pilih room").setItems((daftar.map { if (it == room) "$it  (aktif)" else it } + "Masukkan kode room…").toTypedArray()) { _, i ->
             if (i < daftar.size) gantiRoom(daftar[i]) else {
                 val e = EditText(this).apply { hint = "Kode room"; inputType = InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS }
                 dialog().setTitle("Kode room").setView(kolomVertikal(16).apply { addView(e) }).setPositiveButton("Masuk") { _, _ ->

@@ -26,6 +26,16 @@ class WidgetCapture : AppWidgetProvider() {
 
     companion object {
         const val ACTION_PTT = "id.bpkh.dokumentasi.action.WIDGET_PTT"
+        const val ACTION_PINDAH = "id.bpkh.dokumentasi.action.WIDGET_PINDAH_ROOM"
+        const val EXTRA_ROOM = "room"
+        private const val REQ_ATUR = 105
+        private const val REQ_PINDAH = 300
+        private val ID_BARIS = intArrayOf(R.id.wvR1, R.id.wvR2, R.id.wvR3)
+        private val ID_NAMA = intArrayOf(R.id.wvR1Nama, R.id.wvR2Nama, R.id.wvR3Nama)
+        private val ID_AKSI = intArrayOf(R.id.wvR1Aksi, R.id.wvR2Aksi, R.id.wvR3Aksi)
+
+        /** Pesan singkat di widget saat pindah room (mis. galat jaringan). */
+        @Volatile var pesanPindah: String? = null
         private const val REQ_VIDEO = 101
         private const val REQ_FOTO = 102
         private const val REQ_PORTAL = 103
@@ -154,6 +164,29 @@ class WidgetCapture : AppWidgetProvider() {
                 buka
             }
             rv.setOnClickPendingIntent(R.id.wvPtt, tombol)
+            pesanPindah?.let { rv.setTextViewText(R.id.wvPttSub, it) }
+
+            // Room PTT lain (maks. 3): ketuk BICARA = pindah kanal lalu langsung bicara.
+            val atur = PendingIntent.getActivity(ctx, REQ_ATUR,
+                Intent(ctx, WidgetRoomActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK), bendera())
+            rv.setOnClickPendingIntent(R.id.wvAturRoom, atur)
+            rv.setOnClickPendingIntent(R.id.wvTambahRoom, atur)
+            val aktif = PttConfig.rapikanRoom(room)
+            val lain = PttConfig.roomWidget(ctx).filter { it != aktif }
+            for (i in 0 until 3) {
+                val r = lain.getOrNull(i)
+                if (r == null) { rv.setViewVisibility(ID_BARIS[i], android.view.View.GONE); continue }
+                rv.setViewVisibility(ID_BARIS[i], android.view.View.VISIBLE)
+                rv.setTextViewText(ID_NAMA[i], r)
+                rv.setOnClickPendingIntent(ID_NAMA[i], atur)
+                val jalan = state.running && !state.paused
+                rv.setTextViewText(ID_AKSI[i], if (jalan) "BICARA" else "BUKA")
+                val niat = if (jalan) PendingIntent.getBroadcast(ctx, REQ_PINDAH + i,
+                    Intent(ctx, WidgetCapture::class.java).setAction(ACTION_PINDAH).putExtra(EXTRA_ROOM, r), bendera())
+                else buka
+                rv.setOnClickPendingIntent(ID_AKSI[i], niat)
+            }
+            rv.setViewVisibility(R.id.wvTambahRoom, if (lain.size < 3) android.view.View.VISIBLE else android.view.View.GONE)
             return rv
         }
 
@@ -189,6 +222,32 @@ class WidgetCapture : AppWidgetProvider() {
                 } catch (_: Exception) { }
             }
             refreshAll(context, PttService.state.value)
+        }
+        if (intent.action == ACTION_PINDAH) {
+            val room = intent.getStringExtra(EXTRA_ROOM).orEmpty()
+            if (room.isBlank()) return
+            val app = context.applicationContext
+            val tunda = goAsync()
+            pesanPindah = "Menyiapkan kanal $room…"
+            refreshAll(app)
+            Thread {
+                try {
+                    val (relay, kode) = PttConfig.kanalRoom(app, room)
+                    pesanPindah = null
+                    // room aktif sebelumnya masuk ke daftar widget agar bisa kembali dengan satu ketukan
+                    val sebelum = PttConfig.rapikanRoom(PttConfig.room(app))
+                    if (sebelum.isNotEmpty() && sebelum != "LOKAL")
+                        PttConfig.simpanRoomWidget(app, PttConfig.roomWidget(app).map { if (it == PttConfig.rapikanRoom(room)) sebelum else it })
+                    if (!PttService.pindahKanal(app, room, relay, kode, bicara = true)) {
+                        pesanPindah = "PTT belum aktif. Buka aplikasi dulu."
+                    }
+                } catch (e: Exception) {
+                    pesanPindah = "Gagal pindah ke $room: ${e.message ?: "jaringan"}"
+                } finally {
+                    refreshAll(app)
+                    tunda.finish()
+                }
+            }.start()
         }
     }
 }

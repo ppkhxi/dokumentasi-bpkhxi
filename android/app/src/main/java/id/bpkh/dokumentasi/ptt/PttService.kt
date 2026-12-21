@@ -103,6 +103,20 @@ class PttService : Service() {
             ctx.startService(Intent(ctx, PttService::class.java).setAction(ACTION_DISCONNECT))
         }
 
+        /**
+         * Pindah ke kanal room lain tanpa mematikan layanan (dipakai widget multi-room).
+         * bicara = true: langsung minta giliran bicara begitu tersambung.
+         * Mengembalikan false bila layanan belum berjalan.
+         */
+        fun pindahKanal(ctx: Context, room: String, server: String, code: String, bicara: Boolean): Boolean {
+            val inst = instance ?: return false
+            PttConfig.saveRoom(ctx, room)
+            PttConfig.save(ctx, server, code, PttConfig.name(ctx))
+            inst.main.post { inst.sambungUlang(bicara) }
+            WidgetCapture.refreshAll(ctx)
+            return true
+        }
+
         /** Tombol bicara ditekan. */
         fun pressTalk() { instance?.requestTalk() }
 
@@ -134,6 +148,7 @@ class PttService : Service() {
         .build()
 
     @Volatile private var ws: WebSocket? = null
+    @Volatile private var bicaraSetelahSambung = false
     private var retryDelayMs = 2000L
     private var userStopped = false
     private var wakeLock: PowerManager.WakeLock? = null
@@ -303,6 +318,7 @@ class PttService : Service() {
             retryDelayMs = 2000L
             _state.update { it.copy(connected = true, message = null) }
             notifyStatus(idleStatus())
+            if (bicaraSetelahSambung) { bicaraSetelahSambung = false; main.postDelayed({ requestTalk() }, 400) }
             main.post { startVoxMonitor() }
         }
 
@@ -402,6 +418,25 @@ class PttService : Service() {
         _state.update { it.copy(message = "Menyambung ulang dalam ${delay / 1000} detik…") }
         notifyStatus("Tidak ada sinyal")
         main.postDelayed({ if (!userStopped && ws == null) openSocket() }, delay)
+    }
+
+    /** Tutup kanal lama lalu buka kanal sesuai PttConfig (room baru). */
+    private fun sambungUlang(bicara: Boolean) {
+        if (userStopped) return
+        wantTalk = false
+        voxTalking = false
+        stopVoxMonitor()
+        batalPopupLayar()
+        stopRecording(sendEnd = true)
+        val lama = ws
+        ws = null                       // onDropped untuk soket lama diabaikan
+        lama?.close(1000, null)
+        retryDelayMs = 2000L
+        bicaraSetelahSambung = bicara
+        queue.clear()
+        _state.update { it.copy(connected = false, talker = null, members = emptyList(), waiting = false, meTalking = false, message = "Pindah ke ${PttConfig.room(this)}…") }
+        notifyStatus("Pindah ke ${PttConfig.room(this)}")
+        openSocket()
     }
 
     private fun sendJson(type: String) {

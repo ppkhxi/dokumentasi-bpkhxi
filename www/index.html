@@ -17,9 +17,9 @@
 <script src="js/mega-engine.js"></script>
 <script src="js/qrcode.js"></script>
 <script src="peta.js"></script>
-<script src="js/ptt.js?v=4.14.0"></script>
+<script src="js/ptt.js?v=4.15.0"></script>
 <link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/baru.css?v=4.14.0">
+<link rel="stylesheet" href="css/baru.css?v=4.15.0">
 </head>
 <body data-layar="login">
 <script>/* Gaya tampilan dikunci ke modern (Material You); pilihan skin dihapus. */
@@ -129,7 +129,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
               Belum punya akun? <a href="https://mega.nz/register" target="_blank" rel="noopener">Daftar gratis di MEGA</a>
             </p>
           </details>
-          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.14.0</span></div>
+          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.15.0</span></div>
           </div>
         </div>
       </div>
@@ -675,7 +675,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
             <div style="display:flex;gap:4px">
               <button id="btnUndoMeteran" class="btn-mini-meteran" title="Hapus Titik Terakhir">Undo</button>
               <button id="btnResetMeteran" class="btn-mini-meteran" title="Reset Semua Titik"> Reset</button>
-              <button id="btnTutupMeteran" class="btn-mini-meteran tutup" title="Selesai">✕ Tutup</button>
+              <button id="btnTutupMeteran" class="btn-mini-meteran tutup" title="Selesai">Tutup</button>
             </div>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
@@ -698,7 +698,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
             </div>
             <div style="display:flex;gap:4px">
               <button id="btnUndoTrack" class="btn-mini-meteran" title="Hapus Titik Terakhir">Undo</button>
-              <button id="btnTutupTracking" class="btn-mini-meteran tutup" title="Selesai">✕ Tutup</button>
+              <button id="btnTutupTracking" class="btn-mini-meteran tutup" title="Selesai">Tutup</button>
             </div>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
@@ -728,7 +728,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
             </div>
             <div style="display:flex;gap:4px">
               <button id="btnUndoDigitasi" class="btn-mini-meteran" title="Hapus Titik Terakhir">Undo</button>
-              <button id="btnTutupDigitasi" class="btn-mini-meteran tutup" title="Tutup">✕</button>
+              <button id="btnTutupDigitasi" class="btn-mini-meteran tutup" title="Tutup">Tutup</button>
             </div>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
@@ -751,7 +751,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
             <b style="font-size:13px"> Kalibrasi Freehand Sentuh</b>
             <div style="display:flex;gap:6px">
               <button id="btnBatalKalibrasi" class="btn-tutup-mini" style="background:#e11d48;color:#fff;border:none">Batal</button>
-              <button id="btnTutupKalibrasi" class="btn-tutup-mini" style="background:#16a34a;color:#fff;border:none">✓ Selesai</button>
+              <button id="btnTutupKalibrasi" class="btn-tutup-mini" style="background:#16a34a;color:#fff;border:none">Selesai</button>
             </div>
           </div>
 
@@ -1054,7 +1054,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
    PORTAL DOKUMENTASI
    PWA satu halaman — satu layar aktif dalam satu waktu.
    ======================================================================= */
-const VERSI = '4.14.0';
+const VERSI = '4.15.0';
 if(/DokumentasiApp/.test(navigator.userAgent)) document.documentElement.classList.add('app-native');
 
 /* Mode jalan: 'apk' (wrapper native), 'pwa' (terpasang ke layar utama), atau 'web'. */
@@ -4185,8 +4185,8 @@ $('btnLembar').onclick = async ()=>{
       div.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px;border-bottom:1px solid var(--garis);';
       div.innerHTML = `<img src="${f.dataUrl}" style="width:32px;height:32px;object-fit:cover;border-radius:4px;">
         <div style="flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--teks)">${f.id}<br><b style="color:var(--teks-2)">${f.isLandscape?'Landscape':'Portrait'}</b></div>
-        <button type="button" class="tombol-mini" style="padding:2px 8px" onclick="geserSortirLembar(${i}, -1)" ${i===0?'disabled':''}>↑</button>
-        <button type="button" class="tombol-mini" style="padding:2px 8px" onclick="geserSortirLembar(${i}, 1)" ${i===window.dataLembar.length-1?'disabled':''}>↓</button>`;
+        <button type="button" class="tombol-mini" style="padding:2px 8px" onclick="geserSortirLembar(${i}, -1)" ${i===0?'disabled':''}>Naik</button>
+        <button type="button" class="tombol-mini" style="padding:2px 8px" onclick="geserSortirLembar(${i}, 1)" ${i===window.dataLembar.length-1?'disabled':''}>Turun</button>`;
       w.appendChild(div);
     });
   };
@@ -5511,8 +5511,8 @@ async function bukaDialogLapisan(tabAwal = 'daftar') {
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px dashed #f0f0f0;padding-top:7px">
               <div style="display:flex;gap:5px">
-                <button class="aksi-layer" onclick="window.geserUrutanLapisan(${i}, -1)" ${i === 0 ? 'disabled' : ''} title="Naikkan urutan">↑</button>
-                <button class="aksi-layer" onclick="window.geserUrutanLapisan(${i}, 1)" ${i === layers.length - 1 ? 'disabled' : ''} title="Turunkan urutan">↓</button>
+                <button class="aksi-layer" onclick="window.geserUrutanLapisan(${i}, -1)" ${i === 0 ? 'disabled' : ''} title="Naikkan urutan">Naik</button>
+                <button class="aksi-layer" onclick="window.geserUrutanLapisan(${i}, 1)" ${i === layers.length - 1 ? 'disabled' : ''} title="Turunkan urutan">Turun</button>
               </div>
               <div style="display:flex;gap:5px">
                 ${bisaBagi ? `<button class="aksi-layer ${l.bagiRoom ? 'primer' : ''}" onclick="window.toggleBagiRoom('${l.id}')" title="Bagikan lapisan ini ke anggota room">${l.bagiRoom ? ' Dibagi' : ' Bagi'}</button>` : ''}
@@ -6146,7 +6146,7 @@ function renderCeklist(def, agg, info, mySelesai, prog){
     return '<label style="display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid ' + (sudah?'#BBF7D0':'var(--garis)') + ';background:' + (sudah?'#F0FDF4':'#fff') + ';border-radius:11px;margin-bottom:6px;cursor:' + (terkunci?'not-allowed':'pointer') + '">' +
       '<input type="checkbox" ' + (sudah?'checked':'') + (terkunci?' disabled':'') + ' onchange="window.toggleCeklistItem(' + it.no + ', this.checked)" style="width:20px;height:20px;flex:0 0 auto">' +
       '<span style="flex:0 0 34px;font-weight:800;color:' + (sudah?'#15803D':'var(--teks-2)') + '">' + it.no + '</span>' +
-      '<span style="flex:1;min-width:0;font-size:13px">' + esc(it.nama) + (pelaku.length ? '<br><span style="font-size:10.5px;color:#15803D">✓ ' + esc(pelaku.join(', ')) + '</span>' : '') + '</span>' +
+      '<span style="flex:1;min-width:0;font-size:13px">' + esc(it.nama) + (pelaku.length ? '<br><span style="font-size:10.5px;color:#15803D">Sudah: ' + esc(pelaku.join(', ')) + '</span>' : '') + '</span>' +
     '</label>';
   }).join('');
 
@@ -6170,7 +6170,7 @@ function renderCeklist(def, agg, info, mySelesai, prog){
   const tombolSinkron = info.cloud
     ? '<button class="tombol-mini" id="btnSyncCeklist" onclick="window.sinkronCeklistSekarang()"' +
       (navigator.onLine ? '' : ' disabled title="Tidak ada koneksi"') +
-      ' style="margin:0;flex:0 0 auto">↻ Sinkron sekarang</button>'
+      ' style="margin:0;flex:0 0 auto">Sinkron sekarang</button>'
     : '';
   const barisSinkron = tombolSinkron
     ? '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px">' + statusSinkron + tombolSinkron + '</div>'
@@ -7208,7 +7208,7 @@ async function bukaDialogRaster(){
       if (exifPos && exifPos.lat != null) {
         infoEl.innerHTML = `<span style="color:#28a745;font-weight:600"> EXIF GPS Terdeteksi!</span><br><span style="color:var(--teks-2);font-size:11px">Posisi referensi: ${exifPos.lat.toFixed(5)}, ${exifPos.lon.toFixed(5)}. Peta akan diproyeksikan ke titik ini.</span>`;
       } else {
-        infoEl.innerHTML = `<span style="color:#2563eb;font-weight:600"> Citra Peta Terpilih</span><br><span style="color:var(--teks-2);font-size:11px">Peta akan dipusatkan di area layar saat ini dengan rasio utuh. Anda dapat langsung menggeser &amp; menarik pin sudut (↖ ↗ ↘ ↙) untuk menyelaraskan peta.</span>`;
+        infoEl.innerHTML = `<span style="color:#2563eb;font-weight:600"> Citra Peta Terpilih</span><br><span style="color:var(--teks-2);font-size:11px">Peta akan dipusatkan di area layar saat ini dengan rasio utuh. Anda dapat langsung menggeser &amp; menarik pin di keempat sudut untuk menyelaraskan peta.</span>`;
       }
     } catch (e) {
       infoEl.innerHTML = `<span style="color:var(--teks-2)">Format terbaca sebagai gambar standar. Siap diproyeksikan.</span>`;
@@ -8243,7 +8243,7 @@ async function muatDaftarMasukan(){
     document.getElementById('stRataMasukan').textContent = j.jumlah ? (j.rata + ' dari 5') : '—';
     document.getElementById('listMasukan').innerHTML = j.data.length ? j.data.map(m=>{
       const n = Math.min(5, Math.max(0, +m.bintang || 0));
-      const bintangTeks = '★'.repeat(n) + '☆'.repeat(5 - n);
+      const bintangTeks = n + ' dari 5';
       return '<div style="border:1px solid var(--garis);border-radius:10px;padding:8px 10px">'+
         '<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px">'+
           '<b style="color:#f5a623">'+bintangTeks+'</b><span style="color:var(--teks-2)">'+esc(m.waktu||'')+'</span></div>'+

@@ -85,6 +85,13 @@
             android:showWhenLocked="true"
             android:theme="@android:style/Theme.Material.NoActionBar"
             android:turnScreenOn="true" />
+        <activity
+            android:name=".WidgetRoomActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="Room PTT di widget"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Material.Light.Dialog.NoActionBar" />
         <receiver
             android:name=".WidgetCapture"
             android:exported="false"

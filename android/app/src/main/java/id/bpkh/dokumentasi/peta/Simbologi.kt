@@ -43,11 +43,11 @@ object Simbologi {
 
     /** Gradasi warna untuk bertingkat: nama -> (warna awal, warna akhir). */
     val RAMP = linkedMapOf(
-        "Hijau → Merah" to intArrayOf(0xFF1A9850.toInt(), 0xFFFEE08B.toInt(), 0xFFD73027.toInt()),
-        "Kuning → Merah" to intArrayOf(0xFFFFFFB2.toInt(), 0xFFFD8D3C.toInt(), 0xFFBD0026.toInt()),
-        "Biru muda → Biru tua" to intArrayOf(0xFFDEEBF7.toInt(), 0xFF6BAED6.toInt(), 0xFF08306B.toInt()),
-        "Hijau muda → Hijau tua" to intArrayOf(0xFFE5F5E0.toInt(), 0xFF74C476.toInt(), 0xFF00441B.toInt()),
-        "Coklat → Hijau" to intArrayOf(0xFF8C510A.toInt(), 0xFFF6E8C3.toInt(), 0xFF01665E.toInt())
+        "Hijau ke Merah" to intArrayOf(0xFF1A9850.toInt(), 0xFFFEE08B.toInt(), 0xFFD73027.toInt()),
+        "Kuning ke Merah" to intArrayOf(0xFFFFFFB2.toInt(), 0xFFFD8D3C.toInt(), 0xFFBD0026.toInt()),
+        "Biru muda ke Biru tua" to intArrayOf(0xFFDEEBF7.toInt(), 0xFF6BAED6.toInt(), 0xFF08306B.toInt()),
+        "Hijau muda ke Hijau tua" to intArrayOf(0xFFE5F5E0.toInt(), 0xFF74C476.toInt(), 0xFF00441B.toInt()),
+        "Coklat ke Hijau" to intArrayOf(0xFF8C510A.toInt(), 0xFFF6E8C3.toInt(), 0xFF01665E.toInt())
     )
 
     const val MAKS_KATEGORI = 60

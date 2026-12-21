@@ -21,7 +21,7 @@ object PttConfig {
             .putString("server", server.trim().trimEnd('/'))
             .putString("code", normalizeCode(code))
             .putString("name", name.filter { it >= ' ' }.trim().take(24))
-            .apply()
+            .apply()        simpanKanal(ctx, room(ctx), server, code)   // room disimpan aplikasi lebih dulu (pttRoom)
     }
 
     fun server(ctx: Context) = p(ctx).getString("server", "").orEmpty()
@@ -47,6 +47,54 @@ object PttConfig {
     fun saveRoom(ctx: Context, room: String) {
         val bersih = room.filter { it >= ' ' }.trim().replace(Regex("\\s+"), " ").uppercase().take(60)
         p(ctx).edit().putString("room", bersih).apply()
+    }
+
+    /* ---------- Room tambahan di widget (maks. 3) & tembolok kanal per room ---------- */
+
+    const val MAKS_ROOM_WIDGET = 3
+    private const val API_KANAL = "https://dkpoint.pages.dev/api/ptt"
+
+    fun rapikanRoom(room: String) = room.filter { it >= ' ' }.trim().replace(Regex("\\s+"), " ").uppercase().take(60)
+
+    /** Room tambahan yang dipasang pengguna di widget (tanpa room aktif). */
+    fun roomWidget(ctx: Context): List<String> {
+        val a = try { org.json.JSONArray(p(ctx).getString("room_widget", "[]")) } catch (e: Exception) { org.json.JSONArray() }
+        return (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }.distinct().take(MAKS_ROOM_WIDGET)
+    }
+
+    fun simpanRoomWidget(ctx: Context, daftar: List<String>) {
+        val bersih = daftar.map { rapikanRoom(it) }.filter { it.isNotEmpty() && it != "LOKAL" }.distinct().take(MAKS_ROOM_WIDGET)
+        p(ctx).edit().putString("room_widget", org.json.JSONArray(bersih).toString()).apply()
+    }
+
+    /** Room yang pernah dipakai PTT (untuk saran saat menambah room di widget). */
+    fun roomDikenal(ctx: Context): List<String> =
+        p(ctx).all.keys.filter { it.startsWith("kanal_") }.map { it.removePrefix("kanal_") }.sorted()
+
+    private fun simpanKanal(ctx: Context, room: String, server: String, code: String) {
+        val r = rapikanRoom(room); val c = normalizeCode(code)
+        if (r.isEmpty() || r == "LOKAL" || !isCodeValid(c)) return
+        p(ctx).edit().putString("kanal_$r", JSONObject().put("relay", server.trim().trimEnd('/')).put("code", c).toString()).apply()
+    }
+
+    /** (relay, kode) kanal PTT sebuah room: dari tembolok, atau diminta ke server dkpoint. Jalankan di luar thread utama. */
+    @Throws(IOException::class)
+    fun kanalRoom(ctx: Context, room: String): Pair<String, String> {
+        val r = rapikanRoom(room)
+        if (r.isEmpty() || r == "LOKAL") throw IOException("Room LOKAL tidak punya kanal PTT")
+        p(ctx).getString("kanal_$r", null)?.let { s ->
+            try { val j = JSONObject(s); val c = normalizeCode(j.optString("code")); if (isCodeValid(c)) return j.optString("relay") to c } catch (_: Exception) {}
+        }
+        val body = JSONObject().put("room", r).toString().toRequestBody("application/json".toMediaType())
+        OkHttpClient().newCall(Request.Builder().url(API_KANAL).post(body).build()).execute().use { resp ->
+            val j = JSONObject(resp.body?.string().orEmpty().ifEmpty { "{}" })
+            if (!resp.isSuccessful || !j.optBoolean("ok")) throw IOException(j.optString("pesan", "Gagal menyiapkan kanal PTT"))
+            val c = normalizeCode(j.optString("kode", j.optString("code")))
+            if (!isCodeValid(c)) throw IOException("Kode kanal PTT tidak valid")
+            val relay = j.optString("relay", "wss://raka-ptt-relay.onrender.com").trim().trimEnd('/')
+            simpanKanal(ctx, r, relay, c)
+            return relay to c
+        }
     }
 
     fun isComplete(ctx: Context) =

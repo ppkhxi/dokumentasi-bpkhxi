@@ -521,7 +521,7 @@ function gambarRoom(){
   $('isiRoom').innerHTML = A.rooms.map((r,i)=>`
     <div style="border:1px solid var(--garis);border-radius:12px;padding:14px;margin-bottom:12px">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <b style="font-size:15px">📁 ${esc(r.nama)}</b>
+        <b style="font-size:15px">${esc(r.nama)}</b>
         <span class="badge ${r.aktif?'aktif':'mati'}">${r.aktif?'Aktif':'Nonaktif'}</span>
         <span class="badge aktif">${r.jumlahAnggota||0} anggota</span>
         <span style="flex:1"></span>
