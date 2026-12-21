@@ -13,7 +13,12 @@ android {
         targetSdk = 34
         versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
         versionName = (project.findProperty("versionName") as String?) ?: "3.9.36"
+        // Mesin peta MapLibre hanya untuk prosesor HP (ARM 64/32-bit); x86 hanya dipakai emulator.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
+
+    // Library native dikemas terkompresi agar APK < 25 MB (batas berkas Cloudflare Pages untuk www/dl).
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     signingConfigs {
         create("release") {
