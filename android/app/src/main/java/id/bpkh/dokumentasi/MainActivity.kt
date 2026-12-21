@@ -37,6 +37,8 @@ class MainActivity : Activity() {
 
     companion object {
         const val URL_APP = "https://dkpoint.pages.dev/"
+        const val URL_APK = "https://dkpoint.pages.dev/dl/dkpoint.apk"
+        const val URL_VERSI = "https://dkpoint.pages.dev/dl/versi.json"
         const val REQ_FILE = 1001
         const val REQ_IZIN = 1002
         const val REQ_VIDEO = 1003
@@ -117,7 +119,7 @@ class MainActivity : Activity() {
                 jalankanAksiWidget()
             }
         }
-        web.addJavascriptInterface(JembatanApp(), "DokumentasiNative")
+        web.addJavascriptInterface(jembatan, "DokumentasiNative")
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 val butuhKamera = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
@@ -156,6 +158,71 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         OverlayService.kirimPerintah(this, "SEMBUNYI")
+        cekPembaruanWajib()
+    }
+
+    /* ---------- Pembaruan wajib: tiap aplikasi dibuka, cek versi di server ---------- */
+
+    private val jembatan by lazy { JembatanApp() }
+    private var dialogPembaruan: android.app.AlertDialog? = null
+    private var cekTerakhir = 0L
+
+    /**
+     * Bila versi di server lebih baru, tampilkan peringatan yang tidak bisa ditutup sampai
+     * pengguna memperbarui. Tanpa sinyal pemeriksaan dilewati, sehingga aplikasi tetap bisa
+     * dipakai di lapangan.
+     */
+    private fun cekPembaruanWajib() {
+        if (dialogPembaruan?.isShowing == true) return
+        val kini = System.currentTimeMillis()
+        if (kini - cekTerakhir < 60_000L) return
+        cekTerakhir = kini
+        Thread {
+            val terpasang: Long = try { packageManager.getPackageInfo(packageName, 0).versionCode.toLong() } catch (_: Exception) { 0L }
+            val j = try { JSONObject(unduhTeks(URL_VERSI)) } catch (_: Exception) { return@Thread }
+            val terbaru = j.optLong("versionCode", -1L)
+            if (terbaru <= terpasang) return@Thread
+            val nama = j.optString("versionName", "")
+            runOnUiThread { if (!isFinishing && !isDestroyed) tampilPembaruanWajib(nama) }
+        }.start()
+    }
+
+    private fun tampilPembaruanWajib(versi: String) {
+        if (dialogPembaruan?.isShowing == true) return
+        val dp = resources.displayMetrics.density
+        fun px(v: Int) = (v * dp).toInt()
+        val isi = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL; setPadding(px(24), px(24), px(24), px(20))
+        }
+        isi.addView(android.widget.TextView(this).apply {
+            text = "Yuk, perbarui DKPoint"; textSize = 21f; setTextColor(0xFF0F2A44.toInt())
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        val keterangan = android.widget.TextView(this).apply {
+            text = "Versi ${versi.ifBlank { "terbaru" }} sudah tersedia. Perbarui sekarang agar semua fitur dan perbaikan terbaru bisa dipakai, dan data tetap sinkron dengan tim."
+            textSize = 15f; setTextColor(0xFF475569.toInt()); setLineSpacing(0f, 1.15f); setPadding(0, px(10), 0, px(20))
+        }
+        isi.addView(keterangan)
+        val tombol = android.widget.Button(this).apply {
+            text = "Update Sekarang"; isAllCaps = false; textSize = 16f; setTextColor(android.graphics.Color.WHITE)
+            setTypeface(typeface, android.graphics.Typeface.BOLD); stateListAnimator = null
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFF0A56D0.toInt()); cornerRadius = px(28).toFloat() }
+            minHeight = px(52)
+        }
+        isi.addView(tombol, android.widget.LinearLayout.LayoutParams(-1, px(52)))
+        val d = android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
+            .setView(isi).setCancelable(false).create()
+        d.setCanceledOnTouchOutside(false)
+        tombol.setOnClickListener {
+            keterangan.text = "Mengunduh pembaruan… Setelah selesai, tekan Pasang pada layar Android."
+            tombol.text = "Mengunduh…"
+            jembatan.perbaruiAplikasi(URL_APK)
+            // dialog ditutup sesaat; bila pemasangan dibatalkan, akan muncul lagi saat aplikasi dibuka
+            tombol.postDelayed({ if (d.isShowing) { tombol.text = "Update Sekarang" } }, 8000)
+        }
+        d.setOnDismissListener { dialogPembaruan = null }
+        dialogPembaruan = d
+        d.show()
     }
 
     override fun onPause() {

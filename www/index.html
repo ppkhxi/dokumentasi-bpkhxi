@@ -17,9 +17,9 @@
 <script src="js/mega-engine.js"></script>
 <script src="js/qrcode.js"></script>
 <script src="peta.js"></script>
-<script src="js/ptt.js?v=4.15.0"></script>
+<script src="js/ptt.js?v=4.16.0"></script>
 <link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/baru.css?v=4.15.0">
+<link rel="stylesheet" href="css/baru.css?v=4.16.0">
 </head>
 <body data-layar="login">
 <script>/* Gaya tampilan dikunci ke modern (Material You); pilihan skin dihapus. */
@@ -129,7 +129,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
               Belum punya akun? <a href="https://mega.nz/register" target="_blank" rel="noopener">Daftar gratis di MEGA</a>
             </p>
           </details>
-          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.15.0</span></div>
+          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.16.0</span></div>
           </div>
         </div>
       </div>
@@ -1054,7 +1054,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
    PORTAL DOKUMENTASI
    PWA satu halaman — satu layar aktif dalam satu waktu.
    ======================================================================= */
-const VERSI = '4.15.0';
+const VERSI = '4.16.0';
 if(/DokumentasiApp/.test(navigator.userAgent)) document.documentElement.classList.add('app-native');
 
 /* Mode jalan: 'apk' (wrapper native), 'pwa' (terpasang ke layar utama), atau 'web'. */
@@ -1316,6 +1316,11 @@ function ke(nama, dorong=true){
     return;
   }
   if(nama==='room'){ ke('beranda', dorong); bukaDialogRoom(); return; }
+  /* Peta Sebaran dimatikan di APK yang sudah punya Peta Offline: semua jalan ke peta dialihkan. */
+  if(nama==='peta' && window.DokumentasiNative && DokumentasiNative.bukaPetaNative){
+    try{ DokumentasiNative.bukaPetaNative(S.room||'LOKAL', S.nama||'Petugas'); }catch(e){ pesan('Peta Offline gagal dibuka'); }
+    return;
+  }
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('aktif'));
   const el=$(SCREEN[nama]);
   if(el){
@@ -2782,12 +2787,13 @@ async function cadangkanZip(){
 }
 $('btnCadangZip').onclick=cadangkanZip;
 document.querySelectorAll('.menu-kartu').forEach(b=> b.onclick=()=>ke(b.dataset.menu));
-/* Peta Offline (menu peta native di APK). Hanya muncul bila APK sudah berisi peta native;
-   APK lama dan PWA tetap memakai Peta Sebaran seperti biasa. */
+/* Peta Offline (menu peta native di APK). Bila APK sudah berisi peta native, Peta Sebaran
+   dimatikan (kartu disembunyikan, ke('peta') dialihkan). APK lama dan PWA tetap memakai Peta Sebaran. */
 (function(){
   const b=$('btnPetaOffline'), N=window.DokumentasiNative;
   if(!b || !N || !N.bukaPetaNative) return;
   b.style.removeProperty("display");
+  document.querySelectorAll('.menu-kartu[data-menu="peta"], .dnav-btn[data-layar="peta"]').forEach(x=>x.style.setProperty('display','none','important'));
   b.onclick=()=>{ try{ N.bukaPetaNative(S.room||'LOKAL', S.nama||'Petugas'); }catch(e){ pesan('Peta Offline gagal dibuka'); } };
 })();
 $('heroRoom').onclick = bukaDialogRoom;

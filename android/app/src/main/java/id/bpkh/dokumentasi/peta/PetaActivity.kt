@@ -1039,9 +1039,36 @@ class PetaActivity : Activity() {
                 lapis.put(lapisJson("dasar", "raster", "dasar", null, JSONObject()))
             }
         }
+        // peta dasar online di atas paket offline: tanpa sinyal tile gagal dimuat dan paket offline tetap terlihat
+        DASAR_ONLINE[dasarOnline]?.let { d ->
+            val tiles = JSONArray(); d.tiles.forEach { tiles.put(it) }
+            sumber.put("online", JSONObject().put("type", "raster").put("tiles", tiles).put("tileSize", 256).put("maxzoom", d.maxZoom))
+            lapis.put(lapisJson("online", "raster", "online", null, JSONObject()))
+        }
         lapis.put(jangkar("jangkar-pk")).put(jangkar("jangkar-data"))
         return JSONObject().put("version", 8).put("glyphs", "asset://glyphs/{fontstack}/{range}.pbf")
             .put("sources", sumber).put("layers", lapis).toString()
+    }
+
+    /** Peta dasar online yang bisa dipilih. */
+    private class DasarOnline(val nama: String, val tiles: List<String>, val maxZoom: Int, val atribusi: String)
+
+    private val DASAR_ONLINE = linkedMapOf(
+        "osm" to DasarOnline("OpenStreetMap", listOf("https://tile.openstreetmap.org/{z}/{x}/{y}.png"), 19, "© OpenStreetMap"),
+        "gsat" to DasarOnline("Google Satelit", (0..3).map { "https://mt$it.google.com/vt/lyrs=s&x={x}&y={y}&z={z}" }, 20, "Citra © Google"),
+        "ghib" to DasarOnline("Google Hybrid", (0..3).map { "https://mt$it.google.com/vt/lyrs=y&x={x}&y={y}&z={z}" }, 20, "Peta © Google")
+    )
+
+    private val dasarOnline: String get() = prefs.getString("dasar_online", "") ?: ""
+
+    private fun pilihPetaDasar(selesai: () -> Unit = {}) {
+        val kunci = listOf("") + DASAR_ONLINE.keys
+        val nama = listOf("Paket offline saja") + DASAR_ONLINE.values.map { "${it.nama} (online)" }
+        val label = nama.mapIndexed { i, n -> if (kunci[i] == dasarOnline) "$n  (dipakai)" else n }
+        dialog().setTitle("Peta dasar").setItems(label.toTypedArray()) { _, i ->
+            prefs.edit().putString("dasar_online", kunci[i]).apply(); muatGaya(); selesai()
+            if (kunci[i].isNotEmpty()) toast("Peta online butuh sinyal. Tanpa sinyal, paket offline tetap tampil.")
+        }.show()
     }
 
     private fun jangkar(id: String) = lapisJson(id, "background", null, null, JSONObject().put("background-color", "#000000"), JSONObject().put("visibility", "none"))
@@ -1169,7 +1196,8 @@ class PetaActivity : Activity() {
         val mpp = m.projection.getMetersPerPixelAtLatitude(p[1])
         val skala = (mpp * 160 / 0.0254).roundToInt()
         barKoord.text = String.format(Locale.US, "%.6f, %.6f   %s\n≈1:%,d%s", p[1], p[0], Geo.teksUtm(p[1], p[0]), skala,
-            if (lok != null) "   GPS ±${lok.accuracy.roundToInt()} m · pusat ${Geo.teksJarak(Geo.jarak(lok.latitude, lok.longitude, p[1], p[0]))} dari Anda" else "   GPS -")
+            (if (lok != null) "   GPS ±${lok.accuracy.roundToInt()} m · pusat ${Geo.teksJarak(Geo.jarak(lok.latitude, lok.longitude, p[1], p[0]))} dari Anda" else "   GPS -") +
+                (DASAR_ONLINE[dasarOnline]?.let { "\n${it.atribusi}" } ?: ""))
         // snapping hanya saat mode menggambar/mengukur/mengedit
         titikSnap = null
         if (snapAktif && (mode == Mode.DIGIT || mode == Mode.UKUR || mode == Mode.EDIT)) {
@@ -1930,6 +1958,7 @@ class PetaActivity : Activity() {
         judul("PETA DASAR OFFLINE")
         val pa = paketAktif()
         isi.addView(teks(pa?.let { "${it.name} · ${ukuranFile(it.length())}" } ?: "Belum ada paket. Peta dasar kosong.", 14f, INK), lp(atas = 4))
+        isi.addView(tombol("Peta dasar: ${DASAR_ONLINE[dasarOnline]?.let { "${it.nama} (online)" } ?: "paket offline"}", INK) { panel?.dismiss(); pilihPetaDasar { bukaPanelLapisan() } }, lp(-1, -2, atas = 6))
         isi.addView(tombol("Kelola paket peta", PRI) { kelolaPaket() }, lp(-1, -2, atas = 6))
 
         panel = dialog().setTitle("Lapisan").setView(ScrollView(this).apply { addView(isi) }).setPositiveButton("Tutup", null).show()
@@ -2808,6 +2837,7 @@ class PetaActivity : Activity() {
             "Cari objek / koordinat" to { bukaCari() },
             "Snapping: ${if (snapAktif) "ON" else "OFF"}" to { snapAktif = !snapAktif; toast("Snapping ${if (snapAktif) "ON" else "OFF"}") },
             "Mode terik matahari: ${if (modeTerik) "ON" else "OFF"}" to { modeTerik = !modeTerik; lapisan.forEach { gambarLapisan(it) }; toast("Mode terik ${if (modeTerik) "ON" else "OFF"}") },
+            "Peta dasar online / offline" to { pilihPetaDasar() },
             "Paket peta offline" to { kelolaPaket() },
             "Muat ulang foto geotag" to { pindaiFoto(); toast("Memindai Pictures/dkpoint…") }
         )
