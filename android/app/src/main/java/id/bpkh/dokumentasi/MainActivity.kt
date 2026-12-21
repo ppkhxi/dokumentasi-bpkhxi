@@ -252,6 +252,14 @@ class MainActivity : Activity() {
     }
 
     inner class JembatanApp {
+        /** Buka menu peta native. Dipanggil dari web: DokumentasiNative.bukaPetaNative(S.room, S.nama) */
+        @JavascriptInterface
+        fun bukaPetaNative(room: String, petugas: String) {
+            startActivity(Intent(this@MainActivity, id.bpkh.dokumentasi.peta.PetaActivity::class.java)
+                .putExtra(id.bpkh.dokumentasi.peta.PetaActivity.EXTRA_ROOM, room)
+                .putExtra(id.bpkh.dokumentasi.peta.PetaActivity.EXTRA_PETUGAS, petugas))
+        }
+
         /** Berkas yang sedang disiapkan untuk lembar Bagikan bawaan Android. */
         private val antreBagikan = ArrayList<Uri>()
 

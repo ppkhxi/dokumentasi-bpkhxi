@@ -3,4 +3,5 @@
     <cache-path name="apk" path="apk/" />
     <cache-path name="bagikan" path="bagikan/" />
     <cache-path name="video" path="video/" />
+    <files-path name="petafoto" path="peta-foto/" />
 </paths>

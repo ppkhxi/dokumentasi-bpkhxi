@@ -3,7 +3,7 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, peta-native]
     paths:
       - "android/**"
       - "www/**"
@@ -60,6 +60,7 @@ jobs:
         run: gradle :app:assembleRelease -PversionCode=${{ github.run_number }} -PversionName=${{ steps.versi.outputs.nama }}
 
       - name: Salin APK ke folder Pages
+        if: github.ref == 'refs/heads/main'
         run: |
           mkdir -p www/dl
           cp android/app/build/outputs/apk/release/app-release.apk www/dl/dkpoint.apk
@@ -70,7 +71,10 @@ jobs:
           name: dkpoint-apk
           path: android/app/build/outputs/apk/release/app-release.apk
 
+      # Hanya build dari main yang dipublikasikan ke petugas. Build branch uji (mis. peta-native)
+      # cukup diunduh dari artifact halaman run, supaya APK uji tidak menimpa APK lapangan.
       - name: Commit APK ke main (Pages akan deploy otomatis)
+        if: github.ref == 'refs/heads/main'
         env:
           VERSI_APK: ${{ steps.versi.outputs.nama }}
           NOMOR_BUILD: ${{ github.run_number }}

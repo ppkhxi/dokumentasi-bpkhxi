@@ -43,6 +43,10 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    // Aset menu peta native (font label offline). Terpisah dari src/main/assets
+    // karena workflow build menghapus dan mengisi ulang folder itu dari www/.
+    sourceSets["main"].assets.srcDirs("src/main/assets", "src/peta/assets")
 }
 
 dependencies {
@@ -55,4 +59,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Menu peta native: MapLibre 12.3.1 (mendukung pmtiles:// dan mbtiles:// lokal).
+    // Jangan naik ke 13.x selama plugin Kotlin masih 1.9.x.
+    implementation("org.maplibre.gl:android-sdk:12.3.1")
 }
