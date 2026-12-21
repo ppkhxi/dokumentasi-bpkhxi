@@ -491,7 +491,7 @@ class MainActivity : Activity() {
 
                 // 1. Periksa versi di server lebih dulu (berkas kecil, bukan APK).
                 val terbaru: Long = try {
-                    JSONObject(unduhTeks(url.substringBeforeLast('/') + "/versi.json")).getLong("versionCode")
+                    JSONObject(unduhTeks(url.substringBefore('?').substringBeforeLast('/') + "/versi.json")).getLong("versionCode")
                 } catch (_: Exception) { -1L }
                 if (terbaru < 0) {
                     runOnUiThread { kabar("Tidak bisa memeriksa pembaruan. Periksa sinyal, lalu coba lagi.") }
@@ -503,21 +503,33 @@ class MainActivity : Activity() {
                 }
 
                 // 2. Pakai salinan yang sudah diunduh bila versinya sama; kalau tidak, unduh.
-                val salinanSama = tujuan.exists() &&
-                    (packageManager.getPackageArchiveInfo(tujuan.path, 0)?.versionCode?.toLong() ?: -1L) == terbaru
+                //    URL diberi ?v=<versi> agar CDN tidak menyerahkan APK lama dari cache,
+                //    lalu versi berkas dicek: harus versi terbaru, bukan versi perantara.
+                fun versiBerkas(f: File) = (packageManager.getPackageArchiveInfo(f.path, 0)?.versionCode?.toLong() ?: -1L)
+                val salinanSama = tujuan.exists() && versiBerkas(tujuan) >= terbaru
                 if (!salinanSama) runOnUiThread { kabar("Mengunduh pembaruan…") }
-                val berkas: File? = if (salinanSama) tujuan else try {
-                    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                fun unduhApk(alamat: String): Boolean = try {
+                    val conn = (URL(alamat).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 15000
                         readTimeout = 60000
                         instanceFollowRedirects = true
                         useCaches = false
+                        setRequestProperty("Cache-Control", "no-cache")
+                        setRequestProperty("Pragma", "no-cache")
                     }
                     try {
                         conn.inputStream.use { masuk -> tujuan.outputStream().use { masuk.copyTo(it) } }
                     } finally { conn.disconnect() }
-                    tujuan
-                } catch (_: Exception) { null }
+                    true
+                } catch (_: Exception) { false }
+                var berkas: File? = if (salinanSama) tujuan else null
+                if (berkas == null) {
+                    for (cb in listOf("v=$terbaru", "v=$terbaru&t=${System.currentTimeMillis()}")) {
+                        if (!unduhApk(url.substringBefore('?') + "?" + cb)) continue
+                        if (versiBerkas(tujuan) >= terbaru) { berkas = tujuan; break }
+                    }
+                    if (berkas == null && tujuan.exists() && versiBerkas(tujuan) > terpasang) berkas = tujuan   // tetap lebih baru dari yang terpasang
+                }
 
                 runOnUiThread {
                     if (berkas == null) {
@@ -768,7 +780,9 @@ class MainActivity : Activity() {
     /** Tampilkan kabar singkat di halaman web (fungsi pesan()). */
     /** Unduh teks kecil (mis. versi.json) tanpa cache. Melempar exception bila gagal. */
     private fun unduhTeks(alamat: String): String {
-        val conn = (URL(alamat).openConnection() as HttpURLConnection).apply {
+        // Penanda waktu agar versi.json selalu segar dari server, bukan dari cache CDN.
+        val segar = alamat + (if ('?' in alamat) "&" else "?") + "t=" + System.currentTimeMillis()
+        val conn = (URL(segar).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10000
             readTimeout = 10000
             instanceFollowRedirects = true

@@ -9,3 +9,6 @@
 /.well-known/assetlinks.json
   Content-Type: application/json
   Access-Control-Allow-Origin: *
+
+/dl/*
+  Cache-Control: no-cache, no-store, must-revalidate
