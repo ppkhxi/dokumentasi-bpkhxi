@@ -319,7 +319,7 @@ async function muatGaleriVideo(){
     data.map(v=>'<button class="sel-video" data-id="'+v.id+'">'+
       (v.poster?'<img src="'+v.poster+'" alt="">':'<div style="aspect-ratio:16/9;background:#111"></div>')+
       '<span class="stt '+(v.status||'lokal')+'">'+labelStatusVideo(v.status)+'</span>'+
-      '<span class="tombol-putar">▶</span>'+
+      '<span class="tombol-putar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" fill="currentColor"/></svg></span>'+
       '<span class="info"><span>'+durasiTeks(v.durasi)+'</span><span>'+fmtWaktu(v.ts)+'</span></span>'+
       '</button>').join('')+'</div>';
   $('aksiGaleri').innerHTML = '';
@@ -355,7 +355,7 @@ function tutupPemutarVideo(){
 
 /* ---------- Kirim klip ke cloud (MEGA) ---------- */
 function labelStatusVideo(st){
-  return ({terkirim:'✓ Terkirim', mengunggah:'Mengunggah…', gagal:'Gagal kirim'})[st] || 'Di HP';
+  return ({terkirim:'Terkirim', mengunggah:'Mengunggah…', gagal:'Gagal kirim'})[st] || 'Di HP';
 }
 
 let sedangKirimVideo = false;

@@ -334,9 +334,9 @@ const PETA = (function () {
       <div class="popup-foto-kartu">
         ${t.thumb ? `<div class="popup-foto-img-wadah"><img src="${t.thumb}" class="popup-foto-img" alt="Foto"></div>` : ''}
         <div class="popup-foto-info">
-          <div class="popup-foto-baris"><b>👤 Petugas:</b> <span>${esc(t.nama || '-')}</span></div>
-          <div class="popup-foto-baris"><b>📁 Room:</b> <span>${esc(t.room || '-')}</span></div>
-          <div class="popup-foto-baris"><b>🕒 Waktu:</b> <span>${esc(t.waktu || '-')}</span></div>
+          <div class="popup-foto-baris"><b> Petugas:</b> <span>${esc(t.nama || '-')}</span></div>
+          <div class="popup-foto-baris"><b> Room:</b> <span>${esc(t.room || '-')}</span></div>
+          <div class="popup-foto-baris"><b> Waktu:</b> <span>${esc(t.waktu || '-')}</span></div>
           ${t.catatan && t.catatan !== '-' ? `<div class="popup-foto-catatan">"${esc(t.catatan)}"</div>` : ''}
         </div>
       </div>
@@ -668,7 +668,7 @@ const PETA = (function () {
         else { const p = Array.isArray(it.latlngs[0]) ? it.latlngs[0] : it.latlngs; layer = L.circleMarker(p, { radius: 9, color: '#fff', weight: 2, fillColor: warna, fillOpacity: 0.95 }); pusat = L.latLng(p[0], p[1]); }
       } catch (e) { return; }
       if (!layer) return;
-      layer.bindPopup('<b>No. ' + it.no + '</b><br>' + esc(it.nama || '') + '<br>' + (done ? '✅ Sudah diceklist' : '⭕ Belum dikerjakan'), { className: 'popup-kml-card' });
+      layer.bindPopup('<b>No. ' + it.no + '</b><br>' + esc(it.nama || '') + '<br>' + (done ? ' Sudah diceklist' : ' Belum dikerjakan'), { className: 'popup-kml-card' });
       layer.addTo(peta.lapisCeklist);
       if (pusat) {
         L.marker(pusat, { icon: L.divIcon({ className: 'label-ceklist-no', html: '<div style="background:' + warna + ';color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)">' + it.no + '</div>', iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(peta.lapisCeklist);
@@ -1126,7 +1126,7 @@ const PETA = (function () {
           ? '<div style="margin-bottom:8px;text-align:center;"><img src="' + t.thumb + '" style="max-width:320px;width:100%;height:auto;border-radius:6px;border:1px solid #ccc;box-shadow:0 1px 3px rgba(0,0,0,0.15);" alt="Foto" /></div>'
           : '';
         const driveLink = t.linkDrive
-          ? '<div style="margin-top:6px;"><a href="' + esc(t.linkDrive) + '" target="_blank" rel="noopener" style="color:#1a73e8;font-weight:600;text-decoration:none;">🔗 Buka Berkas Asli di Cloud/Drive</a></div>'
+          ? '<div style="margin-top:6px;"><a href="' + esc(t.linkDrive) + '" target="_blank" rel="noopener" style="color:#1a73e8;font-weight:600;text-decoration:none;"> Buka Berkas Asli di Cloud/Drive</a></div>'
           : '';
         const barisBerkas = t.namaBerkas
           ? '<tr><td style="color:#666;padding:2px 4px 2px 0;">Berkas:</td><td style="padding:2px 0;word-break:break-all;"><b>' + esc(t.namaBerkas) + '</b></td></tr>'

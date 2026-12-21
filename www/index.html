@@ -18,10 +18,11 @@
 <script src="js/qrcode.js"></script>
 <script src="peta.js"></script>
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/baru.css?v=4.8.0">
 </head>
-<body>
+<body data-layar="login">
 <script>/* Gaya tampilan dikunci ke modern (Material You); pilihan skin dihapus. */
-try{document.body.setAttribute('data-tema','modern');document.body.classList.add('tema-bukan-flash');}catch(e){}
+try{document.body.setAttribute('data-tema','modern');document.body.classList.add('tema-bukan-flash','ui-baru');}catch(e){}
 </script>
 <script>
 /* DKPoint hanya untuk APK Android. Di peramban/PWA, tampilkan gerbang unduh APK. */
@@ -87,50 +88,47 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
 
     <!-- LOGIN -->
     <section class="screen nopad aktif" id="scLogin">
-      <div class="login-isi">
-        <div class="login-logo" id="logoLogin">Dokumentasi</div>
-        <h1>Dokumentasi</h1>
-        <p class="sub">Dokumentasi Foto Lapangan</p>
-        <div class="kotak-login">
-          <label class="f" for="inNama" style="margin-top:0">Nama Petugas Lapangan</label>
-          <input class="f" id="inNama" placeholder="Nama lengkap petugas" autocomplete="name">
+      <div class="login-isi login-baru">
+        <div class="lb-hero">
+          <div class="lb-brand" id="logoLogin">DKPoint<span>.</span></div>
+          <svg class="lb-waves" viewBox="0 0 330 280" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 98 C58 62 104 110 158 86 C214 60 264 92 330 54 V280 H0Z" fill="#D7E8FF"/>
+            <path d="M0 146 C62 112 112 150 172 128 C236 104 280 126 330 106 V280 H0Z" fill="#8DB9FF"/>
+            <path d="M0 192 C70 158 126 198 190 172 C246 150 286 168 330 152 V280 H0Z" fill="#2A73F5"/>
+            <path d="M0 232 C76 206 134 242 204 216 C258 196 298 210 330 198 V280 H0Z" fill="#123C8E"/>
+            <path d="M0 256 C82 236 146 266 216 246 C266 232 300 238 330 228 V280 H0Z" fill="#0B1E3A"/>
+          </svg>
+        </div>
+        <div class="lb-panel">
+          <div class="lb-kicker">DOKUMENTASI LAPANGAN</div>
+          <h1>Dokumentasi lapangan, lebih rapi.</h1>
+          <p class="sub">Foto, video, dan rekap langsung tersimpan ke MEGA.</p>
+          <div class="kotak-login">
+            <label class="f" for="inNama" style="margin-top:0">Nama Petugas Lapangan</label>
+            <input class="f" id="inNama" placeholder="Nama lengkap petugas" autocomplete="name">
+            <input type="hidden" id="inUserId">
+            <div id="areaOffline">
+              <button class="tombol" id="btnMasukOffline">Masuk</button>
+              <button class="tombol sekunder" id="btnMasukGabung">Masuk &amp; Gabung Room (QR / Kode)</button>
+              <p class="catatan-kecil">
+                Tidak perlu akun MEGA. Cukup nama Anda, lalu scan QR atau tempel kode dari ketua regu. Foto tersimpan di HP dan terkirim otomatis ke cloud tim.
+              </p>
+            </div>
 
-          <input type="hidden" id="inUserId">
-
-          <div id="areaOffline" style="margin-top:14px">
-            <button class="tombol" id="btnMasukOffline" style="margin:0;width:100%">Masuk</button>
-            <button class="tombol sekunder" id="btnMasukGabung" style="margin:10px 0 0;width:100%">Masuk &amp; Gabung Room (QR / Kode)</button>
-            <p class="catatan-kecil" style="margin-top:8px;text-align:center">
-              Tidak perlu akun MEGA. Cukup nama Anda, lalu scan QR atau tempel kode dari ketua regu. Foto tersimpan di HP dan terkirim otomatis ke cloud tim.
-            </p>
-          </div>
-
-          <div style="margin-top:16px;padding-top:12px;border-top:1px dashed var(--garis);font-size:12px;font-weight:600;color:var(--t3);text-align:center">Atau masuk dengan akun penyimpanan</div>
-          <details id="areaMega" style="margin-top:10px">
-            <summary style="font-weight:600;font-size:13px;color:var(--hijau);cursor:pointer;list-style:none;padding:10px 12px;border:1px solid var(--garis);border-radius:12px">
-              &#9729;&#65039; Akun MEGA <span style="font-weight:400;color:var(--t3)">&middot; ketua regu / admin</span>
-            </summary>
-            <p class="catatan-kecil" style="margin:10px 0 12px">Hanya untuk yang membuat room dan menyimpan foto di akun MEGA-nya sendiri.</p>
+          <div style="display:none" aria-hidden="true">Atau masuk dengan akun penyimpanan</div>
+          <details id="areaMega">
+            <summary>Akun MEGA <span>&middot; ketua regu / admin</span></summary>
+            <p class="catatan-kecil" style="margin:10px 4px">Hanya untuk yang membuat room dan menyimpan foto di akun MEGA-nya sendiri.</p>
             <label class="f" for="inMegaEmail" style="margin-top:0">Email MEGA</label>
             <input class="f" id="inMegaEmail" type="email" placeholder="nama@email.com" autocomplete="email">
-
             <label class="f" for="inMegaPassword">Kata Sandi MEGA</label>
             <input class="f" id="inMegaPassword" type="password" placeholder="Kata sandi MEGA Anda" autocomplete="current-password">
-
-            <button class="tombol" id="btnMasukMega" style="margin-top:12px;background:#D9272E">&#9729;&#65039; Masuk & Hubungkan MEGA</button>
-            <p class="catatan-kecil" id="ketMega" style="margin-top:8px;text-align:center">
-              Belum punya akun? <a href="https://mega.nz/register" target="_blank" rel="noopener" style="color:var(--hijau);font-weight:600">Daftar gratis di MEGA</a>
+            <button class="tombol" id="btnMasukMega">Masuk &amp; Hubungkan MEGA</button>
+            <p class="catatan-kecil" id="ketMega" style="text-align:center">
+              Belum punya akun? <a href="https://mega.nz/register" target="_blank" rel="noopener">Daftar gratis di MEGA</a>
             </p>
           </details>
-          <div style="margin-top:8px;padding:10px 12px;border:1px solid var(--garis);border-radius:12px;font-size:13px;font-weight:600;color:var(--t3);display:flex;justify-content:space-between;align-items:center;opacity:.7">
-            <span>&#128193; Akun Google (Drive)</span><span style="font-size:11px;font-weight:600;background:var(--garis);border-radius:8px;padding:2px 8px">Segera</span>
-          </div>
-          <div style="margin-top:8px;padding:10px 12px;border:1px solid var(--garis);border-radius:12px;font-size:13px;font-weight:600;color:var(--t3);display:flex;justify-content:space-between;align-items:center;opacity:.7">
-            <span>&#128421;&#65039; Synology NAS (QuickConnect)</span><span style="font-size:11px;font-weight:600;background:var(--garis);border-radius:8px;padding:2px 8px">Segera</span>
-          </div>
-
-          <div style="text-align:center;margin-top:14px;font-size:12px;color:var(--t3);font-weight:600">
-            Dokumentasi <span id="loginVersi">v4.0.0</span>
+          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.8.0</span></div>
           </div>
         </div>
       </div>
@@ -139,32 +137,36 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
     <!-- BERANDA -->
     <section class="screen" id="scBeranda">
       <div id="spandukSimulasi">
-        <b>&#128193; Penyimpanan Lokal HP Aktif</b>
+        <b>Penyimpanan Lokal HP Aktif</b>
         <p>Anda berada di Room Lokal (tanpa akun/undangan). Foto tersimpan aman di memori HP Anda. Untuk mengirim foto ke Cloud, bergabunglah ke Room Undangan atau hubungkan akun MEGA di Setelan.</p>
       </div>
       <div id="spandukCadangan">
-        <b>&#9888;&#65039; <span id="jmlBelumAman">0</span> foto hanya ada di HP ini</b>
+        <b><span id="jmlBelumAman">0</span> foto hanya ada di HP ini</b>
         <p>Belum terkirim ke MEGA dan belum dicadangkan. Jika data aplikasi terhapus, foto ini tidak bisa dikembalikan.</p>
         <button class="tombol" id="btnCadangZip" style="margin-top:8px">Cadangkan sekarang (ZIP)</button>
       </div>
       <div id="spandukPasang">
-        <b>&#128241; Pasang sebagai aplikasi</b>
+        <b>Pasang sebagai aplikasi</b>
         <p>Tambahkan ke layar utama supaya jalan penuh layar tanpa tampilan browser dan bisa dibuka saat offline.</p>
         <button class="tombol" id="btnPasang" style="margin-top:0">Pasang Sekarang</button>
       </div>
-      <div class="hero">
-        <div class="halo">Selamat bertugas,</div>
-        <div class="nama" id="heroNama">Petugas</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="room-chip" id="heroRoom">&#128193; <span>—</span></button>
-          <button class="room-chip" id="heroPengguna" title="Cek Daftar Petugas & Pengguna">&#128101; <span>Petugas</span></button>
+      <div class="hero hero-baru">
+        <div>
+          <div class="halo">Selamat bertugas,</div>
+          <div class="nama" id="heroNama">Petugas</div>
         </div>
+        <span class="hero-avatar" id="heroAvatar" aria-hidden="true">P</span>
+      </div>
+      <div class="hero-meta">
+        <button class="room-chip" id="heroRoom" title="Ganti room"><svg viewBox="0 0 24 24"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg> <span>—</span></button>
+        <button class="room-chip" id="heroPengguna" title="Cek Daftar Petugas & Pengguna"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="10" r="2.2"/><path d="M16.5 14.5a4 4 0 0 1 4 4"/></svg> <span>Petugas</span></button>
       </div>
       <div class="statistik">
         <div class="stat"><b id="statTotal">0</b><span>Total Foto</span></div>
         <div class="stat"><b id="statPending">0</b><span>Menunggu Upload</span></div>
         <div class="stat"><b id="statHariIni">0</b><span>Hari Ini</span></div>
       </div>
+      <div class="sec-head-baru"><h3>Pintasan &amp; Menu</h3></div>
       <div class="grid-menu">
         <button class="menu-kartu" data-menu="kamera"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 8.5h3.2l1.4-2.2h6.8l1.4 2.2H20a1.5 1.5 0 0 1 1.5 1.5v7.5A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5V10A1.5 1.5 0 0 1 4 8.5Z"/><circle cx="12" cy="13.5" r="3.6"/></svg></span><b>Ambil Foto</b><small>Kamera + watermark otomatis</small></button>
         <button class="menu-kartu" data-menu="video"><span class="ic"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.2"/><path d="m16.5 11 5-2.6v7.2l-5-2.6Z"/></svg></span><b>Video Kegiatan</b><small>Klip singkat, kamera HP</small></button>
@@ -265,7 +267,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
           <!-- Baris Input Catatan Lapangan + Toggle Watermark -->
           <div class="makior-input-catatan-bar">
             <div class="makior-input-wrap">
-              <span class="makior-input-ic">✏️</span>
+              <span class="makior-input-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l11-11-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg></span>
               <input id="inCatatanKamera" placeholder="Tulis nomor patok / catatan kegiatan..." maxlength="250" autocomplete="off">
               <div id="sugestiCatatan" style="display:none; position:absolute; bottom:100%; left:0; right:0; background:rgba(18,19,26,0.96); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); color:#fff; border-radius:12px; margin-bottom:8px; z-index:50; overflow:hidden; border:1px solid rgba(255,255,255,0.12); box-shadow:0 8px 24px rgba(0,0,0,0.6);"></div>
             </div>
@@ -273,10 +275,10 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
             <!-- Opsi Cepat Watermark Langsung di Kamera -->
             <div class="makior-bar-opsi-wm">
               <button type="button" id="btnTogTanggalWm" class="btn-opsi-wm aktif" title="Tampilkan tanggal dan jam di foto">
-                <span class="indikator-titik"></span> 📅 Tanggal
+                <span class="indikator-titik"></span>  Tanggal
               </button>
               <button type="button" id="btnTogCatatanWm" class="btn-opsi-wm" title="Bubuhkan catatan ke watermark foto">
-                <span class="indikator-titik"></span> 📝 Catatan
+                <span class="indikator-titik"></span>  Catatan
               </button>
             </div>
           </div>
@@ -287,8 +289,8 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
       <!-- Mode Foto / Video: rana yang sama, hasil masuk ke Galeri yang sesuai -->
       <div id="modeKamera" class="mode-kamera" role="tablist" aria-label="Mode kamera">
         <div class="mode-kamera-seg">
-          <button type="button" id="modeFoto" class="mode-kamera-btn aktif" data-kmode="foto" role="tab" aria-selected="true">📷 Foto</button>
-          <button type="button" id="modeVideo" class="mode-kamera-btn" data-kmode="video" role="tab" aria-selected="false">🎥 Video</button>
+          <button type="button" id="modeFoto" class="mode-kamera-btn aktif" data-kmode="foto" role="tab" aria-selected="true">FOTO</button>
+          <button type="button" id="modeVideo" class="mode-kamera-btn" data-kmode="video" role="tab" aria-selected="false">VIDEO</button>
         </div>
         <span id="modeKameraKet" class="mode-kamera-ket">Ketuk rana untuk memotret</span>
       </div>
@@ -355,7 +357,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
     <section class="screen nopad" id="scVideo">
       <div id="videoWadah">
         <div class="vid-atas">
-          <span class="vid-badge">🎬 VIDEO KEGIATAN</span>
+          <span class="vid-badge">VIDEO KEGIATAN</span>
           <span class="vid-chip" id="vidChip">Maks 4 detik</span>
         </div>
         <div id="vidPratinjau">
@@ -384,14 +386,14 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
     <!-- GALERI -->
     <section class="screen" id="scGaleri">
       <div class="filter" id="filterMedia">
-        <button data-media="foto" class="pilih">📷 Foto</button>
-        <button data-media="video">🎬 Video <span id="jmlVideoTab">0</span></button>
+        <button data-media="foto" class="pilih">Foto</button>
+        <button data-media="video">Video <span id="jmlVideoTab">0</span></button>
       </div>
       <div class="filter">
         <button data-lingkup="room" class="pilih">Room ini</button>
         <button data-lingkup="semua">Semua room</button>
       </div>
-      <button class="tombol" id="btnTarikGaleri" style="display:none;margin:0 0 10px;background:#2E7D32">&#128260; Tarik Data Regu dari MEGA</button>
+      <button class="tombol" id="btnTarikGaleri" style="display:none">Tarik Data Regu dari MEGA</button>
       <div id="aksiGaleri" class="aksi-galeri"></div>
       <div id="isiGaleri"></div>
     </section>
@@ -413,7 +415,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
     <!-- DETAIL -->
     <section class="screen" id="scDetail">
       <img id="fotoDetail" alt="Foto dokumentasi">
-      <button class="tombol" id="btnMuatFotoCloud" style="display:none;background:#0284c7;color:#fff;margin:10px 0;width:100%;font-weight:600">📥 Muat &amp; Tampilkan Foto Asli dari Cloud</button>
+      <button class="tombol" id="btnMuatFotoCloud" style="display:none">Muat &amp; Tampilkan Foto Asli dari Cloud</button>
       <div class="kartu">
         <div class="meta-baris"><span>Petugas</span><b id="dtNama">—</b></div>
         <div class="meta-baris"><span>Room</span><b id="dtRoom">—</b></div>
@@ -422,7 +424,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
           <span>Waktu</span>
           <span style="display:flex;align-items:center;gap:8px">
             <b id="dtWaktu">—</b>
-            <button type="button" class="tombol-mini" id="btnUbahWaktuFoto" style="padding:2px 8px;font-size:11px;border-radius:10px;margin:0;cursor:pointer">✏️ Ubah</button>
+            <button type="button" class="tombol-mini" id="btnUbahWaktuFoto">Ubah</button>
           </span>
         </div>
         <div class="meta-baris"><span>Ukuran</span><b id="dtUkuran">—</b></div>
@@ -451,16 +453,16 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
         <button data-lingkup="semua">Semua room</button>
       </div>
       <div id="subTabTabel" class="tab-wadah-lapisan" style="margin-bottom:12px">
-        <button class="tab-btn-lapisan aktif" data-sub="foto" onclick="window.gantiSubTabel('foto')">📋 Rekap Foto</button>
-        <button class="tab-btn-lapisan" data-sub="ceklist" onclick="window.gantiSubTabel('ceklist')">✅ Ceklist Lokasi</button>
+        <button class="tab-btn-lapisan aktif" data-sub="foto" onclick="window.gantiSubTabel('foto')">Rekap Foto</button>
+        <button class="tab-btn-lapisan" data-sub="ceklist" onclick="window.gantiSubTabel('ceklist')">Ceklist Lokasi</button>
       </div>
 
       <div id="panelRekapFoto">
-        <button class="tombol" id="btnTarikTabel" style="display:none;margin:0 0 10px;background:#2E7D32">&#128260; Tarik Data Regu dari MEGA</button>
+        <button class="tombol" id="btnTarikTabel" style="display:none">Tarik Data Regu dari MEGA</button>
         <div style="margin-bottom:12px">
           <button class="tombol" id="btnBukaMenuEkspor" style="margin:0;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;padding:11px 16px;border-radius:14px">
             <svg style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2" viewBox="0 0 24 24"><path d="M12 15V3m0 12-4-4m4 4 4-4M3 17v4h18v-4"/></svg>
-            <span>📤 Ekspor Dokumen & Lembar Foto</span>
+            <span>Ekspor Dokumen &amp; Lembar Foto</span>
           </button>
         </div>
         <!-- Tombol lama disembunyikan untuk menjaga kompatibilitas fungsi -->
@@ -490,11 +492,11 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
 
         <!-- Menu Unduh & Navigasi Dropdown -->
         <div id="menuPetaUnduh" class="menu-peta-unduh sembunyi">
-          <button id="btnKml" class="item-unduh">🌐 Unduh KML</button>
-          <button id="btnGeojson" class="item-unduh">🗺️ Unduh GeoJSON</button>
-          <button id="btnPetaFokusJawa" class="item-unduh">🇮🇩 Fokus Pulau Jawa</button>
-          <button id="btnBukaBpkhWeb" class="item-unduh">🌲 Buka Portal BPKH XI (SEBATAS)</button>
-          <button id="btnBukaAtrBpnWeb" class="item-unduh">🏛️ Buka Portal Peta Dasar ATR/BPN</button>
+          <button id="btnKml" class="item-unduh"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 20h16"/></svg> Unduh KML</button>
+          <button id="btnGeojson" class="item-unduh"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></svg> Unduh GeoJSON</button>
+          <button id="btnPetaFokusJawa" class="item-unduh"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg> Fokus Pulau Jawa</button>
+          <button id="btnBukaBpkhWeb" class="item-unduh"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg> Buka Portal BPKH XI (SEBATAS)</button>
+          <button id="btnBukaAtrBpnWeb" class="item-unduh"><svg viewBox="0 0 24 24"><path d="M4 21h16M6 21V9M18 21V9M3 9l9-5 9 5M9 21v-6h6v6"/></svg> Buka Portal Peta Dasar ATR/BPN</button>
         </div>
 
         <!-- Chip GPS & Status di Atas -->
@@ -550,35 +552,35 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
         <!-- Popover Menu Alat Peta Apple-style -->
         <div id="popoverAlatPeta" class="popover-alat-peta sembunyi">
           <div class="popover-alat-item" id="alatItemMeteran">
-            <span class="ic-alat">📏</span>
+            <span class="ic-alat"><svg viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21l-4-4Z"/><path d="m7 13 2 2M11 9l2 2M15 5l2 2"/></svg></span>
             <div class="teks-alat">
               <b>Ukur Jarak & Luas</b>
               <small>Hitung panjang rute & luasan (Ha/m²)</small>
             </div>
           </div>
           <div class="popover-alat-item" id="alatItemTracking">
-            <span class="ic-alat">🛰️</span>
+            <span class="ic-alat"><svg viewBox="0 0 24 24"><path d="M12 12 5 19"/><path d="M4 10a10 10 0 0 1 10 10"/><path d="M4 5a15 15 0 0 1 15 15"/><circle cx="5" cy="19" r="1.5"/></svg></span>
             <div class="teks-alat">
               <b>Digit Line & GPS Tracking</b>
               <small>Gambar garis bebas & rekam jejak GPS</small>
             </div>
           </div>
           <div class="popover-alat-item" id="alatItemLabel">
-            <span class="ic-alat">🏷️</span>
+            <span class="ic-alat"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg></span>
             <div class="teks-alat">
               <b>Label Titik Foto</b>
               <small id="subTeksLabelFoto">Aktif (Ketuk untuk ON/OFF)</small>
             </div>
           </div>
           <div class="popover-alat-item" id="alatItemDigitasi">
-            <span class="ic-alat">✏️</span>
+            <span class="ic-alat"><svg viewBox="0 0 24 24"><path d="M4 20h4l11-11-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg></span>
             <div class="teks-alat">
               <b>Digitasi Titik, Garis & Poligon</b>
               <small>Gambar objek, lalu perbaiki bentuk dan keterangannya</small>
             </div>
           </div>
           <div class="popover-alat-item" id="alatItemFilterRoom">
-            <span class="ic-alat">📁</span>
+            <span class="ic-alat"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></span>
             <div class="teks-alat">
               <b id="teksFilterRoomAktif">Filter: Room Ini</b>
               <small>Ganti tampilan foto per room</small>
@@ -590,12 +592,12 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
         <div id="barMeteranPeta" class="bar-meteran-peta sembunyi">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
             <div style="display:flex;gap:3px;background:#e5e7eb;padding:2px;border-radius:8px">
-              <button id="btnModeJarak" class="btn-meteran-mode aktif" style="border:none;background:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer">📏 Jarak</button>
-              <button id="btnModeLuas" class="btn-meteran-mode" style="border:none;background:transparent;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;color:var(--teks-2)">📐 Luas Area</button>
+              <button id="btnModeJarak" class="btn-meteran-mode aktif" style="border:none;background:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer"> Jarak</button>
+              <button id="btnModeLuas" class="btn-meteran-mode" style="border:none;background:transparent;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;color:var(--teks-2)"> Luas Area</button>
             </div>
             <div style="display:flex;gap:4px">
-              <button id="btnUndoMeteran" class="btn-mini-meteran" title="Hapus Titik Terakhir">↩️ Undo</button>
-              <button id="btnResetMeteran" class="btn-mini-meteran" title="Reset Semua Titik">🗑️ Reset</button>
+              <button id="btnUndoMeteran" class="btn-mini-meteran" title="Hapus Titik Terakhir">Undo</button>
+              <button id="btnResetMeteran" class="btn-mini-meteran" title="Reset Semua Titik"> Reset</button>
               <button id="btnTutupMeteran" class="btn-mini-meteran tutup" title="Selesai">✕ Tutup</button>
             </div>
           </div>
@@ -614,11 +616,11 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
         <div id="barTrackingPeta" class="bar-meteran-peta sembunyi">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
             <div style="display:flex;gap:3px;background:#e5e7eb;padding:2px;border-radius:8px">
-              <button id="btnSubModeDigit" class="btn-track-mode aktif" style="border:none;background:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer">✏️ Digit Line</button>
-              <button id="btnSubModeGpsTrack" class="btn-track-mode" style="border:none;background:transparent;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;color:var(--teks-2)">🛰️ GPS Tracking</button>
+              <button id="btnSubModeDigit" class="btn-track-mode aktif" style="border:none;background:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer"> Digit Line</button>
+              <button id="btnSubModeGpsTrack" class="btn-track-mode" style="border:none;background:transparent;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;color:var(--teks-2)"> GPS Tracking</button>
             </div>
             <div style="display:flex;gap:4px">
-              <button id="btnUndoTrack" class="btn-mini-meteran" title="Hapus Titik Terakhir">↩️ Undo</button>
+              <button id="btnUndoTrack" class="btn-mini-meteran" title="Hapus Titik Terakhir">Undo</button>
               <button id="btnTutupTracking" class="btn-mini-meteran tutup" title="Selesai">✕ Tutup</button>
             </div>
           </div>
@@ -632,9 +634,9 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
               <div id="teksStatusTracking" style="font-size:10.5px;color:var(--teks-2)">Ketuk titik pada peta untuk menggambar garis</div>
             </div>
             <div style="display:flex;gap:4px">
-              <button id="btnAksiTracking" class="btn-mini-meteran" style="background:#007AFF;color:#fff;font-weight:700;display:none">▶️ Rekam</button>
-              <button id="btnSimpanTracking" class="btn-mini-meteran" style="background:#34C759;color:#fff;font-weight:700">💾 Simpan</button>
-              <button id="btnResetTracking" class="btn-mini-meteran" title="Reset Garis">🗑️</button>
+              <button id="btnAksiTracking" class="btn-mini-meteran" style="background:#007AFF;color:#fff;font-weight:700;display:none">Rekam</button>
+              <button id="btnSimpanTracking" class="btn-mini-meteran" style="background:#34C759;color:#fff;font-weight:700"> Simpan</button>
+              <button id="btnResetTracking" class="btn-mini-meteran" title="Reset Garis">Reset</button>
             </div>
           </div>
         </div>
@@ -643,12 +645,12 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
         <div id="barDigitasiPeta" class="bar-meteran-peta sembunyi">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
             <div style="display:flex;gap:3px;background:#e5e7eb;padding:2px;border-radius:8px">
-              <button id="btnDigitTitik" style="border:none;background:transparent;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;color:var(--teks-2)">📍 Titik</button>
-              <button id="btnDigitGaris" style="border:none;background:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer">✏️ Garis</button>
-              <button id="btnDigitPoligon" style="border:none;background:transparent;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;color:var(--teks-2)">⬛ Poligon</button>
+              <button id="btnDigitTitik" style="border:none;background:transparent;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;color:var(--teks-2)"> Titik</button>
+              <button id="btnDigitGaris" style="border:none;background:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer"> Garis</button>
+              <button id="btnDigitPoligon" style="border:none;background:transparent;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;color:var(--teks-2)"> Poligon</button>
             </div>
             <div style="display:flex;gap:4px">
-              <button id="btnUndoDigitasi" class="btn-mini-meteran" title="Hapus Titik Terakhir">↩️ Undo</button>
+              <button id="btnUndoDigitasi" class="btn-mini-meteran" title="Hapus Titik Terakhir">Undo</button>
               <button id="btnTutupDigitasi" class="btn-mini-meteran tutup" title="Tutup">✕</button>
             </div>
           </div>
@@ -661,7 +663,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
               <div id="teksStatusDigitasi" style="font-size:10.5px;color:var(--teks-2)">Ketuk peta untuk menambah titik</div>
             </div>
             <div style="display:flex;gap:4px">
-              <button id="btnSimpanDigitasi" class="btn-mini-meteran" style="background:#34C759;color:#fff;font-weight:700">💾 Simpan</button>
+              <button id="btnSimpanDigitasi" class="btn-mini-meteran" style="background:#34C759;color:#fff;font-weight:700"> Simpan</button>
             </div>
           </div>
         </div>
@@ -669,36 +671,36 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
         <!-- Panel Kalibrasi / Freehand Touch Raster -->
         <div id="barKalibrasiRaster" class="bar-kalibrasi-raster sembunyi">
           <div class="kalibrasi-header" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-            <b style="font-size:13px">📍 Kalibrasi Freehand Sentuh</b>
+            <b style="font-size:13px"> Kalibrasi Freehand Sentuh</b>
             <div style="display:flex;gap:6px">
-              <button id="btnBatalKalibrasi" class="btn-tutup-mini" style="background:#e11d48;color:#fff;border:none">↩️ Batal</button>
+              <button id="btnBatalKalibrasi" class="btn-tutup-mini" style="background:#e11d48;color:#fff;border:none">Batal</button>
               <button id="btnTutupKalibrasi" class="btn-tutup-mini" style="background:#16a34a;color:#fff;border:none">✓ Selesai</button>
             </div>
           </div>
 
           <div class="kalibrasi-mode-tab">
-            <button class="btn-tab-kalibrasi aktif" id="tabModeDrag" type="button">✋ Freehand Sentuh</button>
-            <button class="btn-tab-kalibrasi" id="tabMode2Titik" type="button">🎯 2 Titik Ikat</button>
+            <button class="btn-tab-kalibrasi aktif" id="tabModeDrag" type="button"> Freehand Sentuh</button>
+            <button class="btn-tab-kalibrasi" id="tabMode2Titik" type="button"> 2 Titik Ikat</button>
           </div>
 
           <!-- Mode 1: Freehand Sentuh (geser & cubit, rasio tetap) -->
           <div id="panelKalibrasiDrag" class="panel-kalibrasi-sub">
             <div class="kalibrasi-ket" style="margin-bottom:8px">
-              💡 Tombol <b>Shift</b> tidak aktif: peta bergerak biasa. Aktif (hijau): tekan dan geser gambar ke titik GCP, dua jari untuk cubit (rasio tetap).
+               Tombol <b>Shift</b> tidak aktif: peta bergerak biasa. Aktif (hijau): tekan dan geser gambar ke titik GCP, dua jari untuk cubit (rasio tetap).
             </div>
 
             <button id="btnModeGeser" class="btn-nudge-aksi" type="button" style="width:100%;margin-bottom:8px">Shift</button>
 
             <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">
-              <button id="btnZoomKeRasterSaatIni" class="btn-nudge-aksi" type="button" style="flex:1;min-width:120px">🔍 Zoom ke Raster</button>
-              <button id="btnPusatkanRaster" class="btn-nudge-aksi" type="button" style="flex:1;min-width:120px">📍 Pusatkan ke Layar</button>
+              <button id="btnZoomKeRasterSaatIni" class="btn-nudge-aksi" type="button" style="flex:1;min-width:120px"> Zoom ke Raster</button>
+              <button id="btnPusatkanRaster" class="btn-nudge-aksi" type="button" style="flex:1;min-width:120px"> Pusatkan ke Layar</button>
             </div>
 
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
               <span style="font-size:11.5px;color:var(--teks-2)">Skala Halus:</span>
               <div style="display:flex;gap:6px">
-                <button id="btnScaleDown" class="btn-nudge-aksi" style="padding:4px 10px;font-size:12px">🔍 Perkecil (-)</button>
-                <button id="btnScaleUp" class="btn-nudge-aksi" style="padding:4px 10px;font-size:12px">🔍 Perbesar (+)</button>
+                <button id="btnScaleDown" class="btn-nudge-aksi" style="padding:4px 10px;font-size:12px"> Perkecil (-)</button>
+                <button id="btnScaleUp" class="btn-nudge-aksi" style="padding:4px 10px;font-size:12px"> Perbesar (+)</button>
               </div>
             </div>
 
@@ -712,7 +714,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
           <div id="panelKalibrasi2Titik" class="panel-kalibrasi-sub sembunyi">
             <div class="kalibrasi-ket" id="ket2Titik" style="font-weight:600;color:var(--hijau)">Langkah 1/4: Ketuk titik referensi 1 pada gambar raster</div>
             <div style="display:flex;gap:8px;justify-content:center;margin-top:8px">
-              <button id="btnReset2Titik" class="btn-nudge-aksi" type="button">🔄 Ulang 2 Titik Ikat</button>
+              <button id="btnReset2Titik" class="btn-nudge-aksi" type="button"> Ulang 2 Titik Ikat</button>
             </div>
           </div>
         </div>
@@ -729,7 +731,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
         <div class="meta-baris"><span>Menunggu upload</span><b id="anPending">0 foto</b></div>
         <div class="meta-baris" style="border-bottom:0"><span>Sudah terkirim</span><b id="anTerkirim">0 foto</b></div>
         <button class="tombol" id="btnSyncManual">Kirim Sekarang</button>
-        <button class="tombol sekunder" id="btnKirimUlangRoom" style="margin-top:8px">🔄 Kirim ulang semua ke room</button>
+        <button class="tombol sekunder" id="btnKirimUlangRoom">Kirim ulang semua ke room</button>
         <p class="catatan-kecil" id="anKeterangan"></p>
         <p class="catatan-kecil" style="color:var(--teks-2);margin-top:4px">Pakai "Kirim ulang" bila data yang sudah terkirim ternyata masuk ke akun pribadi, bukan ke room — ini mengirim ulang semua foto room ke akun host/admin.</p>
       </div>
@@ -740,7 +742,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
     <section class="screen" id="scPengaturan">
       <!-- KARTU CLOUD MEGA -->
       <div class="kartu" id="kartuMega" style="border-left:4px solid #D9272E">
-        <div class="kartu-judul">&#9729;&#65039; Cloud Storage (MEGA)</div>
+        <div class="kartu-judul">Cloud Storage (MEGA)</div>
         <div class="meta-baris"><span>Status Akun</span><b id="stMegaStatus">Belum Terhubung</b></div>
         <div class="meta-baris" id="barisMegaEmail" style="display:none"><span>Email Akun</span><b id="stMegaEmail">—</b></div>
         <div class="meta-baris" id="barisMegaRuang" style="display:none"><span>Kapasitas Cloud</span><b id="stMegaRuang">— / 20 GB</b></div>
@@ -759,7 +761,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
 
         <div id="aksiMegaTerhubung" style="display:none;margin-top:10px">
           <button class="tombol sekunder" id="btnCekKuotaMega">Periksa Kuota Cloud</button>
-          <button class="tombol sekunder" id="btnLihatPenggunaMega">👥 Cek Daftar Petugas</button>
+          <button class="tombol sekunder" id="btnLihatPenggunaMega"> Cek Daftar Petugas</button>
           <button class="tombol abu" id="btnPutusMega" style="color:var(--merah)">Putuskan Akun MEGA</button>
         </div>
 
@@ -770,7 +772,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
 
       <!-- KARTU CADANGAN & PEMULIHAN -->
       <div class="kartu">
-        <div class="kartu-judul">&#128737;&#65039; Cadangan &amp; Pemulihan Foto</div>
+        <div class="kartu-judul">Cadangan &amp; Pemulihan Foto</div>
         <button class="tombol" id="btnPeriksaPenyimpanan" style="margin-top:0">Periksa penyimpanan &amp; selamatkan foto (ZIP)</button>
         <button class="tombol sekunder" id="btnCadangSetelan" style="margin-top:8px">Cadangkan foto di HP (ZIP)</button>
         <p class="catatan-kecil" style="margin-top:8px">Dipakai bila foto atau room tidak tampil. &ldquo;Periksa penyimpanan&rdquo; membaca langsung isi penyimpanan aplikasi dan bisa menyelamatkan semua foto yang masih ada.</p>
@@ -778,7 +780,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
 
       <!-- KARTU KELOLA ROOM -->
       <div class="kartu">
-        <div class="kartu-judul">&#128193; Manajemen Room Kerja</div>
+        <div class="kartu-judul">Manajemen Room Kerja</div>
         <div id="daftarRoomSetelan"></div>
         <div class="baris-tombol" style="margin-top:12px">
           <button class="tombol sekunder" id="btnBukaBuatRoom" style="flex:1">+ Buat Room Baru</button>
@@ -975,7 +977,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
    PORTAL DOKUMENTASI
    PWA satu halaman — satu layar aktif dalam satu waktu.
    ======================================================================= */
-const VERSI = '4.7.1';
+const VERSI = '4.8.0';
 if(/DokumentasiApp/.test(navigator.userAgent)) document.documentElement.classList.add('app-native');
 
 /* Mode jalan: 'apk' (wrapper native), 'pwa' (terpasang ke layar utama), atau 'web'. */
@@ -992,7 +994,7 @@ function pasangLabelVersi(){
   const m = modeAplikasi();
   const teks = 'v' + VERSI + (m === 'apk' ? ' · APK' : m === 'pwa' ? ' · PWA' : '');
   if(document.getElementById('loginVersi')) document.getElementById('loginVersi').textContent = teks;
-  if(document.getElementById('stVersi')) document.getElementById('stVersi').innerHTML = teks + ' <span style="font-size:11px;color:var(--biru);margin-left:6px;cursor:pointer;text-decoration:underline;font-weight:600">Periksa 🔄</span>';
+  if(document.getElementById('stVersi')) document.getElementById('stVersi').innerHTML = teks + ' <span style="font-size:11px;color:var(--biru);margin-left:6px;cursor:pointer;text-decoration:underline;font-weight:600">Periksa</span>';
   return teks;
 }
 (function modeFlyoutNative(){
@@ -1242,6 +1244,7 @@ function ke(nama, dorong=true){
   window.scrollTo(0, 0);
   $('judulBar').textContent = JUDUL[nama];
   window.LAYAR_NAMA = nama;
+  document.body.dataset.layar = nama;
   perbaruiBubbleCapture(nama);
 
   const login = nama==='login';
@@ -1374,13 +1377,13 @@ function mulaiGPS(){
       } else if (timeout) {
         // Belum pernah dapat fix & masih menunggu satelit (blank-spot / GPS dingin)
         const chipEl = $('chipGps');
-        if(chipEl){ chipEl.classList.remove('kunci'); chipEl.textContent = '\u{1F6F0}️ Mencari satelit GPS…'; }
+        if(chipEl){ chipEl.classList.remove('kunci'); chipEl.textContent = '\u{1F6F0} Mencari satelit GPS…'; }
         if($('ketPetaGps')) $('ketPetaGps').textContent = 'Mencari satelit GPS…';
       } else {
         const chipEl = $('chipGps');
         if(chipEl){
           chipEl.classList.remove('kunci');
-          chipEl.innerHTML = '⚠️ GPS Ditolak <button id="btnRetryGps" style="margin-left:4px;background:var(--makior-orange);color:#fff;border:0;border-radius:10px;padding:1px 6px;font-size:9.5px;font-weight:700;cursor:pointer">Ulangi</button>';
+          chipEl.innerHTML = ' GPS Ditolak <button id="btnRetryGps" style="margin-left:4px;background:var(--makior-orange);color:#fff;border:0;border-radius:10px;padding:1px 6px;font-size:9.5px;font-weight:700;cursor:pointer">Ulangi</button>';
           const bRetry = $('btnRetryGps');
           if(bRetry) bRetry.onclick = (e) => { e.stopPropagation(); pesan('Mencoba meminta izin GPS kembali…'); mulaiGPS(); };
         }
@@ -1418,7 +1421,7 @@ function adaKoordinatValid(){
 }
 function konfirmasiTanpaKoordinat(){
   if(adaKoordinatValid()) return true;
-  return confirm('⚠️ GPS belum terkunci.\n\nFoto ini akan TERSIMPAN TANPA KOORDINAT. Sebaiknya tunggu beberapa detik sampai titik lokasi (📍) muncul di layar, lalu potret ulang.\n\nTetap simpan tanpa koordinat sekarang?');
+  return confirm(' GPS belum terkunci.\n\nFoto ini akan TERSIMPAN TANPA KOORDINAT. Sebaiknya tunggu beberapa detik sampai titik lokasi () muncul di layar, lalu potret ulang.\n\nTetap simpan tanpa koordinat sekarang?');
 }
 setInterval(()=>{
   // Hemat baterai: jam pratinjau hanya diperbarui saat kamera tampil.
@@ -2464,7 +2467,7 @@ async function simpanLangsung(hasil){
     if(S.posisi && S.posisi.lat != null){
       S.fokusFotoBaru = { lat: S.posisi.lat, lon: S.posisi.lon };
     }
-    pesan('📸 Foto tersimpan, kembali ke peta sebaran…');
+    pesan(' Foto tersimpan, kembali ke peta sebaran…');
     ke('peta');
     return;
   }
@@ -2645,6 +2648,8 @@ async function muatBeranda(){
   const punyaCloud = typeof MegaEngine !== 'undefined' && MegaEngine.bisaUpload(S.room);
   $('spandukSimulasi').classList.toggle('tampil', !punyaCloud);
   $('heroNama').textContent=S.nama;
+  const av=$('heroAvatar');
+  if(av) av.textContent=(S.nama||'P').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase() || 'P';
   $('heroRoom').querySelector('span').textContent=S.room;
   const semua=await ambilSemua();
   const h0=new Date(); h0.setHours(0,0,0,0);
@@ -2717,7 +2722,7 @@ async function muatGaleri(resetLimit = false){
   S._dataGaleriCache = data;
   const box = $('isiGaleri');
   if(!data.length){
-    box.innerHTML='<div class="kosong"><span class="ic">\u{1F5BC}️</span><p>Belum ada foto'+
+    box.innerHTML='<div class="kosong"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span><p>Belum ada foto'+
       (S.lingkupGaleri==='room'?' di room <b>'+esc(S.room)+'</b>':'')+'.<br>Tekan tombol kamera untuk mulai dokumentasi.</p></div>';
     gambarAksiGaleri(data);
     return;
@@ -2780,7 +2785,7 @@ function gambarAksiGaleri(data){
   kotak.innerHTML=
     '<span class="jml">'+n+' dipilih</span>'+
     '<button class="tombol-mini" id="btnSemua">'+(semua?'Kosongkan':'Pilih semua')+'</button>'+
-    '<button class="tombol-mini" id="btnUploadPilih" style="background:#0284c7;color:#fff;border-color:#0284c7"'+(n?'':' disabled')+'>☁️ Unggah ke Cloud</button>'+
+    '<button class="tombol-mini" id="btnUploadPilih" style="background:#0284c7;color:#fff;border-color:#0284c7"'+(n?'':' disabled')+'>Unggah ke Cloud</button>'+
     '<button class="tombol-mini" id="btnBagiPilih"'+(n?'':' disabled')+'>Bagikan</button>'+
     '<button class="tombol-mini utama" id="btnUnduhPilihan"'+(n?'':' disabled')+'>Unduh</button>'+
     '<button class="tombol-mini bahaya" id="btnHapusPilihan"'+(n?'':' disabled')+'>Hapus</button>'+
@@ -2988,11 +2993,11 @@ async function bukaDetail(id){
   if(btnCloud){
     btnCloud.style.display = isCloud ? 'block' : 'none';
     btnCloud.disabled = false;
-    btnCloud.textContent = '📥 Muat & Tampilkan Foto Asli dari Cloud';
+    btnCloud.textContent = 'Muat & Tampilkan Foto Asli dari Cloud';
     btnCloud.onclick = async () => {
       pesan('Menghubungi Cloud MEGA untuk mengunduh foto ini…');
       btnCloud.disabled = true;
-      btnCloud.textContent = '⏳ Mengunduh foto asli…';
+      btnCloud.textContent = 'Mengunduh foto asli…';
       try {
         await MegaEngine.pastikanTerhubung();
         const master = await MegaEngine.dapatkanFolderMaster();
@@ -3013,7 +3018,7 @@ async function bukaDetail(id){
       } catch(err) {
         pesan('Gagal memuat foto: ' + err.message);
         btnCloud.disabled = false;
-        btnCloud.textContent = '📥 Coba Muat Ulang Foto';
+        btnCloud.textContent = 'Coba Muat Ulang Foto';
       }
     };
   }
@@ -3051,7 +3056,7 @@ async function bukaDialogUbahWaktu(fotoId){
   const valDefault = `${d.getFullYear()}-${padZ(d.getMonth()+1)}-${padZ(d.getDate())}T${padZ(d.getHours())}:${padZ(d.getMinutes())}`;
 
   dialog(
-    '<h3>📅 Ubah Tanggal & Waktu Foto</h3>'+
+    '<h3>Ubah Tanggal & Waktu Foto</h3>'+
     '<p style="font-size:12.5px;color:var(--teks-2);margin-bottom:12px">Sesuaikan tanggal dan waktu pengambilan dokumentasi lapangan ini.</p>'+
     '<label class="f">Tanggal & Jam</label>'+
     '<input type="datetime-local" class="f" id="inUbahWaktuFoto" value="'+valDefault+'">'+
@@ -3144,17 +3149,17 @@ function muatMetadataLightbox() {
 
   let html = `
     <div class="lb-meta-item">
-      <div class="lb-meta-label">📁 Nama Berkas</div>
+      <div class="lb-meta-label"> Nama Berkas</div>
       <div class="lb-meta-val" style="font-family:monospace;font-size:12px;color:#64D2FF">${esc(f.namaBerkas || (f.id + '.jpg'))}</div>
     </div>
     
     <div class="lb-meta-item">
-      <div class="lb-meta-label">📝 Catatan Lapangan</div>
+      <div class="lb-meta-label"> Catatan Lapangan</div>
       <div class="lb-meta-val" style="font-weight:600;color:#fff">${esc(f.catatan || '(Tidak ada catatan)')}</div>
     </div>
 
     <div class="lb-meta-item">
-      <div class="lb-meta-label">📍 Koordinat GPS</div>
+      <div class="lb-meta-label"> Koordinat GPS</div>
       <div class="lb-meta-val">
         ${latStr ? `
           <div style="font-family:monospace;font-size:12.5px;color:#30D158">${latStr} ${akurasiStr ? `<span style="font-size:11px;color:rgba(255,255,255,0.6)">(${akurasiStr})</span>` : ''}</div>
@@ -3174,33 +3179,33 @@ function muatMetadataLightbox() {
 
     <div class="lb-meta-grid">
       <div class="lb-meta-item">
-        <div class="lb-meta-label">👤 Petugas</div>
+        <div class="lb-meta-label">Petugas</div>
         <div class="lb-meta-val">${esc(f.nama || 'Petugas')} ${f.userId ? `<span style="font-size:11px;color:rgba(255,255,255,0.5)">(${esc(f.userId)})</span>` : ''}</div>
       </div>
       <div class="lb-meta-item">
-        <div class="lb-meta-label">🏷️ Room</div>
+        <div class="lb-meta-label"> Room</div>
         <div class="lb-meta-val">${esc(f.room || 'LOKAL')}</div>
       </div>
     </div>
 
     <div class="lb-meta-grid">
       <div class="lb-meta-item">
-        <div class="lb-meta-label">🕒 Waktu Jepret</div>
+        <div class="lb-meta-label">Waktu Jepret</div>
         <div class="lb-meta-val" style="font-size:11.5px">${esc(waktuStr)}</div>
       </div>
       <div class="lb-meta-item">
-        <div class="lb-meta-label">📐 Resolusi</div>
+        <div class="lb-meta-label"> Resolusi</div>
         <div class="lb-meta-val" style="font-size:11.5px">${dimensiStr}</div>
       </div>
     </div>
 
     <div class="lb-meta-grid">
       <div class="lb-meta-item">
-        <div class="lb-meta-label">💾 Ukuran File</div>
+        <div class="lb-meta-label"> Ukuran File</div>
         <div class="lb-meta-val" style="font-size:11.5px">${formatUkuranBytes(f.ukuran)}</div>
       </div>
       <div class="lb-meta-item">
-        <div class="lb-meta-label">☁️ Status Cloud</div>
+        <div class="lb-meta-label"> Status Cloud</div>
         <div class="lb-meta-val" style="font-size:11.5px">${f.status === 'terkirim' ? '<span style="color:#30D158">Terkirim (Cloud)</span>' : '<span style="color:#FF9F0A">Tersimpan di HP</span>'}</div>
       </div>
     </div>
@@ -3488,15 +3493,15 @@ async function muatTabel(resetLimit = false){
             '<div class="kartu-rekap-atas">' +
               '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0">' +
                 '<span class="badge" style="background:rgba(10,132,255,0.1);color:#0a84ff;font-weight:600;padding:2px 7px;font-size:11px">' + esc(f.room) + '</span>' +
-                '<span style="font-size:11px;color:var(--teks-2);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px">👤 ' + esc(f.nama) + '</span>' +
+                '<span style="font-size:11px;color:var(--teks-2);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px">' + esc(f.nama) + '</span>' +
               '</div>' +
               '<span class="badge ' + kelasTanda(f) + '" style="padding:2px 7px;font-size:10.5px">' + labelStatus(f) + '</span>' +
             '</div>' +
             '<div class="kartu-rekap-catatan">' + teksCatatan + '</div>' +
             '<div class="kartu-rekap-bawah">' +
-              '<span style="display:inline-flex;align-items:center;gap:3px">📍 ' + koordStr + '</span>' +
+              '<span style="display:inline-flex;align-items:center;gap:3px">' + koordStr + '</span>' +
               '<div style="display:inline-flex;align-items:center;gap:6px">' +
-                '<span>🕒 ' + fmtWaktu(f.ts) + '</span>' +
+                '<span>' + fmtWaktu(f.ts) + '</span>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -3505,7 +3510,7 @@ async function muatTabel(resetLimit = false){
     '</div>' +
     (sisa > 0 ? '<div style="text-align:center;padding:12px 0 20px"><button class="tombol sekunder" id="btnMuatLebihTabel" style="border-radius:12px;font-weight:600;padding:9px 20px">Muat Lebih Banyak ('+sisa+' foto lagi)</button></div>' : '') +
     '<p class="catatan-kecil" style="padding:8px 4px 4px;display:flex;align-items:center;justify-content:space-between">' +
-      '<span>💡 Ketuk foto untuk melihat detail</span>' +
+      '<span>Ketuk foto untuk melihat detail</span>' +
       '<span>' + data.length + ' foto</span>' +
     '</p>';
 
@@ -3545,7 +3550,7 @@ function bukaDialogEditMassal(){
   const opsiRoom = daftarRoom.map(r => '<option value="'+esc(r.nama)+'">'+esc(r.nama)+' ('+(r.tipe||'host')+')</option>').join('');
 
   dialog(
-    '<h3>✏️ Edit Massal ('+jml+' Foto)</h3>'+
+    '<h3>Edit Massal ('+jml+' Foto)</h3>'+
     '<p style="font-size:12px;color:var(--teks-2);margin-bottom:12px">Pilih kolom yang ingin diperbarui. Kolom yang dikosongkan tidak akan diubah.</p>'+
     '<label class="f">Ubah Catatan</label>'+
     '<div style="display:flex;gap:8px;margin-bottom:6px">'+
@@ -3655,7 +3660,7 @@ function buatThumbCloud(namaPetugas, noUrut, lat, lon){
   const koordTeks = (lat != null && lon != null) ? `${Number(lat).toFixed(4)}, ${Number(lon).toFixed(4)}` : 'Tanpa GPS';
   const noTeks = noUrut ? `#${noUrut}` : '—';
   const pet = esc(namaPetugas || 'Petugas');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="270" viewBox="0 0 360 270"><defs><linearGradient id="bgC" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="360" height="270" fill="url(#bgC)"/><circle cx="180" cy="95" r="42" fill="#334155" opacity="0.6"/><path d="M180 72c-12.2 0-22.3 9.4-23.3 21.4C150.8 95 146 101.4 146 109c0 9.9 8.1 18 18 18h36c9.9 0 18-8.1 18-18 0-8.6-6-15.8-14.1-17.5.5-2.7.9-5.5.9-8.5 0-17.1-13.9-31-31-31-3.6 0-7 .6-10.2 1.8C191.1 76.2 185.8 72 180 72z" fill="#38bdf8"/><text x="180" y="160" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="16" font-weight="700" text-anchor="middle">${pet}</text><text x="180" y="184" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="12" text-anchor="middle">Foto ${noTeks} · 📍 ${koordTeks}</text><rect x="95" y="206" width="170" height="32" rx="16" fill="#0284c7"/><text x="180" y="227" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="12" font-weight="700" text-anchor="middle">☁️ Tersimpan di MEGA</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="270" viewBox="0 0 360 270"><defs><linearGradient id="bgC" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="360" height="270" fill="url(#bgC)"/><circle cx="180" cy="95" r="42" fill="#334155" opacity="0.6"/><path d="M180 72c-12.2 0-22.3 9.4-23.3 21.4C150.8 95 146 101.4 146 109c0 9.9 8.1 18 18 18h36c9.9 0 18-8.1 18-18 0-8.6-6-15.8-14.1-17.5.5-2.7.9-5.5.9-8.5 0-17.1-13.9-31-31-31-3.6 0-7 .6-10.2 1.8C191.1 76.2 185.8 72 180 72z" fill="#38bdf8"/><text x="180" y="160" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="16" font-weight="700" text-anchor="middle">${pet}</text><text x="180" y="184" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="12" text-anchor="middle">Foto ${noTeks} · ${koordTeks}</text><rect x="95" y="206" width="170" height="32" rx="16" fill="#0284c7"/><text x="180" y="227" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="12" font-weight="700" text-anchor="middle">Tersimpan di MEGA</text></svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
@@ -4172,7 +4177,7 @@ async function eksporPDFLembar(dataFoto, judul, bagi=false) {
       if(f.isLandscape) {
         doc.setFontSize(14);
         doc.setFont('helvetica', 'bold');
-        doc.text('📷 Foto Horizontal', margin, topCursor);
+        doc.text(' Foto Horizontal', margin, topCursor);
         topCursor += 8;
 
         await drawImage(f.dataUrl, margin, topCursor, contentW, contentH - (topCursor - margin) - 10);
@@ -4180,7 +4185,7 @@ async function eksporPDFLembar(dataFoto, judul, bagi=false) {
       } else {
         doc.setFontSize(14);
         doc.setFont('helvetica', 'bold');
-        doc.text('📷 Foto Vertikal', margin, topCursor);
+        doc.text(' Foto Vertikal', margin, topCursor);
         topCursor += 8;
 
         let spaceY = contentH - (topCursor - margin) - 10;
@@ -4229,11 +4234,11 @@ async function eksporWordLembar(dataFoto, judul) {
       let pageHtml = `<div style="page-break-after:always"><div style="font-family:'Times New Roman',serif;font-size:11pt;margin-bottom:12pt">${kopHtml}</div>`;
       
       if(f.isLandscape) {
-        pageHtml += `<h2 style="font-size:14pt;margin-bottom:10pt">📷 Foto Horizontal</h2>`;
+        pageHtml += `<h2 style="font-size:14pt;margin-bottom:10pt"> Foto Horizontal</h2>`;
         pageHtml += `<div style="text-align:center"><img src="${f.dataUrl}" style="width:100%;max-width:18cm;border:2.5pt solid #000"></div>`;
         i++;
       } else {
-        pageHtml += `<h2 style="font-size:14pt;margin-bottom:10pt">📷 Foto Vertikal</h2>`;
+        pageHtml += `<h2 style="font-size:14pt;margin-bottom:10pt"> Foto Vertikal</h2>`;
         pageHtml += `<table style="width:100%;border-collapse:collapse;border:none"><tr>`;
         pageHtml += `<td style="width:50%;padding:4px;border:none;text-align:center;vertical-align:middle"><img src="${f.dataUrl}" style="width:100%;max-width:8.5cm;border:2.5pt solid #000"></td>`;
         i++;
@@ -4691,15 +4696,15 @@ if ($('btnBukaMenuEkspor')) {
       '<p class="catatan-kecil" style="margin:0 0 14px">Pilih format berkas laporan (' + (S.lingkupTabel === 'room' ? 'Room: <b>' + esc(S.room) + '</b>' : '<b>Seluruh Room</b>') + '):</p>' +
       '<div style="display:flex;flex-direction:column;gap:8px">' +
         '<button class="tombol" onclick="tutupDialog(); $(\'btnLembar\').click();" style="display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:12px">' +
-          '<span style="font-size:22px">🖼️</span>' +
+          '<span style="width:24px;height:24px;flex:0 0 24px;color:currentColor"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span>' +
           '<div><b style="font-size:14px">Lembar Foto Dokumentasi</b><br><small style="opacity:0.85;font-size:11.5px">Format A4 Resmi (Kop Kantor + Urutan Foto + PDF/DOCX)</small></div>' +
         '</button>' +
         '<button class="tombol sekunder" onclick="tutupDialog(); $(\'btnPdf\').click();" style="display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:12px">' +
-          '<span style="font-size:22px">📄</span>' +
+          '<span style="width:24px;height:24px;flex:0 0 24px;color:currentColor"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></span>' +
           '<div><b style="font-size:14px">Tabel Rekap PDF (Landscape)</b><br><small style="color:var(--teks-2);font-size:11.5px">Daftar tabel seluruh foto dengan koordinat GPS & waktu</small></div>' +
         '</button>' +
         '<button class="tombol sekunder" onclick="tutupDialog(); $(\'btnDocx\').click();" style="display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:12px">' +
-          '<span style="font-size:22px">📝</span>' +
+          '<span style="width:24px;height:24px;flex:0 0 24px;color:currentColor"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>' +
           '<div><b style="font-size:14px">Tabel Rekap Word (DOCX)</b><br><small style="color:var(--teks-2);font-size:11.5px">Dapat diedit bebas di Microsoft Word</small></div>' +
         '</button>' +
       '</div>' +
@@ -5056,9 +5061,9 @@ function stopPollTrackingNative() {
 function mulaiGpsTracking() {
   if (trackingNativeAda()) {
     sedangRekamGps = true;
-    $('btnAksiTracking').textContent = '⏸️ Jeda';
+    $('btnAksiTracking').textContent = ' Jeda';
     $('btnAksiTracking').style.background = '#f59e0b';
-    $('teksStatusTracking').textContent = '🛰️ Merekam jejak di latar belakang…';
+    $('teksStatusTracking').textContent = ' Merekam jejak di latar belakang…';
     if (!sudahMulaiNative) {
       jumlahTitikNative = 0;
       if (!DokumentasiNative.mulaiTracking()) {
@@ -5079,9 +5084,9 @@ function mulaiGpsTracking() {
     pesan('Perangkat tidak mendukung geolokasi GPS'); return;
   }
   sedangRekamGps = true;
-  $('btnAksiTracking').textContent = '⏸️ Jeda';
+  $('btnAksiTracking').textContent = ' Jeda';
   $('btnAksiTracking').style.background = '#f59e0b';
-  $('teksStatusTracking').textContent = '🛰️ Merekam pergerakan GPS secara live…';
+  $('teksStatusTracking').textContent = ' Merekam pergerakan GPS secara live…';
 
   watchIdGpsTrack = navigator.geolocation.watchPosition(
     pos => {
@@ -5117,7 +5122,7 @@ function jedaGpsTracking() {
     navigator.geolocation.clearWatch(watchIdGpsTrack);
     watchIdGpsTrack = null;
   }
-  $('btnAksiTracking').textContent = '▶️ Lanjut';
+  $('btnAksiTracking').textContent = 'Lanjut';
   $('btnAksiTracking').style.background = '#007AFF';
   $('teksStatusTracking').textContent = 'Jejak GPS dijeda';
 }
@@ -5194,7 +5199,7 @@ $('btnSubModeGpsTrack').onclick = () => {
   $('btnSubModeDigit').style.background = 'transparent';
   $('btnSubModeDigit').style.color = 'var(--teks-2)';
   $('btnAksiTracking').style.display = 'inline-flex';
-  $('btnAksiTracking').textContent = '▶️ Rekam';
+  $('btnAksiTracking').textContent = 'Rekam';
   $('btnAksiTracking').style.background = '#007AFF';
   $('teksStatusTracking').textContent = 'Tekan Rekam & bawa perangkat berjalan di lapangan';
   if (petaAktif) {
@@ -5386,8 +5391,8 @@ async function bukaDialogLapisan(tabAwal = 'daftar') {
   window.renderKontenLapisan = (tab) => {
     let tabHtml = `
       <div class="tab-wadah-lapisan">
-        <button class="tab-btn-lapisan ${tab === 'daftar' ? 'aktif' : ''}" onclick="window.renderKontenLapisan('daftar')">📑 Daftar &amp; Urutan (${layers.length})</button>
-        <button class="tab-btn-lapisan ${tab === 'tambah' ? 'aktif' : ''}" onclick="window.renderKontenLapisan('tambah')">➕ Tambah Lapisan</button>
+        <button class="tab-btn-lapisan ${tab === 'daftar' ? 'aktif' : ''}" onclick="window.renderKontenLapisan('daftar')"> Daftar &amp; Urutan (${layers.length})</button>
+        <button class="tab-btn-lapisan ${tab === 'tambah' ? 'aktif' : ''}" onclick="window.renderKontenLapisan('tambah')"> Tambah Lapisan</button>
       </div>
     `;
 
@@ -5400,7 +5405,7 @@ async function bukaDialogLapisan(tabAwal = 'daftar') {
         const bisaBagi = !l.dariRoom && infoRoom.host && infoRoom.cloud &&
           (isKml || (l.tipe === 'Raster' && l.raw && l.raw.dataUrl));
         const badge = l.dariRoom
-          ? `<span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:#E8F0FE;color:#1565C0;flex:0 0 auto">☁️ ROOM</span>`
+          ? `<span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:#E8F0FE;color:#1565C0;flex:0 0 auto"> ROOM</span>`
           : `<span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:#F2F2F7;color:var(--teks-2);flex:0 0 auto">${l.tipe} (Z:${l.zIndex})</span>`;
         return `
           <div style="padding:8px 10px;background:${l.dariRoom ? '#F7FAFF' : '#fff'};border:1px solid ${l.dariRoom ? '#CFE0FB' : 'var(--garis)'};border-radius:12px;margin-bottom:7px;display:flex;flex-direction:column;gap:6px">
@@ -5418,12 +5423,12 @@ async function bukaDialogLapisan(tabAwal = 'daftar') {
                 <button class="aksi-layer" onclick="window.geserUrutanLapisan(${i}, 1)" ${i === layers.length - 1 ? 'disabled' : ''} title="Turunkan urutan">↓</button>
               </div>
               <div style="display:flex;gap:5px">
-                ${bisaBagi ? `<button class="aksi-layer ${l.bagiRoom ? 'primer' : ''}" onclick="window.toggleBagiRoom('${l.id}')" title="Bagikan lapisan ini ke anggota room">${l.bagiRoom ? '☁️ Dibagi' : '☁️ Bagi'}</button>` : ''}
-                ${isKml ? `<button class="aksi-layer ${l.labelAktif ? 'ok' : 'mati'}" onclick="window.toggleLapisanLabel('${l.id}')" title="Label objek on/off">🏷️</button>` : ''}
-                ${l.tipe === 'Raster' ? `<button class="aksi-layer ingat" onclick="tutupDialog(); mulaiKalibrasiRaster('${l.id}')" title="Kalibrasi sentuh">🎯</button>` : ''}
-                ${l.raw && l.raw.geo ? `<button class="aksi-layer ingat" onclick="tutupDialog(); window.editDigitasi('${l.id}')" title="Edit bentuk & keterangan">✏️</button>` : ''}
-                <button class="aksi-layer primer" onclick="window.zoomKeLapisan('${l.id}', '${l.tipe}')" title="Fokus / zoom">🔍</button>
-                ${l.dariRoom ? '' : `<button class="aksi-layer bahaya" onclick="window.hapusSatuLapisan('${l.id}', '${l.tipe}')" title="Hapus">🗑️</button>`}
+                ${bisaBagi ? `<button class="aksi-layer ${l.bagiRoom ? 'primer' : ''}" onclick="window.toggleBagiRoom('${l.id}')" title="Bagikan lapisan ini ke anggota room">${l.bagiRoom ? ' Dibagi' : ' Bagi'}</button>` : ''}
+                ${isKml ? `<button class="aksi-layer ${l.labelAktif ? 'ok' : 'mati'}" onclick="window.toggleLapisanLabel('${l.id}')" title="Label objek on/off"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg></button>` : ''}
+                ${l.tipe === 'Raster' ? `<button class="aksi-layer ingat" onclick="tutupDialog(); mulaiKalibrasiRaster('${l.id}')" title="Kalibrasi sentuh"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>` : ''}
+                ${l.raw && l.raw.geo ? `<button class="aksi-layer ingat" onclick="tutupDialog(); window.editDigitasi('${l.id}')" title="Edit bentuk & keterangan"><svg viewBox="0 0 24 24"><path d="M4 20h4l11-11-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg></button>` : ''}
+                <button class="aksi-layer primer" onclick="window.zoomKeLapisan('${l.id}', '${l.tipe}')" title="Fokus / zoom"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+                ${l.dariRoom ? '' : `<button class="aksi-layer bahaya" onclick="window.hapusSatuLapisan('${l.id}', '${l.tipe}')" title="Hapus"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>`}
               </div>
             </div>
           </div>
@@ -5446,14 +5451,14 @@ async function bukaDialogLapisan(tabAwal = 'daftar') {
         <h3 style="margin-bottom:8px">Tambah Lapisan Peta</h3>
         ${tabHtml}
         <div id="boxUploadVektor" style="background:#fff;border:2px dashed #2E7D32;border-radius:14px;padding:16px 12px;text-align:center;cursor:pointer;margin-bottom:10px" onclick="$('inVektorBaru').click()">
-          <div style="font-size:30px;margin-bottom:2px">🗂️</div>
+          <div style="margin-bottom:6px"><svg width="30" height="30" viewBox="0 0 24 24" style="fill:none;stroke:#2E7D32;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></div>
           <b style="font-size:14px;color:#2E7D32">Vektor — KML / SHP / GeoJSON</b>
           <div style="font-size:11px;color:var(--teks-2);margin-top:4px;line-height:1.4">Batas kawasan, trayek, titik.<br>KML · GeoJSON · Shapefile (.zip, atau .shp + .dbf + .prj)</div>
         </div>
         <input type="file" id="inVektorBaru" accept="*/*" multiple style="display:none">
 
         <div id="boxUploadRaster" style="background:#fff;border:2px dashed #7c3aed;border-radius:14px;padding:16px 12px;text-align:center;cursor:pointer" onclick="$('inRasterBaru').click()">
-          <div style="font-size:30px;margin-bottom:2px">🖼️</div>
+          <div style="margin-bottom:6px"><svg width="30" height="30" viewBox="0 0 24 24" style="fill:none;stroke:#7c3aed;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></div>
           <b style="font-size:14px;color:#7c3aed">Gambar / Peta Raster</b>
           <div style="font-size:11px;color:var(--teks-2);margin-top:4px;line-height:1.4">Peta kerja / citra.<br>GeoPDF · PDF · JPG · PNG · TIFF</div>
         </div>
@@ -5491,8 +5496,8 @@ async function bukaDialogLapisan(tabAwal = 'daftar') {
             <input type="range" id="inOpasitasLayerBaru" min="10" max="100" value="75" class="f" oninput="$('teksOpasitasLayer').textContent = this.value + '%'">
           </div>
 
-          <button class="tombol" id="btnSimpanLayerSatuPintu" style="margin-top:12px">📥 Pasang Lapisan ke Peta</button>
-          <div id="pesanProsesLayer" class="catatan-kecil" style="display:none;color:var(--hijau);margin-top:6px">⏳ Sedang memproses berkas…</div>
+          <button class="tombol" id="btnSimpanLayerSatuPintu" style="margin-top:12px"> Pasang Lapisan ke Peta</button>
+          <div id="pesanProsesLayer" class="catatan-kecil" style="display:none;color:var(--hijau);margin-top:6px"> Sedang memproses berkas…</div>
         </div>
 
         <button class="tombol abu" onclick="tutupDialog()" style="margin-top:12px">Batal / Tutup</button>
@@ -5507,7 +5512,7 @@ async function bukaDialogLapisan(tabAwal = 'daftar') {
         const files = e.target.files;
         if (!files || !files.length) return;
         $('formOpsiLayer').style.display = 'block';
-        $('badgeTipeTerpilih').textContent = '⏳ Membaca vektor…';
+        $('badgeTipeTerpilih').textContent = ' Membaca vektor…';
         $('badgeTipeTerpilih').style.background = '#2E7D32';
         $('opsiKhususKml').style.display = 'block';
         $('opsiKhususRaster').style.display = 'none';
@@ -5536,18 +5541,18 @@ async function bukaDialogLapisan(tabAwal = 'daftar') {
         $('opsiKhususRaster').style.display = 'block';
         $('inNamaLayerBaru').value = f.name.replace(/\.(pdf|jpe?g|png|webp|tif|tiff)$/i, '');
         const infoEl = $('infoMetadataRasterSatuPintu');
-        infoEl.innerHTML = '⏳ Memeriksa metadata georeferensi…';
+        infoEl.innerHTML = ' Memeriksa metadata georeferensi…';
         try {
           if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
             const geoPdf = await ekstrakGeoPdf(f);
             infoEl.innerHTML = (geoPdf && geoPdf.bounds)
-              ? '<span style="color:#28a745;font-weight:700">✅ GeoPDF Ber-georeferensi Terdeteksi!</span><br>Koordinat asli akan dipasang presisi di dunia nyata.'
-              : '<span style="color:#2563eb;font-weight:600">ℹ️ Dokumen Peta PDF Siap Dipasang</span><br>Rasio utuh akan diproyeksikan dan dapat disesuaikan dengan Sentuh Freehand.';
+              ? '<span style="color:#28a745;font-weight:700"> GeoPDF Ber-georeferensi Terdeteksi!</span><br>Koordinat asli akan dipasang presisi di dunia nyata.'
+              : '<span style="color:#2563eb;font-weight:600">Dokumen Peta PDF Siap Dipasang</span><br>Rasio utuh akan diproyeksikan dan dapat disesuaikan dengan Sentuh Freehand.';
           } else {
             const exifPos = await ekstrakExifGps(f);
             infoEl.innerHTML = (exifPos && exifPos.lat != null)
-              ? '<span style="color:#28a745;font-weight:700">✅ EXIF GPS Terdeteksi!</span> (' + exifPos.lat.toFixed(5) + ', ' + exifPos.lon.toFixed(5) + ')'
-              : '<span style="color:#2563eb;font-weight:600">💡 Citra Peta Terpilih</span><br>Dapat digeser dan dicubit langsung dengan Freehand Sentuh.';
+              ? '<span style="color:#28a745;font-weight:700"> EXIF GPS Terdeteksi!</span> (' + exifPos.lat.toFixed(5) + ', ' + exifPos.lon.toFixed(5) + ')'
+              : '<span style="color:#2563eb;font-weight:600"> Citra Peta Terpilih</span><br>Dapat digeser dan dicubit langsung dengan Freehand Sentuh.';
           }
         } catch(e) { infoEl.innerHTML = 'Siap dipasang ke peta.'; }
       };
@@ -5789,10 +5794,10 @@ function tampilkanDialogBagiSpasial(){
     '</label>').join('');
   dialog('<h3 style="margin-bottom:6px">Bagikan Lapisan ke Anggota</h3>' +
     '<p class="catatan-kecil" style="margin:0 0 10px">Pilih satu atau beberapa lapisan KML atau raster sekaligus. Anggota room menerimanya otomatis (read-only di Peta Sebaran); lapisan yang tidak dipilih akan ditarik kembali.</p>' +
-    '<button class="tombol sekunder" id="btnBagiSpasialSemua" onclick="window.pilihSemuaBagiSpasial()" style="margin:0 0 10px;width:100%">☑️ Pilih Semua</button>' +
+    '<button class="tombol sekunder" id="btnBagiSpasialSemua" onclick="window.pilihSemuaBagiSpasial()" style="margin:0 0 10px;width:100%"> Pilih Semua</button>' +
     '<div style="margin-bottom:10px">' + baris + '</div>' +
     '<div style="display:flex;gap:8px">' +
-      '<button class="tombol" id="btnBagiSpasialSimpan" onclick="window.simpanPilihanBagiSpasial()" style="flex:1;margin:0">☁️ Bagikan</button>' +
+      '<button class="tombol" id="btnBagiSpasialSimpan" onclick="window.simpanPilihanBagiSpasial()" style="flex:1;margin:0"> Bagikan</button>' +
       '<button class="tombol abu" onclick="tutupDialog()" style="flex:0 0 80px;margin:0">Batal</button>' +
     '</div>');
   perbaruiTombolBagiSpasial();
@@ -5802,9 +5807,9 @@ function perbaruiTombolBagiSpasial(){
   const daftar = window._bagiSpasial || [];
   const n = daftar.filter(x => x.dipilih).length;
   const simpan = document.getElementById('btnBagiSpasialSimpan');
-  if (simpan){ simpan.textContent = '☁️ Bagikan ' + n + ' Lapisan'; simpan.disabled = !n; }
+  if (simpan){ simpan.textContent = ' Bagikan ' + n + ' Lapisan'; simpan.disabled = !n; }
   const semua = document.getElementById('btnBagiSpasialSemua');
-  if (semua) semua.textContent = (daftar.length && n === daftar.length) ? '☑️ Kosongkan Pilihan' : '☑️ Pilih Semua';
+  if (semua) semua.textContent = (daftar.length && n === daftar.length) ? ' Kosongkan Pilihan' : ' Pilih Semua';
 }
 
 window.ubahPilihBagi = (i, cek) => {
@@ -6034,7 +6039,7 @@ function renderCeklist(def, agg, info, mySelesai, prog){
 
   if (!def || !def.items || !def.items.length){
     if (info.host && info.cloud) return formCeklistBaru('', '');
-    return '<div style="text-align:center;padding:28px 16px;color:var(--teks-2)"><div style="font-size:40px">✅</div><p>Belum ada ceklist lokasi dari host room ini.</p><p class="catatan-kecil">Host room yang membuat daftar lokasi kegiatan.</p></div>';
+    return '<div style="text-align:center;padding:28px 16px;color:var(--teks-2)"><div style="margin-bottom:10px"><svg width="38" height="38" viewBox="0 0 24 24" style="fill:none;stroke:#2F7BFF;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.6 2.6L16 9"/></svg></div><p>Belum ada ceklist lokasi dari host room ini.</p><p class="catatan-kecil">Host room yang membuat daftar lokasi kegiatan.</p></div>';
   }
 
   const total = def.items.length;
@@ -6065,7 +6070,7 @@ function renderCeklist(def, agg, info, mySelesai, prog){
     tertunda ? tertunda + ' perubahan menunggu sinkron' : ''
   ].filter(Boolean).join(' · ');
   const statusSinkron = perluSinkron
-    ? '<span class="catatan-kecil" style="color:var(--oranye);margin:0;flex:1;min-width:160px">🕓 ' + rincianTertunda +
+    ? '<span class="catatan-kecil" style="color:var(--oranye);margin:0;flex:1;min-width:160px"> ' + rincianTertunda +
       (!navigator.onLine ? ' — offline, ceklist tetap bisa diisi.' : ' — otomatis dikirim ke room.') + '</span>'
     : (!navigator.onLine
       ? '<span class="catatan-kecil" style="margin:0;flex:1;min-width:160px">Offline — ceklist lokal tetap aman.</span>'
@@ -6079,7 +6084,7 @@ function renderCeklist(def, agg, info, mySelesai, prog){
     ? '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px">' + statusSinkron + tombolSinkron + '</div>'
     : '';
 
-  const tombolHost = info.host ? '<button class="tombol sekunder" onclick="window.editCeklist()" style="margin:0 0 10px">✏️ Edit Daftar Lokasi</button>' : '';
+  const tombolHost = info.host ? '<button class="tombol sekunder" onclick="window.editCeklist()" style="margin:0 0 10px"> Edit Daftar Lokasi</button>' : '';
   return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">' +
       '<b style="flex:1;font-size:15px">' + esc(def.judul || 'Ceklist Lokasi') + '</b>' +
       '<span style="font-size:12px;font-weight:700;color:#15803D">' + selesai + '/' + total + ' (' + persen + '%)</span></div>' +
@@ -6094,13 +6099,13 @@ function formCeklistBaru(judul, teks){
   return '<div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:12px;padding:12px;margin-bottom:10px">' +
     '<b style="font-size:14px">Buat / Edit Ceklist Lokasi</b>' +
     '<p class="catatan-kecil" style="margin:4px 0 8px">Satu baris = satu lokasi. Nomor otomatis. Anggota room akan menandai lokasi yang sudah dikerjakan.</p>' +
-    '<button class="tombol sekunder" onclick="window.pilihKMLuntukCeklist()" style="margin:0 0 10px">📍 Ambil daftar dari lapisan KML (poligon/titik)</button>' +
-    (adaGeo ? '<p class="catatan-kecil" style="color:#15803D;margin:0 0 8px">✅ ' + adaGeo + ' fitur spasial siap — akan tampil di Sebaran Peta (hijau=sudah, merah=belum).</p>' : '') +
+    '<button class="tombol sekunder" onclick="window.pilihKMLuntukCeklist()" style="margin:0 0 10px"> Ambil daftar dari lapisan KML (poligon/titik)</button>' +
+    (adaGeo ? '<p class="catatan-kecil" style="color:#15803D;margin:0 0 8px"> ' + adaGeo + ' fitur spasial siap — akan tampil di Sebaran Peta (hijau=sudah, merah=belum).</p>' : '') +
     '<label class="f" style="margin-top:0">Judul</label>' +
     '<input id="inJudulCeklist" class="f" placeholder="Contoh: Survei Patok Blok A" value="' + esc(judul || '') + '">' +
     '<label class="f">Daftar lokasi (1 baris = 1 lokasi)</label>' +
     '<textarea id="inItemsCeklist" class="f" rows="8" placeholder="Patok BPKH 001 - Dusun Ciasih&#10;Patok BPKH 002 - Tepi Sungai">' + esc(teks || '') + '</textarea>' +
-    '<button class="tombol" onclick="window.simpanDefCeklist()" style="margin-top:8px">💾 Simpan & Bagikan ke Room</button>' +
+    '<button class="tombol" onclick="window.simpanDefCeklist()" style="margin-top:8px"> Simpan & Bagikan ke Room</button>' +
     (teks ? '<button class="tombol abu" onclick="window._ceklistImport=null; muatCeklist()" style="margin-top:6px">Batal</button>' : '') +
   '</div>';
 }
@@ -6108,7 +6113,7 @@ function formCeklistBaru(judul, teks){
 window.pilihKMLuntukCeklist = async () => {
   const kmls = await ambilSemuaKML();
   if (!kmls.length) { pesan('Belum ada lapisan KML. Tambah dulu di Peta → Kelola Lapisan.'); return; }
-  const opsi = kmls.map(k => '<button class="tombol sekunder" style="margin:4px 0;text-align:left;width:100%" onclick="window.ambilCeklistDariKML(\'' + k.id + '\')">🗂️ ' + esc(k.nama) + '</button>').join('');
+  const opsi = kmls.map(k => '<button class="tombol sekunder" style="margin:4px 0;text-align:left;width:100%" onclick="window.ambilCeklistDariKML(\'' + k.id + '\')"> ' + esc(k.nama) + '</button>').join('');
   dialog('<h3>Pilih Lapisan KML</h3><p class="catatan-kecil" style="margin:0 0 8px">Tiap fitur (poligon/garis/titik) menjadi satu item ceklist dengan nomor.</p>' + opsi + '<button class="tombol abu" onclick="tutupDialog()" style="margin-top:6px">Batal</button>');
 };
 
@@ -6462,9 +6467,9 @@ async function bukaDialogKML(){
         <b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k.nama)}</b>
       </label>
       <div style="display:flex;gap:5px;flex:0 0 auto">
-        <button class="aksi-layer ${labelOn ? 'ok' : 'mati'}" onclick="toggleKmlLabel('${k.id}')" title="Label objek on/off">🏷️</button>
-        <button class="aksi-layer primer" onclick="zoomKeKML('${k.id}')" title="Fokus ke layer ini">🔍</button>
-        <button class="aksi-layer bahaya" onclick="hapusSatuKml('${k.id}')" title="Hapus">🗑️</button>
+        <button class="aksi-layer ${labelOn ? 'ok' : 'mati'}" onclick="toggleKmlLabel('${k.id}')" title="Label objek on/off"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg></button>
+        <button class="aksi-layer primer" onclick="zoomKeKML('${k.id}')" title="Fokus ke layer ini"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+        <button class="aksi-layer bahaya" onclick="hapusSatuKml('${k.id}')" title="Hapus"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
       </div>
     </div>
   `;
@@ -7054,8 +7059,8 @@ async function bukaDialogRaster(){
         <button class="tombol-mini bahaya" onclick="hapusSatuRaster('${r.id}')" style="padding:3px 8px;margin:0">Hapus</button>
       </div>
       <div style="display:flex;align-items:center;gap:6px">
-        <button class="tombol-mini" onclick="zoomKeRaster('${r.id}')" style="padding:5px 10px;margin:0;font-size:11.5px;background:#007AFF;color:#fff;border:none" title="Fokus ke peta raster ini">🔍 Zoom</button>
-        <button class="tombol sekunder" onclick="mulaiKalibrasiRaster('${r.id}')" style="flex:1;margin:0;padding:5px;font-size:11.5px">🎯 Sentuh / Kalibrasi</button>
+        <button class="tombol-mini" onclick="zoomKeRaster('${r.id}')" style="padding:5px 10px;margin:0;font-size:11.5px;background:#007AFF;color:#fff;border:none" title="Fokus ke peta raster ini"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> Zoom</button>
+        <button class="tombol sekunder" onclick="mulaiKalibrasiRaster('${r.id}')" style="flex:1;margin:0;padding:5px;font-size:11.5px"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg> Sentuh / Kalibrasi</button>
         <span style="font-size:11px;color:var(--teks-2)">Opasitas: ${Math.round((r.opasitas||0.75)*100)}%</span>
       </div>
     </div>
@@ -7066,15 +7071,15 @@ async function bukaDialogRaster(){
     <p style="font-size:12.5px;color:var(--teks-2);margin:0 0 10px">Unggah berkas peta raster (GeoPDF dari QGIS, citra satelit, peta kawasan JPG/PNG). Koordinat internal akan otomatis terdeteksi, atau sesuaikan posisi langsung di layar dengan Freehand Sentuh.</p>
     <div style="background:#f9f9f9;padding:12px;border-radius:12px;border:1px dashed var(--garis);margin-bottom:12px">
       <label class="f" style="margin-top:0">Pilih Berkas Peta (GeoPDF / PDF / JPG / PNG)</label>
-      <button class="tombol sekunder" onclick="$('inUploadRaster').click()" style="margin-top:0;margin-bottom:10px">📎 Pilih Gambar / PDF</button>
+      <button class="tombol sekunder" onclick="$('inUploadRaster').click()" style="margin-top:0;margin-bottom:10px"> Pilih Gambar / PDF</button>
       <input type="file" id="inUploadRaster" accept="image/*,.pdf,.tif,.tiff" class="f" style="display:none">
       
       <div id="infoMetadataRaster" style="display:none;font-size:11.5px;padding:8px 10px;margin-top:8px;border-radius:8px;background:#f0f2f5;line-height:1.4"></div>
       
       <label class="f">Nama Peta</label>
       <input id="inNamaRaster" class="f" placeholder="Contoh: Peta Kawasan Banten / Blok A">
-      <button class="tombol" id="btnSimpanRasterBaru" style="margin-top:12px">📥 Pasang ke Peta</button>
-      <div id="pesanProsesRaster" class="catatan-kecil" style="display:none;color:var(--hijau);margin-top:6px">⏳ Sedang memproses &amp; mengompresi gambar…</div>
+      <button class="tombol" id="btnSimpanRasterBaru" style="margin-top:12px"> Pasang ke Peta</button>
+      <div id="pesanProsesRaster" class="catatan-kecil" style="display:none;color:var(--hijau);margin-top:6px"> Sedang memproses &amp; mengompresi gambar…</div>
     </div>
     <div class="kartu-judul" style="margin-top:12px">Peta Raster Tersimpan:</div>
     <div id="wadahListRaster" style="max-height:180px;overflow-y:auto">${listHtml}</div>
@@ -7091,17 +7096,17 @@ async function bukaDialogRaster(){
       return;
     }
     infoEl.style.display = 'block';
-    infoEl.innerHTML = '⏳ Memeriksa metadata georeferensi spasial…';
+    infoEl.innerHTML = ' Memeriksa metadata georeferensi spasial…';
 
     try {
       // 1. Jika berkas berupa PDF / GeoPDF
       if (fileGambar.type === 'application/pdf' || /\.pdf$/i.test(fileGambar.name)) {
         const geoPdf = await ekstrakGeoPdf(fileGambar);
         if (geoPdf && geoPdf.bounds) {
-          infoEl.innerHTML = `<span style="color:#28a745;font-weight:600">✅ GeoPDF Ber-georeferensi Terdeteksi!</span><br><span style="color:var(--teks-2);font-size:11px">Koordinat asli: [${geoPdf.bounds[0][0].toFixed(4)}, ${geoPdf.bounds[0][1].toFixed(4)}] s/d [${geoPdf.bounds[1][0].toFixed(4)}, ${geoPdf.bounds[1][1].toFixed(4)}] ${geoPdf.epsg ? '(EPSG:' + geoPdf.epsg + ')' : ''}. Peta akan otomatis menempel presisi di koordinat dunia nyata.</span>`;
+          infoEl.innerHTML = `<span style="color:#28a745;font-weight:600"> GeoPDF Ber-georeferensi Terdeteksi!</span><br><span style="color:var(--teks-2);font-size:11px">Koordinat asli: [${geoPdf.bounds[0][0].toFixed(4)}, ${geoPdf.bounds[0][1].toFixed(4)}] s/d [${geoPdf.bounds[1][0].toFixed(4)}, ${geoPdf.bounds[1][1].toFixed(4)}] ${geoPdf.epsg ? '(EPSG:' + geoPdf.epsg + ')' : ''}. Peta akan otomatis menempel presisi di koordinat dunia nyata.</span>`;
           return;
         } else {
-          infoEl.innerHTML = `<span style="color:#2563eb;font-weight:600">ℹ️ Dokumen / Peta PDF Siap Dipasang</span><br><span style="color:var(--teks-2);font-size:11px">Peta akan diproyeksikan dengan rasio utuh di area kerja Anda dan dapat disesuaikan langsung dengan Freehand Sentuh (geser &amp; cubit, rasio tetap).</span>`;
+          infoEl.innerHTML = `<span style="color:#2563eb;font-weight:600">Dokumen / Peta PDF Siap Dipasang</span><br><span style="color:var(--teks-2);font-size:11px">Peta akan diproyeksikan dengan rasio utuh di area kerja Anda dan dapat disesuaikan langsung dengan Freehand Sentuh (geser &amp; cubit, rasio tetap).</span>`;
           return;
         }
       }
@@ -7109,12 +7114,12 @@ async function bukaDialogRaster(){
       // 2. Jika berkas gambar murni (JPG/PNG)
       const exifPos = await ekstrakExifGps(fileGambar);
       if (exifPos && exifPos.lat != null) {
-        infoEl.innerHTML = `<span style="color:#28a745;font-weight:600">✅ EXIF GPS Terdeteksi!</span><br><span style="color:var(--teks-2);font-size:11px">Posisi referensi: ${exifPos.lat.toFixed(5)}, ${exifPos.lon.toFixed(5)}. Peta akan diproyeksikan ke titik ini.</span>`;
+        infoEl.innerHTML = `<span style="color:#28a745;font-weight:600"> EXIF GPS Terdeteksi!</span><br><span style="color:var(--teks-2);font-size:11px">Posisi referensi: ${exifPos.lat.toFixed(5)}, ${exifPos.lon.toFixed(5)}. Peta akan diproyeksikan ke titik ini.</span>`;
       } else {
-        infoEl.innerHTML = `<span style="color:#2563eb;font-weight:600">💡 Citra Peta Terpilih</span><br><span style="color:var(--teks-2);font-size:11px">Peta akan dipusatkan di area layar saat ini dengan rasio utuh. Anda dapat langsung menggeser &amp; menarik pin sudut (↖ ↗ ↘ ↙) untuk menyelaraskan peta.</span>`;
+        infoEl.innerHTML = `<span style="color:#2563eb;font-weight:600"> Citra Peta Terpilih</span><br><span style="color:var(--teks-2);font-size:11px">Peta akan dipusatkan di area layar saat ini dengan rasio utuh. Anda dapat langsung menggeser &amp; menarik pin sudut (↖ ↗ ↘ ↙) untuk menyelaraskan peta.</span>`;
       }
     } catch (e) {
-      infoEl.innerHTML = `<span style="color:var(--teks-2)">ℹ️ Format terbaca sebagai gambar standar. Siap diproyeksikan.</span>`;
+      infoEl.innerHTML = `<span style="color:var(--teks-2)">Format terbaca sebagai gambar standar. Siap diproyeksikan.</span>`;
     }
   }
 
@@ -7480,12 +7485,12 @@ function pasangKlik2Titik(rasterRecord){
           [nb.getNorth(), nb.getEast()]
         ];
         await simpanRaster(rasterRecord);
-        pesan('✅ Kalibrasi 2 Titik Ikat berhasil diterapkan!');
-        if ($('ket2Titik')) $('ket2Titik').textContent = '✅ Kalibrasi Selesai! Peta raster telah disesuaikan.';
+        pesan(' Kalibrasi 2 Titik Ikat berhasil diterapkan!');
+        if ($('ket2Titik')) $('ket2Titik').textContent = ' Kalibrasi Selesai! Peta raster telah disesuaikan.';
         setTimeout(() => bersihkanGcp(), 2500);
       } else {
         pesan('Gagal menghitung kalibrasi: kedua titik terlalu dekat');
-        if ($('ket2Titik')) $('ket2Titik').textContent = '⚠️ Kalibrasi gagal. Silakan klik Ulang 2 Titik Ikat.';
+        if ($('ket2Titik')) $('ket2Titik').textContent = ' Kalibrasi gagal. Silakan klik Ulang 2 Titik Ikat.';
       }
       tahap = 1;
     }
@@ -7512,7 +7517,7 @@ async function muatAntrian(){
   $('anPending').textContent=antri.length+' foto';
   $('anTerkirim').textContent=terkirim+' foto' + (lokal ? ' ('+lokal+' lokal)' : '');
   $('isiAntrian').innerHTML = !antri.length
-    ? '<div class="kosong"><span class="ic">✅</span><p>Tidak ada foto yang menunggu upload.'+(lokal?'<br><b>'+lokal+' foto</b> tersimpan di memori lokal HP.':'')+'</p></div>'
+    ? '<div class="kosong"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.6 2.6L16 9"/></svg></span><p>Tidak ada foto yang menunggu upload.'+(lokal?'<br><b>'+lokal+' foto</b> tersimpan di memori lokal HP.':'')+'</p></div>'
     : '<div class="kartu"><div class="kartu-judul">Menunggu Dikirim ke Cloud</div>'+antri.map(f=>
         '<div class="meta-baris"><span>'+fmtWaktu(f.ts)+'<br><small style="color:var(--teks-2)">['+esc(f.room)+'] '+esc((f.catatan||'(tanpa catatan)').slice(0,34))+
         '</small>'+(f.status==='gagal'?'<br><small style="color:var(--merah)">'+esc((f.pesanGagal||'').slice(0,60))+'</small>':'')+
@@ -7765,7 +7770,7 @@ function dialogGabungRoom(awal) {
     }catch(e){
       $('btnProsesGabungRoom').disabled = false;
       $('btnProsesGabungRoom').textContent = 'Gabung Room';
-      pesan('❌ Gagal: ' + e.message);
+      pesan(' Gagal: ' + e.message);
     }
   };
 }
@@ -7891,8 +7896,8 @@ async function bagikanUndanganRoom(namaRoom){
       const teksWA = '*UNDANGAN ROOM DKPOINT*\n' +
         'Nama Room: *' + namaRoom + '*\n' +
         'Host: ' + (r && r.hostEmail ? r.hostEmail : 'Ketua Regu') + '\n\n' +
-        '🔑 *Kode undangan (5 huruf):*\n' + kodeToken + '\n\n' +
-        '👉 *Tautan undangan:*\n' + link + '\n\n' +
+        ' *Kode undangan (5 huruf):*\n' + kodeToken + '\n\n' +
+        ' *Tautan undangan:*\n' + link + '\n\n' +
         '_(Buka tautan, lalu masukkan kode di atas. Anggota tidak perlu login akun MEGA.)_';
       // Di APK, tautan wa.me di dalam WebView gagal (ERR_UNKNOWN_URL_SCHEME).
       // Jembatan native membuka aplikasi WhatsApp langsung.
@@ -7938,7 +7943,7 @@ async function lihatAnggotaRoom(namaRoom){
 /* Dialog rekap seluruh petugas/pengguna dari cloud MEGA (100% lokal HTML) */
 async function bukaDialogSemuaPengguna(){
   if(!adaServer()){
-    dialog('<h3>👥 Data Perangkat Lokal</h3>'+
+    dialog('<h3> Data Perangkat Lokal</h3>'+
       '<p style="font-size:12.5px;color:var(--teks-2);margin:0 0 10px">Saat ini Anda berada dalam mode offline / lokal. Rincian perangkat ini:</p>'+
       '<div class="meta-baris"><span>Device ID</span><b style="font-size:12px">'+esc(dapatkanDeviceId())+'</b></div>'+
       '<div class="meta-baris"><span>Platform</span><b>'+esc(deteksiPlatform())+'</b></div>'+
@@ -7984,7 +7989,7 @@ async function bukaDialogSemuaPengguna(){
     `).join('') : '<p class="catatan-kecil" style="text-align:center;margin:16px 0">Belum ada foto yang disetor oleh petugas ke room Anda.</p>';
 
     dialog(`
-      <h3>👥 Statistik Pengguna & Petugas</h3>
+      <h3> Statistik Pengguna & Petugas</h3>
       <p style="font-size:12.5px;color:var(--teks-2);margin:0 0 14px">Jumlah pengguna dihitung dari akun MEGA dan perangkat unik, bukan dari jumlah kunjungan atau foto:</p>
       
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
@@ -8370,7 +8375,7 @@ function terapkanLogo(){
     sel.value = S.logoPilih;
     sel.options[1].disabled = !S.logo;
   }
-  ['logoPreview','logoLogin','overlayLogo'].forEach(id=>{
+  ['logoPreview','overlayLogo'].forEach(id=>{
     const el=$(id); if(!el) return;
     el.innerHTML = '<img src="'+esc(sumber)+'" alt="Logo">';
     el.style.border='0';
@@ -8640,7 +8645,7 @@ $('btnMasukMega').onclick = async ()=>{
     ke(LAYAR_UTAMA);
     if(navigator.onLine) setTimeout(()=> sinkron(true), 2000);
   }catch(e){
-    $('ketMega').innerHTML = '<span style="color:var(--merah);font-weight:600">❌ Gagal: '+esc(e.message)+'</span>';
+    $('ketMega').innerHTML = '<span style="color:var(--merah);font-weight:600"> Gagal: '+esc(e.message)+'</span>';
     dialog('<h3>Gagal Terhubung ke MEGA</h3>'+
       '<p>'+esc(e.message)+'</p>'+
       '<p class="catatan-kecil">Pastikan email dan sandi sudah benar. Jika sedang tidak ada sinyal di lapangan, Anda dapat memilih <b>Masuk</b> tanpa akun terlebih dahulu.</p>'+
@@ -8973,7 +8978,7 @@ async function pulihkanRoomLama(){
       const aktif = localStorage.getItem('dkpoint_tanggal_wm') !== 'false';
       localStorage.setItem('dkpoint_tanggal_wm', (!aktif).toString());
       segarkanOpsiWmKamera();
-      pesan(!aktif ? '📅 Tanggal & waktu dicantumkan di watermark foto' : '📅 Tanggal & waktu disembunyikan dari foto');
+      pesan(!aktif ? 'Tanggal & waktu dicantumkan di watermark foto' : 'Tanggal & waktu disembunyikan dari foto');
     };
   }
 
@@ -8982,7 +8987,7 @@ async function pulihkanRoomLama(){
       const aktif = localStorage.getItem('dkpoint_catatan_wm') === 'true';
       localStorage.setItem('dkpoint_catatan_wm', (!aktif).toString());
       segarkanOpsiWmKamera();
-      pesan(!aktif ? '📝 Catatan akan dibubuhkan ke watermark foto' : '📝 Catatan tidak dibubuhkan ke foto');
+      pesan(!aktif ? ' Catatan akan dibubuhkan ke watermark foto' : ' Catatan tidak dibubuhkan ke foto');
     };
   }
 
