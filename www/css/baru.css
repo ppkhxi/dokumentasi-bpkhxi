@@ -848,3 +848,93 @@ body.ui-baru .ptt-lokal h3{
   color:var(--b-ink)!important;letter-spacing:-.3px!important;
 }
 body.ui-baru .ptt-lokal p{font-size:11px!important;line-height:1.55!important;color:#5E6E84!important;margin:0 0 14px!important}
+
+/* ========== PTT DI BERANDA + SETELAN ========== */
+body.ui-baru .ptt-beranda{
+  display:flex!important;flex-direction:column!important;gap:8px!important;
+  margin:0 0 12px!important;flex:0 0 auto;
+}
+body.ui-baru .ptt-beranda .ptt-kartu-atas{
+  padding:13px 14px 11px!important;border-radius:22px!important;
+}
+body.ui-baru .ptt-kepala{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:8px!important;position:relative;z-index:1;
+}
+body.ui-baru .ptt-setelan-btn{
+  flex:0 0 30px!important;width:30px!important;height:30px!important;border-radius:50%!important;
+  background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.18)!important;
+  color:#fff!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  padding:0!important;cursor:pointer!important;
+}
+body.ui-baru .ptt-setelan-btn[aria-expanded="true"]{background:rgba(255,255,255,.24)!important}
+body.ui-baru .ptt-setelan-btn svg{
+  width:15px!important;height:15px!important;fill:none!important;stroke:currentColor!important;
+  stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important;
+}
+body.ui-baru .ptt-setelan{
+  background:#fff!important;border:1px solid var(--b-line)!important;border-radius:18px!important;
+  box-shadow:0 8px 20px rgba(13,31,53,.05)!important;padding:10px 14px 4px!important;
+}
+body.ui-baru .ptt-setelan[hidden],body.ui-baru .ptt-setelan-baris[hidden],body.ui-baru .ptt-popup-izin[hidden]{display:none!important}
+body.ui-baru .ptt-setelan-judul{
+  font-size:8.5px!important;font-weight:750!important;letter-spacing:1px!important;
+  color:var(--b-muted)!important;margin:0 0 2px!important;
+}
+body.ui-baru .ptt-setelan-baris{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:12px!important;padding:9px 0!important;border-top:1px solid var(--b-line)!important;
+  cursor:pointer!important;margin:0!important;
+}
+body.ui-baru .ptt-setelan-judul + .ptt-setelan-baris{border-top:0!important}
+body.ui-baru .ptt-setelan-teks{
+  display:flex!important;flex-direction:column!important;gap:2px!important;min-width:0!important;text-align:left!important;
+}
+body.ui-baru .ptt-setelan-teks b{font-size:11.5px!important;font-weight:750!important;color:var(--b-ink)!important;line-height:1.25!important}
+body.ui-baru .ptt-setelan-teks small{font-size:9.5px!important;font-weight:600!important;color:var(--b-muted)!important;line-height:1.4!important}
+body.ui-baru .ptt-switch{
+  appearance:none!important;-webkit-appearance:none!important;flex:0 0 40px!important;
+  width:40px!important;height:24px!important;border-radius:999px!important;background:#CBD5E1!important;
+  border:0!important;position:relative!important;cursor:pointer!important;margin:0!important;
+  transition:background .15s ease!important;outline:none!important;
+}
+body.ui-baru .ptt-switch::after{
+  content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;
+  background:#fff;box-shadow:0 2px 5px rgba(13,31,53,.22);transition:transform .15s ease;
+}
+body.ui-baru .ptt-switch:checked{background:var(--b-blue)!important}
+body.ui-baru .ptt-switch:checked::after{transform:translateX(16px)}
+body.ui-baru .ptt-switch:focus-visible{box-shadow:0 0 0 3px rgba(31,102,238,.25)!important}
+body.ui-baru .ptt-setelan-sub{cursor:default!important}
+body.ui-baru .ptt-setelan-sub label{font-size:10.5px!important;font-weight:700!important;color:#4C5E77!important}
+body.ui-baru .ptt-setelan-sub select{
+  flex:0 0 auto!important;width:auto!important;min-width:108px!important;height:32px!important;
+  border-radius:10px!important;border:1px solid var(--b-line)!important;background:#F8FAFD!important;
+  color:var(--b-ink)!important;font-family:inherit!important;font-size:10px!important;font-weight:700!important;
+  padding:0 10px!important;outline:none!important;
+}
+body.ui-baru .ptt-setelan-sub select:disabled{opacity:.45!important}
+body.ui-baru .ptt-popup-izin{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;
+  background:#FFF6E2!important;border:1px solid #F4DFA8!important;border-radius:12px!important;
+  padding:9px 10px!important;margin:2px 0 8px!important;
+}
+body.ui-baru .ptt-popup-izin p{margin:0!important;font-size:9.5px!important;font-weight:600!important;color:#8A5A00!important;line-height:1.4!important}
+body.ui-baru .ptt-popup-izin .ptt-aksi-btn{flex:0 0 auto!important;min-height:30px!important;padding:6px 10px!important}
+body.ui-baru .ptt-beranda .ptt-isi-beranda{flex:0 0 auto!important;padding-top:4px!important}
+body.ui-baru .ptt-beranda .ptt-status{font-size:23px!important;min-height:27px!important}
+body.ui-baru .ptt-beranda .ptt-tombol-wadah{width:168px!important;height:168px!important;margin:12px 0 8px!important}
+body.ui-baru .ptt-beranda .ptt-ring2{inset:20px!important}
+body.ui-baru .ptt-beranda .ptt-tombol{width:92px!important;height:92px!important;box-shadow:0 12px 24px rgba(31,102,238,.28)!important}
+body.ui-baru .ptt-beranda .ptt-tombol svg{width:34px!important;height:34px!important}
+body.ui-baru .ptt-beranda .ptt-aksi{margin-top:10px!important}
+body.ui-baru .ptt-beranda .ptt-catatan{margin-top:9px!important}
+body.ui-baru .ptt-beranda .ptt-lokal{margin-top:0!important}
+@media (min-width:900px){
+  body.ui-baru .ptt-beranda{max-width:560px!important}
+}
+body.ui-baru .ptt-beranda .ptt-isi-beranda{
+  flex:0 0 auto!important;padding:14px 12px 12px!important;
+  background:#fff!important;border:1px solid var(--b-line)!important;border-radius:22px!important;
+  box-shadow:0 8px 20px rgba(13,31,53,.05)!important;
+}

@@ -29,6 +29,20 @@ object PttConfig {
     fun name(ctx: Context) = p(ctx).getString("name", "").orEmpty()
     fun room(ctx: Context) = p(ctx).getString("room", "").orEmpty()
 
+    fun paused(ctx: Context) = p(ctx).getBoolean("paused", false)
+    fun vox(ctx: Context) = p(ctx).getBoolean("vox", false)
+    fun voxLevel(ctx: Context) = p(ctx).getInt("vox_level", 1).coerceIn(0, 2)
+    fun popupLock(ctx: Context) = p(ctx).getBoolean("popup_lock", true)
+
+    fun saveSettings(ctx: Context, paused: Boolean, vox: Boolean, voxLevel: Int, popupLock: Boolean) {
+        p(ctx).edit()
+            .putBoolean("paused", paused)
+            .putBoolean("vox", vox)
+            .putInt("vox_level", voxLevel.coerceIn(0, 2))
+            .putBoolean("popup_lock", popupLock)
+            .apply()
+    }
+
     /** Simpan nama room aktif untuk ditampilkan di widget layar utama. */
     fun saveRoom(ctx: Context, room: String) {
         val bersih = room.filter { it >= ' ' }.trim().replace(Regex("\\s+"), " ").uppercase().take(60)

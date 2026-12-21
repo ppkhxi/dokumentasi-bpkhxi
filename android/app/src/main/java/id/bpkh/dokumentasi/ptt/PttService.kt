@@ -2,6 +2,7 @@ package id.bpkh.dokumentasi.ptt
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -23,6 +24,8 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -58,13 +61,18 @@ data class PttState(
     val talker: String? = null,      // anggota lain yang sedang bicara
     val meTalking: Boolean = false,  // kita sedang ON AIR
     val waiting: Boolean = false,    // menunggu giliran dari server
-    val message: String? = null      // pesan status / galat terakhir
+    val message: String? = null,     // pesan status / galat terakhir
+    val paused: Boolean = false,     // PTT dijeda sementara
+    val vox: Boolean = false,        // bicara otomatis (VOX)
+    val voxLevel: Int = 1,           // 0 rendah, 1 sedang, 2 tinggi
+    val popupLock: Boolean = true    // popup di layar kunci
 )
 
 /**
  * Mesin PTT satu room: foreground service yang menjaga WebSocket ke relay,
  * merekam saat tombol ditahan, dan memutar suara anggota lain (juga saat layar terkunci).
- * Diturunkan dari PttService Raka PTT, tanpa room B, VOX, dan peta.
+ * Diturunkan dari PttService Raka PTT; tanpa room B dan peta, dengan setelan jeda,
+ * VOX (bicara otomatis), dan popup jawaban di layar kunci.
  * Perubahan keadaan dilaporkan ke widget layar utama (WidgetCapture).
  */
 class PttService : Service() {
@@ -74,6 +82,9 @@ class PttService : Service() {
         const val ACTION_DISCONNECT = "ptt.action.DISCONNECT"
         private const val CHANNEL_ID = "ptt"
         private const val NOTIF_ID = 2207
+        private const val CHANNEL_LOK = "ptt_layar_kunci"
+        private const val NOTIF_LOK = 2208
+        private const val REQ_LOK = 22
 
         private val _state = MutableStateFlow(PttState())
         val state: StateFlow<PttState> = _state.asStateFlow()
@@ -97,6 +108,22 @@ class PttService : Service() {
 
         /** Tombol bicara dilepas. */
         fun releaseTalk() { instance?.endTalk() }
+
+        /** Tutup popup layar kunci (mis. pengguna menekan Tutup atau perangkat dibuka). */
+        fun dismissLockPopup() {
+            val inst = instance ?: return
+            inst.main.post { inst.batalPopupLayar() }
+        }
+
+        /** Simpan setelan PTT (jeda, VOX, popup layar kunci) lalu terapkan bila layanan aktif. */
+        fun saveSettings(ctx: Context, paused: Boolean, vox: Boolean, voxLevel: Int, popupLock: Boolean) {
+            PttConfig.saveSettings(ctx, paused, vox, voxLevel, popupLock)
+            _state.update {
+                it.copy(paused = paused, vox = vox, voxLevel = voxLevel.coerceIn(0, 2), popupLock = popupLock)
+            }
+            val inst = instance
+            if (inst != null) inst.main.post { inst.applySettings() } else WidgetCapture.refreshAll(ctx)
+        }
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -112,6 +139,18 @@ class PttService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var tones: ToneGenerator? = null
 
+    // Setelan PTT
+    @Volatile private var pausedNow = false
+    @Volatile private var voxNow = false
+    @Volatile private var voxLevelNow = 1
+    @Volatile private var popupNow = true
+    @Volatile private var popupShown = false
+
+    // VOX (bicara otomatis)
+    @Volatile private var voxRunning = false
+    @Volatile private var voxTalking = false
+    private var voxThread: Thread? = null
+
     // Rekam
     @Volatile private var wantTalk = false
     @Volatile private var recording = false
@@ -123,12 +162,16 @@ class PttService : Service() {
     @Volatile private var playing = true
     @Volatile private var receiving = false
     private var playThread: Thread? = null
+    private val voxRestart = Runnable {
+        if (voxNow && !pausedNow && _state.value.connected && !voxTalking && !recording) startVoxMonitor()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         instance = this
+        bacaSetelan()
         tones = try { ToneGenerator(AudioManager.STREAM_MUSIC, 70) } catch (e: Exception) { null }
         startPlayback()
         // Widget layar utama mengikuti setiap perubahan keadaan PTT.
@@ -144,15 +187,23 @@ class PttService : Service() {
             return START_NOT_STICKY
         }
         userStopped = false
+        bacaSetelan()
         if (ws == null) {
-            _state.value = PttState(running = true, message = "Menyambung…")
+            _state.value = PttState(
+                running = true, message = "Menyambung…",
+                paused = pausedNow, vox = voxNow, voxLevel = voxLevelNow, popupLock = popupNow
+            )
             openSocket()
+        } else {
+            _state.update { it.copy(paused = pausedNow, vox = voxNow, voxLevel = voxLevelNow, popupLock = popupNow) }
+            applySettings()
         }
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
         shutdown()
+        stopVoxMonitor()
         scope.cancel()
         playing = false
         playThread?.interrupt()
@@ -211,7 +262,12 @@ class PttService : Service() {
         catch (e: SecurityException) { /* izin notifikasi ditolak */ }
     }
 
-    private fun idleStatus() = if (_state.value.connected) "Tersambung" else "Tidak ada sinyal"
+    private fun idleStatus() = when {
+        pausedNow -> "PTT dijeda"
+        !_state.value.connected -> "Tidak ada sinyal"
+        voxNow -> "Tersambung · VOX aktif"
+        else -> "Tersambung"
+    }
 
     /** CPU ditahan bangun hanya selama ada suara (bicara/mendengar). */
     @Synchronized
@@ -247,6 +303,7 @@ class PttService : Service() {
             retryDelayMs = 2000L
             _state.update { it.copy(connected = true, message = null) }
             notifyStatus(idleStatus())
+            main.post { startVoxMonitor() }
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
@@ -260,31 +317,48 @@ class PttService : Service() {
                 }
                 "talk" -> {
                     val name = m.optString("name")
-                    beep(ToneGenerator.TONE_PROP_BEEP)
                     _state.update { it.copy(talker = name) }
-                    notifyStatus("$name sedang bicara")
+                    if (!pausedNow) {
+                        beep(ToneGenerator.TONE_PROP_BEEP)
+                        notifyStatus("$name sedang bicara")
+                        if (popupNow) main.post { tampilPopupLayar(name) }
+                    }
                 }
                 "idle" -> {
-                    if (_state.value.talker != null) beep(ToneGenerator.TONE_PROP_ACK)
+                    val ada = _state.value.talker != null
                     _state.update { it.copy(talker = null) }
-                    notifyStatus(idleStatus())
+                    main.post { batalPopupLayar() }
+                    if (!pausedNow) {
+                        if (ada) beep(ToneGenerator.TONE_PROP_ACK)
+                        notifyStatus(idleStatus())
+                    }
                 }
                 "granted" -> {
                     // Tombol sudah dilepas sebelum izin datang: langsung kembalikan giliran
-                    if (wantTalk) startRecording() else sendJson("end")
-                    _state.update { it.copy(waiting = false) }
+                    if (wantTalk && !pausedNow) {
+                        startRecording()
+                        _state.update { it.copy(waiting = false) }
+                    } else {
+                        wantTalk = false
+                        voxTalking = false
+                        sendJson("end")
+                        _state.update { it.copy(waiting = false) }
+                    }
                 }
                 "busy" -> {
                     wantTalk = false
-                    beep(ToneGenerator.TONE_PROP_NACK)
+                    val voxTadi = voxTalking
+                    voxTalking = false
+                    if (!pausedNow) beep(ToneGenerator.TONE_PROP_NACK)
                     _state.update { it.copy(waiting = false, message = "${m.optString("name")} sedang bicara") }
+                    if (voxTadi) main.post { jadwalkanVox(500L) }
                 }
                 // "usage" dan "loc" boleh diabaikan bila tidak dipakai
             }
         }
 
         override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-            if (webSocket !== ws) return
+            if (webSocket !== ws || pausedNow) return
             val pcm = ImaAdpcm.decode(bytes.toByteArray()) ?: return
             if (!queue.offer(pcm)) { queue.poll(); queue.offer(pcm) }
             audioSignal.release()
@@ -305,7 +379,10 @@ class PttService : Service() {
         if (socket !== ws) return
         ws = null
         wantTalk = false
+        voxTalking = false
+        stopVoxMonitor()
         stopRecording(sendEnd = false)
+        main.post { batalPopupLayar() }
         _state.update { it.copy(connected = false, talker = null, members = emptyList(), waiting = false) }
         if (userStopped) return
         if (code in 4000..4999) {
@@ -335,6 +412,9 @@ class PttService : Service() {
         userStopped = true
         main.removeCallbacksAndMessages(null)
         wantTalk = false
+        voxTalking = false
+        stopVoxMonitor()
+        batalPopupLayar()
         stopRecording(sendEnd = true)
         ws?.close(1000, null)
         ws = null
@@ -342,8 +422,11 @@ class PttService : Service() {
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
         val prev = _state.value
-        // Pesan galat (mis. kode salah) tetap ditampilkan
-        _state.value = PttState(message = prev.message.takeIf { !prev.connected && it != "Menyambung…" })
+        // Pesan galat (mis. kode salah) tetap ditampilkan; setelan tidak direset.
+        _state.value = PttState(
+            message = prev.message.takeIf { !prev.connected && it != "Menyambung…" },
+            paused = pausedNow, vox = voxNow, voxLevel = voxLevelNow, popupLock = popupNow
+        )
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -352,14 +435,24 @@ class PttService : Service() {
 
     private fun requestTalk() {
         val s = _state.value
+        if (pausedNow) {
+            beep(ToneGenerator.TONE_PROP_NACK)
+            voxTalking = false
+            _state.update { it.copy(message = "PTT sedang dijeda") }
+            return
+        }
         if (!s.connected) {
             beep(ToneGenerator.TONE_PROP_NACK)
+            voxTalking = false
             _state.update { it.copy(message = "Belum tersambung") }
             return
         }
         if (s.talker != null) {
             beep(ToneGenerator.TONE_PROP_NACK)
+            val voxTadi = voxTalking
+            voxTalking = false
             _state.update { it.copy(message = "${s.talker} sedang bicara") }
+            if (voxTadi) main.post { jadwalkanVox(450L) }
             return
         }
         if (wantTalk) return
@@ -371,8 +464,15 @@ class PttService : Service() {
     private fun endTalk() {
         if (!wantTalk) return
         wantTalk = false
-        if (recording) stopRecording(sendEnd = true)
-        else _state.update { it.copy(waiting = false) }
+        val voxTadi = voxTalking
+        voxTalking = false
+        if (recording) {
+            stopRecording(sendEnd = true)
+            if (voxTadi && voxNow && !pausedNow) jadwalkanVox(380L)
+        } else {
+            _state.update { it.copy(waiting = false) }
+            if (voxTadi) jadwalkanVox(350L)
+        }
         // Dilepas sebelum "granted": jawaban "granted" nanti langsung dibalas "end"
     }
 
@@ -401,6 +501,9 @@ class PttService : Service() {
             }
             val enc = ImaAdpcm.Encoder()
             val frame = ShortArray(ImaAdpcm.FRAME_SAMPLES)
+            val voxMode = voxTalking
+            val batas = thresholdVox()
+            var heningSejak = 0L
             rec.startRecording()
             try {
                 while (recording) {
@@ -411,6 +514,22 @@ class PttService : Service() {
                         got += n
                     }
                     if (got < frame.size) break
+                    if (voxMode) {
+                        var jumlah = 0.0
+                        for (v in frame) jumlah += v.toDouble() * v.toDouble()
+                        val rms = kotlin.math.sqrt(jumlah / frame.size)
+                        if (rms > batas * 0.65) heningSejak = 0L
+                        else if (heningSejak == 0L) heningSejak = SystemClock.elapsedRealtime()
+                        else if (SystemClock.elapsedRealtime() - heningSejak > 850L) {
+                            main.post {
+                                if (voxTalking && recording) {
+                                    wantTalk = false
+                                    stopRecording(sendEnd = true)
+                                }
+                            }
+                            break
+                        }
+                    }
                     ws?.send(enc.encode(frame).toByteString())
                 }
             } finally {
@@ -422,7 +541,9 @@ class PttService : Service() {
 
     private fun stopRecording(sendEnd: Boolean) {
         val was = recording
+        val voxTadi = voxTalking
         recording = false
+        voxTalking = false
         recordThread?.join(300)
         recordThread = null
         if (was) {
@@ -433,6 +554,208 @@ class PttService : Service() {
         audioAwake(false)
         audioSignal.release() // suara yang tertampung selama bicara boleh diputar
         if (was) notifyStatus(idleStatus())
+        if (voxTadi && voxNow && !pausedNow) jadwalkanVox(380L)
+    }
+
+    // ---------- Setelan & VOX (bicara otomatis) ----------
+
+    private fun bacaSetelan() {
+        pausedNow = PttConfig.paused(this)
+        voxNow = PttConfig.vox(this)
+        voxLevelNow = PttConfig.voxLevel(this)
+        popupNow = PttConfig.popupLock(this)
+    }
+
+    /** Terapkan perubahan setelan dari halaman beranda. Dipanggil di thread utama. */
+    private fun applySettings() {
+        bacaSetelan()
+        _state.update { it.copy(paused = pausedNow, vox = voxNow, voxLevel = voxLevelNow, popupLock = popupNow) }
+        if (pausedNow) {
+            main.removeCallbacks(voxRestart)
+            stopVoxMonitor()
+            voxTalking = false
+            if (wantTalk || recording) {
+                wantTalk = false
+                stopRecording(sendEnd = true)
+            }
+            queue.clear()
+            audioSignal.release()
+            batalPopupLayar()
+        } else if (!voxNow && voxTalking) {
+            main.removeCallbacks(voxRestart)
+            wantTalk = false
+            voxTalking = false
+            if (recording) stopRecording(sendEnd = true)
+            else {
+                sendJson("end")
+                _state.update { it.copy(waiting = false) }
+            }
+            stopVoxMonitor()
+        }
+        if (_state.value.running) notifyStatus(idleStatus())
+        if (voxNow && !pausedNow && _state.value.connected && !voxTalking && !recording) {
+            startVoxMonitor()
+        } else if ((!voxNow || pausedNow) && !voxTalking) {
+            stopVoxMonitor()
+        }
+        WidgetCapture.refreshAll(applicationContext, _state.value)
+    }
+
+    private fun thresholdVox(): Double = when (voxLevelNow) {
+        0 -> 2800.0   // rendah: perlu suara lebih keras
+        2 -> 900.0    // tinggi: lebih peka
+        else -> 1600.0
+    }
+
+    private fun startVoxMonitor() {
+        if (userStopped || !_state.value.running) return
+        if (!voxNow || pausedNow || !_state.value.connected) return
+        if (voxThread != null || recording || voxTalking) return
+        voxRunning = true
+        voxThread = Thread({ voxLoop() }, "ptt-vox").also { it.start() }
+    }
+
+    private fun stopVoxMonitor() {
+        voxRunning = false
+        val t = voxThread ?: return
+        voxThread = null
+        if (t !== Thread.currentThread()) {
+            t.interrupt()
+            try { t.join(240) } catch (_: InterruptedException) { }
+        }
+    }
+
+    private fun jadwalkanVox(delayMs: Long) {
+        if (userStopped || !_state.value.running) return
+        if (!voxNow || pausedNow || !_state.value.connected) return
+        main.removeCallbacks(voxRestart)
+        main.postDelayed(voxRestart, delayMs)
+    }
+
+    /** Memantau mikrofon saat VOX aktif; begitu ada suara, minta giliran ke server. */
+    @SuppressLint("MissingPermission")
+    private fun voxLoop() {
+        val minBuf = AudioRecord.getMinBufferSize(ImaAdpcm.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        val rec = try {
+            AudioRecord(
+                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                ImaAdpcm.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+                maxOf(minBuf, ImaAdpcm.FRAME_SAMPLES * 2 * 4)
+            )
+        } catch (e: Exception) { null }
+        if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) {
+            rec?.release()
+            voxRunning = false
+            main.post {
+                voxThread = null
+                _state.update { it.copy(message = "VOX: mikrofon tidak tersedia") }
+                if (voxNow && !pausedNow) jadwalkanVox(2000L)
+            }
+            return
+        }
+        val frame = ShortArray(ImaAdpcm.FRAME_SAMPLES)
+        var suaraBeruntun = 0
+        try {
+            rec.startRecording()
+            while (voxRunning && !pausedNow) {
+                if (!voxNow || recording || voxTalking) break
+                if (!_state.value.connected) break
+                var got = 0
+                while (got < frame.size && voxRunning) {
+                    val n = rec.read(frame, got, frame.size - got)
+                    if (n <= 0) break
+                    got += n
+                }
+                if (got < frame.size) break
+                if (_state.value.talker != null || _state.value.waiting) { suaraBeruntun = 0; continue }
+                var jumlah = 0.0
+                for (v in frame) jumlah += v.toDouble() * v.toDouble()
+                val rms = kotlin.math.sqrt(jumlah / frame.size)
+                if (rms > thresholdVox()) {
+                    suaraBeruntun++
+                    if (suaraBeruntun >= 2) {
+                        voxRunning = false
+                        main.post {
+                            voxThread = null
+                            if (voxNow && !pausedNow && _state.value.connected && _state.value.talker == null && !voxTalking) {
+                                voxTalking = true
+                                requestTalk()
+                                if (!_state.value.waiting) {
+                                    voxTalking = false
+                                    jadwalkanVox(350L)
+                                }
+                            } else {
+                                jadwalkanVox(220L)
+                            }
+                        }
+                        break
+                    }
+                } else suaraBeruntun = 0
+            }
+        } catch (e: Exception) {
+            // mikrofon dilepas atau layanan berhenti
+        } finally {
+            try { rec.stop() } catch (_: Exception) { }
+            rec.release()
+            voxRunning = false
+        }
+    }
+
+    // ---------- Popup layar kunci ----------
+
+    private fun pastikanChannelLok() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(CHANNEL_LOK) == null) {
+                val ch = NotificationChannel(CHANNEL_LOK, "PTT layar kunci", NotificationManager.IMPORTANCE_HIGH)
+                ch.setSound(null, null)
+                ch.enableVibration(false)
+                ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                nm.createNotificationChannel(ch)
+            }
+        }
+    }
+
+    /** Tampilkan popup PTT hanya bila perangkat sedang di layar kunci. */
+    private fun tampilPopupLayar(nama: String) {
+        if (!_state.value.running || pausedNow || !popupNow) return
+        val kg = getSystemService(KeyguardManager::class.java) ?: return
+        if (!kg.isKeyguardLocked) return
+        val nm = getSystemService(NotificationManager::class.java) ?: return
+        pastikanChannelLok()
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val niat = Intent(this, PttLockActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        val pi = PendingIntent.getActivity(this, REQ_LOK, niat, flags)
+        val notif = NotificationCompat.Builder(this, CHANNEL_LOK)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("$nama sedang bicara")
+            .setContentText("Ketuk untuk menjawab lewat Walkie-Talkie")
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(pi)
+            .setFullScreenIntent(pi, true)
+            .setOngoing(false)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        val bisaLayarPenuh = Build.VERSION.SDK_INT < 34 || (try { nm.canUseFullScreenIntent() } catch (_: Exception) { false })
+        val notifAktif = try { nm.areNotificationsEnabled() } catch (_: Exception) { true }
+        try {
+            if (notifAktif) nm.notify(NOTIF_LOK, notif)
+        } catch (_: SecurityException) { }
+        // Cadangan bila notifikasi/full-screen intent belum diizinkan (Android 14+).
+        if ((!notifAktif || !bisaLayarPenuh) && Settings.canDrawOverlays(this)) {
+            try { startActivity(niat) } catch (_: Exception) { }
+        }
+        popupShown = true
+    }
+
+    private fun batalPopupLayar() {
+        popupShown = false
+        try { getSystemService(NotificationManager::class.java)?.cancel(NOTIF_LOK) } catch (_: Exception) { }
     }
 
     // ---------- Putar suara masuk ----------
@@ -500,6 +823,7 @@ class PttService : Service() {
     }
 
     private fun beep(tone: Int) {
+        if (pausedNow) return
         try { tones?.startTone(tone, 120) } catch (e: Exception) { }
     }
 }

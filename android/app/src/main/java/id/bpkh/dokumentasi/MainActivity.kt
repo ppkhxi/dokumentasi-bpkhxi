@@ -3,6 +3,7 @@ package id.bpkh.dokumentasi
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
@@ -584,7 +585,54 @@ class MainActivity : Activity() {
                 put("meTalking", s.meTalking)
                 put("waiting", s.waiting)
                 put("message", s.message ?: JSONObject.NULL)
+                put("paused", s.paused)
+                put("vox", s.vox)
+                put("voxLevel", s.voxLevel)
+                put("popupLock", s.popupLock)
+                put("room", PttConfig.room(this@MainActivity))
+                put("fullscreen", popupLayarPenuhDiizinkan())
             }.toString()
+        }
+
+        /** Setelan PTT tersimpan: jeda, VOX, sensitivitas, popup layar kunci. */
+        @JavascriptInterface
+        fun pttSetelan(): String {
+            return JSONObject().apply {
+                put("paused", PttConfig.paused(this@MainActivity))
+                put("vox", PttConfig.vox(this@MainActivity))
+                put("voxLevel", PttConfig.voxLevel(this@MainActivity))
+                put("popupLock", PttConfig.popupLock(this@MainActivity))
+                put("fullscreen", popupLayarPenuhDiizinkan())
+            }.toString()
+        }
+
+        /** Simpan setelan PTT dari halaman beranda. */
+        @JavascriptInterface
+        fun pttSetelanSimpan(json: String) {
+            try {
+                val j = JSONObject(json)
+                PttService.saveSettings(
+                    this@MainActivity,
+                    j.optBoolean("paused", false),
+                    j.optBoolean("vox", false),
+                    j.optInt("voxLevel", 1),
+                    j.optBoolean("popupLock", true)
+                )
+            } catch (_: Exception) { }
+        }
+
+        /** Buka pengaturan izin popup layar penuh (Android 14+) / notifikasi. */
+        @JavascriptInterface
+        fun pttMintaIzinPopup() {
+            runOnUiThread {
+                try {
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName")))
+                    } else {
+                        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                    }
+                } catch (_: Exception) { }
+            }
         }
     }
 
@@ -606,6 +654,13 @@ class MainActivity : Activity() {
         runOnUiThread {
             web.evaluateJavascript("if(typeof pesan==='function')pesan(${JSONObject.quote(teks)})", null)
         }
+    }
+
+    private fun popupLayarPenuhDiizinkan(): Boolean {
+        if (Build.VERSION.SDK_INT < 34) return true
+        return try {
+            getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() ?: true
+        } catch (_: Exception) { true }
     }
 
     private fun punyaIzin(izin: String): Boolean =

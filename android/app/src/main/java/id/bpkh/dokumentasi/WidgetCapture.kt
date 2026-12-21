@@ -85,6 +85,14 @@ class WidgetCapture : AppWidgetProvider() {
             val talker = state.talker
 
             when {
+                state.running && state.paused -> {
+                    status = "PTT dijeda"
+                    sub = "Buka aplikasi untuk melanjutkan"
+                    label = "BUKA"
+                    latar = R.drawable.widget_bg_talk_muted
+                    titik = R.drawable.widget_dot_amber
+                    warnaTeks = Color.parseColor("#E2EAF4")
+                }
                 state.meTalking -> {
                     status = "Anda sedang bicara"
                     sub = "Ketuk STOP untuk mengakhiri"
@@ -124,7 +132,7 @@ class WidgetCapture : AppWidgetProvider() {
                 else -> {
                     val jumlah = state.members.size.coerceAtLeast(1)
                     status = "SIAP · $jumlah online"
-                    sub = "Ketuk BICARA untuk mulai"
+                    sub = if (state.vox) "VOX aktif · bicara otomatis" else "Ketuk BICARA untuk mulai"
                     label = "BICARA"
                     latar = R.drawable.widget_bg_talk
                     titik = R.drawable.widget_dot_green
@@ -138,8 +146,8 @@ class WidgetCapture : AppWidgetProvider() {
             rv.setTextColor(R.id.wvPtt, warnaTeks)
             rv.setInt(R.id.wvPtt, "setBackgroundResource", latar)
 
-            // Tombol bicara: kendalikan layanan yang sudah berjalan, atau buka aplikasi bila belum aktif.
-            val tombol = if (state.running) {
+            // Tombol bicara: kendalikan layanan yang sudah berjalan, atau buka aplikasi bila belum aktif/dijeda.
+            val tombol = if (state.running && !state.paused) {
                 val niat = Intent(ctx, WidgetCapture::class.java).setAction(ACTION_PTT)
                 PendingIntent.getBroadcast(ctx, REQ_TOGGLE_PTT, niat, bendera())
             } else {
@@ -167,7 +175,7 @@ class WidgetCapture : AppWidgetProvider() {
         super.onReceive(context, intent)
         if (intent.action == ACTION_PTT) {
             val s = PttService.state.value
-            if (s.running) {
+            if (s.running && !s.paused) {
                 try {
                     if (s.meTalking || s.waiting) PttService.releaseTalk() else PttService.pressTalk()
                 } catch (_: Exception) { }

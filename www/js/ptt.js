@@ -125,6 +125,13 @@
       this.loud = true;
       this.lp1 = 0; this.lp2 = 0; this.last = 0; this.rpos = 1;
       this.destroyed = false;
+      this.paused = !!opt.paused;
+      this.vox = !!opt.vox;
+      this.voxLevel = opt.voxLevel == null ? 1 : clamp(Number(opt.voxLevel) || 0, 0, 2);
+      this.voxThreshold = this.voxLevel === 0 ? 0.095 : this.voxLevel === 2 ? 0.032 : 0.055;
+      this.voxHits = 0;
+      this.voxActive = false;
+      this.voxSilentAt = 0;
     }
 
     snapshot() {
@@ -140,6 +147,44 @@
       };
     }
     emit() { if (!this.destroyed) this.onState(this.snapshot()); }
+
+    setPaused(nyala) {
+      this.paused = !!nyala;
+      if (this.paused) {
+        this.voxActive = false;
+        this.voxHits = 0;
+        this.releaseTalk();
+        this.wantTalk = false;
+        if (this.gainOut) this.gainOut.gain.value = 0;
+        this.stopMic();
+        this.emit();
+      } else {
+        this.ensureAudio().then(() => {
+          if (this.gainOut) this.gainOut.gain.value = this.paused ? 0 : (this.loud ? 1.6 : 0.8);
+        }).catch(() => {});
+        this.emit();
+        this.siapVox();
+      }
+    }
+
+    setVox(nyala, level) {
+      this.vox = !!nyala;
+      this.voxLevel = level == null ? 1 : clamp(Number(level) || 0, 0, 2);
+      this.voxThreshold = this.voxLevel === 0 ? 0.095 : this.voxLevel === 2 ? 0.032 : 0.055;
+      this.voxHits = 0;
+      if (!this.vox) {
+        this.voxActive = false;
+        if (!this.granted && !this.wantTalk) this.stopMic();
+      } else this.siapVox();
+    }
+
+    siapVox() {
+      if (!this.vox || this.paused || !this.connected || this.destroyed) return;
+      this.ensureMic().then(ok => {
+        if (!ok) return;
+        if (!this.vox && !this.granted && !this.wantTalk) this.stopMic();
+      }).catch(() => {});
+    }
 
     mulai() {
       this.destroyed = false;
@@ -164,6 +209,9 @@
       this.connected = false;
       this.talker = null;
       this.members = [];
+      this.voxActive = false;
+      this.voxHits = 0;
+      this.voxSilentAt = 0;
     }
 
     urlWs() {
@@ -185,6 +233,7 @@
         this.retry = 0;
         this.message = null;
         this.emit();
+        this.siapVox();
       };
 
       s.onmessage = (e) => {
@@ -217,6 +266,7 @@
         } else if (m.t === 'busy') {
           this.wantTalk = false;
           this.granted = false;
+          this.voxActive = false;
           this.message = (m.name || 'Anggota lain') + ' sedang bicara';
           this.beep(520, 90);
         }
@@ -231,6 +281,9 @@
         this.wantTalk = false;
         this.talker = null;
         this.members = [];
+        this.voxActive = false;
+        this.voxHits = 0;
+        this.voxSilentAt = 0;
         if (e.code === 4004 || e.code === 4003 || e.code === 4029) {
           this.fatal = true;
           this.wantConnect = false;
@@ -268,7 +321,7 @@
       }
       if (!this.gainOut) {
         this.gainOut = this.ctx.createGain();
-        this.gainOut.gain.value = this.loud ? 1.6 : 0.8;
+        this.gainOut.gain.value = this.paused ? 0 : (this.loud ? 1.6 : 0.8);
         this.gainOut.connect(this.ctx.destination);
       }
       if (this.ctx.state !== 'running') {
@@ -294,8 +347,37 @@
         const src = this.ctx.createMediaStreamSource(stream);
         this.proc = this.ctx.createScriptProcessor(2048, 1, 1);
         this.proc.onaudioprocess = (e) => {
+          const inp = e.inputBuffer.getChannelData(0);
           e.outputBuffer.getChannelData(0).fill(0);
-          if (this.granted) this.feed(e.inputBuffer.getChannelData(0));
+          if (this.paused) return;
+          if (this.granted) {
+            if (this.voxActive) {
+              let jumlah = 0;
+              for (let k = 0; k < inp.length; k++) jumlah += inp[k] * inp[k];
+              const rms = Math.sqrt(jumlah / inp.length);
+              if (rms > this.voxThreshold * 0.65) this.voxSilentAt = 0;
+              else if (!this.voxSilentAt) this.voxSilentAt = Date.now();
+              else if (Date.now() - this.voxSilentAt > 850) {
+                this.voxActive = false;
+                this.voxSilentAt = 0;
+                this.releaseTalk();
+                return;
+              }
+            }
+            this.feed(inp);
+          } else if (this.vox && this.connected && !this.talker && !this.wantTalk) {
+            let jumlah = 0;
+            for (let k = 0; k < inp.length; k++) jumlah += inp[k] * inp[k];
+            const rms = Math.sqrt(jumlah / inp.length);
+            if (rms > this.voxThreshold) {
+              this.voxHits++;
+              if (this.voxHits >= 3) {
+                this.voxHits = 0;
+                this.voxSilentAt = 0;
+                this.pressTalk(true);
+              }
+            } else this.voxHits = 0;
+          }
         };
         src.connect(this.proc);
         this.proc.connect(this.ctx.destination);
@@ -345,6 +427,7 @@
     }
 
     play(pcm) {
+      if (this.paused) return;
       if (!this.ctx || this.ctx.state !== 'running') return;
       const fs = this.ctx.sampleRate, ratio = fs / SR, n = Math.round(FS * ratio);
       const b = this.ctx.createBuffer(1, n, fs), d = b.getChannelData(0);
@@ -362,6 +445,7 @@
     }
 
     beep(freq, ms) {
+      if (this.paused) return;
       if (!this.ctx || this.ctx.state !== 'running') return;
       try {
         const o = this.ctx.createOscillator(), g = this.ctx.createGain();
@@ -384,15 +468,18 @@
       toast('Nada tes diputar. Suara PTT siap.');
     }
 
-    async pressTalk() {
-      if (!this.connected) { this.message = 'Belum tersambung ke server.'; this.emit(); return; }
-      if (this.talker) { this.message = this.talker + ' sedang bicara.'; this.emit(); return; }
+    async pressTalk(auto) {
+      if (this.paused) { this.message = 'PTT sedang dijeda.'; this.emit(); return; }
+      if (!this.connected) { this.voxActive = false; this.message = 'Belum tersambung ke server.'; this.emit(); return; }
+      if (this.talker) { this.voxActive = false; this.message = this.talker + ' sedang bicara.'; this.emit(); return; }
       if (this.wantTalk) return;
       this.wantTalk = true;
+      this.voxActive = !!auto;
+      this.voxSilentAt = 0;
       this.message = null;
       this.emit();
       const ok = await this.ensureMic();
-      if (!ok || !this.wantTalk || this.destroyed) { this.wantTalk = false; this.emit(); return; }
+      if (!ok || !this.wantTalk || this.destroyed) { this.wantTalk = false; this.voxActive = false; this.emit(); return; }
       this.lp1 = this.lp2 = this.last = 0;
       this.rpos = 1;
       if (this.ws && this.ws.readyState === 1) {
@@ -408,6 +495,8 @@
       }
       if (this.granted) this.beep(600, 60);
       this.granted = false;
+      this.voxActive = false;
+      this.voxSilentAt = 0;
       this.emit();
     }
   }
@@ -428,6 +517,63 @@
   let layarOn = false;
   let izinDiminta = false;
   let cobaTerakhir = 0;
+
+  /* ---------- Setelan PTT (jeda, VOX, popup layar kunci) ---------- */
+  const SETELAN_KEY = 'dkpoint_ptt_setelan';
+  let setelan = { paused: false, vox: false, voxLevel: 1, popupLock: true };
+  let izinPopup = true;
+
+  function bacaSetelanLokal() {
+    try {
+      const o = JSON.parse(localStorage.getItem(SETELAN_KEY) || '{}');
+      if (o && typeof o === 'object') {
+        setelan = {
+          paused: !!o.paused,
+          vox: !!o.vox,
+          voxLevel: o.voxLevel == null ? 1 : clamp(Number(o.voxLevel) || 0, 0, 2),
+          popupLock: o.popupLock !== false
+        };
+      }
+    } catch (e) {}
+  }
+  function simpanSetelanLokal() {
+    try { localStorage.setItem(SETELAN_KEY, JSON.stringify(setelan)); } catch (e) {}
+  }
+  bacaSetelanLokal();
+
+  function bacaSetelanNative() {
+    if (!native) return;
+    let o = null;
+    try {
+      if (typeof native.pttSetelan === 'function') o = JSON.parse(native.pttSetelan() || '{}');
+    } catch (e) { o = null; }
+    if (!o) return;
+    if (typeof o.paused === 'boolean') setelan.paused = o.paused;
+    if (typeof o.vox === 'boolean') setelan.vox = o.vox;
+    if (typeof o.voxLevel === 'number') setelan.voxLevel = clamp(o.voxLevel | 0, 0, 2);
+    if (typeof o.popupLock === 'boolean') setelan.popupLock = o.popupLock;
+    if (typeof o.fullscreen === 'boolean') izinPopup = o.fullscreen;
+    simpanSetelanLokal();
+  }
+
+  function ubahSetelan(baru) {
+    setelan = Object.assign({}, setelan, baru);
+    setelan.voxLevel = clamp(Number(setelan.voxLevel) || 0, 0, 2);
+    setelan.paused = !!setelan.paused;
+    setelan.vox = !!setelan.vox;
+    setelan.popupLock = !!setelan.popupLock;
+    simpanSetelanLokal();
+    if (native) {
+      try {
+        if (typeof native.pttSetelanSimpan === 'function') native.pttSetelanSimpan(JSON.stringify(setelan));
+      } catch (e) {}
+      if (setelan.vox && !izinNativeAda()) {
+        try { if (native.pttMintaIzinMikrofon) native.pttMintaIzinMikrofon(); } catch (e) {}
+      }
+    }
+    if (web) { web.setPaused(setelan.paused); web.setVox(setelan.vox, setelan.voxLevel); }
+    render();
+  }
 
   function nativeBridge() {
     try {
@@ -484,6 +630,11 @@
           message: s.message || null,
           fatal: false
         };
+        if (typeof s.paused === 'boolean') setelan.paused = s.paused;
+        if (typeof s.vox === 'boolean') setelan.vox = s.vox;
+        if (typeof s.voxLevel === 'number') setelan.voxLevel = clamp(s.voxLevel | 0, 0, 2);
+        if (typeof s.popupLock === 'boolean') setelan.popupLock = s.popupLock;
+        if (typeof s.fullscreen === 'boolean') izinPopup = s.fullscreen;
       }
       if (!snapshot.running) {
         const fatal = /tidak valid|dicabut|Terlalu banyak|Ditolak server/i.test(snapshot.message || '');
@@ -514,6 +665,7 @@
     if (N) {
       native = N;
       mode = 'native';
+      bacaSetelanNative();
       let ok = false;
       try { if (typeof N.pttRoom === 'function') N.pttRoom(roomAktif); } catch (e) {}
       try { ok = !!N.pttMulai(relay, kode, namaSaya()); } catch (e) { ok = false; }
@@ -527,6 +679,7 @@
       mode = 'web';
       web = new WebPtt({
         relay, code: kode, name: namaSaya(),
+        paused: setelan.paused, vox: setelan.vox, voxLevel: setelan.voxLevel,
         onState: (s) => { if (my !== token) return; snapshot = s; render(); }
       });
       web.mulai();
@@ -535,14 +688,44 @@
   }
 
   function buka() {
-    hentikanSesi();
-    const my = ++token;
     const st = appState();
-    roomAktif = normRoom(st && st.room);
+    const roomBaru = normRoom(st && st.room);
+    if ((mode === 'native' || mode === 'web') && roomAktif === roomBaru && snapshot.running && !snapshot.fatal) {
+      render();
+      return;
+    }
+    if (mode === 'lokal' && roomAktif === roomBaru) {
+      render();
+      return;
+    }
+    const N = nativeBridge();
+    let nativeJalan = false;
+    if (N) {
+      try {
+        const s = JSON.parse(N.pttStatus());
+        nativeJalan = !!(s && s.running && roomBaru && normRoom(s.room) === roomBaru);
+      } catch (e) {}
+    }
+    if (nativeJalan) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      if (web) { try { web.lepas(); } catch (e) {} web = null; }
+      lepasWake();
+      layarOn = false;
+      native = N;
+      mode = 'native';
+      kode = '';
+      relay = '';
+    } else {
+      hentikanSesi();
+    }
+    const my = ++token;
+    roomAktif = roomBaru;
     resetState();
     render();
 
     if (!roomAktif || roomAktif === 'LOKAL') {
+      if (nativeJalan) hentikanSesi();
       mode = 'lokal';
       render();
       return;
@@ -611,6 +794,7 @@
       try { web.lepas(); } catch (e) {}
       web = new WebPtt({
         relay, code: kode, name: namaSaya(),
+        paused: setelan.paused, vox: setelan.vox, voxLevel: setelan.voxLevel,
         onState: (s) => { if (my !== token) return; snapshot = s; render(); }
       });
       snapshot = { running: false, connected: false, members: [], talker: null, meTalking: false, waiting: false, message: null, fatal: false };
@@ -634,10 +818,11 @@
   /* ---------- Render ---------- */
   let renderCache = '';
   function render() {
-    if (!el('scPtt')) return;
+    if (!el('pttBeranda')) return;
     const sig = JSON.stringify([mode, roomAktif, kode, layarOn, pesanError,
       snapshot.running, snapshot.connected, snapshot.members, snapshot.talker,
       snapshot.meTalking, snapshot.waiting, snapshot.message, snapshot.fatal,
+      setelan.paused, setelan.vox, setelan.voxLevel, setelan.popupLock, izinPopup,
       mode === 'native' ? izinNativeAda() : true]);
     if (sig === renderCache) return;
     renderCache = sig;
@@ -667,13 +852,14 @@
     const tes = el('pttTes');
     const layarBtn = el('pttLayar');
     const catatan = el('pttCatatan');
+    const jedaBtn = el('pttJedaBtn');
 
     if (tes) tes.style.display = mode === 'web' ? '' : 'none';
     if (layarBtn) layarBtn.style.display = mode === 'web' ? '' : 'none';
     if (catatan) {
       catatan.textContent = mode === 'native'
-        ? 'PTT berjalan lewat layanan latar belakang Android. Suara tetap terdengar saat layar terkunci.'
-        : 'Buka lewat APK Android untuk PTT latar belakang. Di peramban, suara aktif selama layar ini terbuka dan menyala.';
+        ? 'PTT berjalan lewat layanan latar belakang Android. Suara tetap terdengar dan popup jawaban muncul saat layar terkunci.'
+        : 'Buka lewat APK Android untuk PTT latar belakang dan popup layar kunci. Di peramban, suara aktif selama halaman ini terbuka.';
     }
 
     let kelas = 'off';
@@ -703,7 +889,12 @@
       const anggota = Array.isArray(s.members) && s.members.length ? s.members : [nama];
       const n = Number(s.members && s.members.length) || 1;
 
-      if (!s.connected) {
+      if (setelan.paused) {
+        kelas = 'off';
+        teksStatus = 'DIJEDA';
+        teksSub = s.connected ? n + ' online · kode ' + prettyKode(kode) : 'PTT dijeda sementara.';
+        teksPetunjuk = 'PTT dijeda. Matikan Jeda PTT di setelan untuk bicara.';
+      } else if (!s.connected) {
         kelas = s.waiting ? 'wait' : 'off';
         teksStatus = 'MENGHUBUNGKAN…';
         teksSub = s.message || (mode === 'native' && !s.running ? 'Menyalakan layanan PTT…' : 'Menyambungkan ke kanal suara…');
@@ -734,8 +925,10 @@
       } else {
         kelas = '';
         teksStatus = 'SIAP';
-        teksSub = n + ' online · kode ' + prettyKode(kode);
-        teksPetunjuk = 'Tahan tombol, lepas untuk selesai.';
+        teksSub = n + ' online · kode ' + prettyKode(kode) + (setelan.vox ? ' · VOX aktif' : '');
+        teksPetunjuk = setelan.vox
+          ? 'VOX aktif: bicara otomatis saat mendeteksi suara.'
+          : 'Tahan tombol, lepas untuk selesai.';
       }
       if (s.connected && s.message && !showAlert) {
         showAlert = true;
@@ -755,7 +948,14 @@
     }
     if (tombol) {
       tombol.className = 'ptt-tombol ' + kelas;
-      tombol.disabled = lokal || mode === 'loading' || mode === 'error' || mode === 'idle';
+      tombol.disabled = lokal || mode === 'loading' || mode === 'error' || mode === 'idle' || setelan.paused;
+    }
+    if (jedaBtn) {
+      const bisaJeda = mode === 'native' || mode === 'web';
+      jedaBtn.style.display = bisaJeda ? '' : 'none';
+      jedaBtn.textContent = setelan.paused ? 'Lanjutkan' : 'Jeda';
+      jedaBtn.classList.toggle('aktif', !!setelan.paused);
+      jedaBtn.setAttribute('aria-pressed', String(!!setelan.paused));
     }
     if (cobaLagi) cobaLagi.style.display = showCoba ? '' : 'none';
     if (boxPesan) {
@@ -767,6 +967,22 @@
       layarBtn.setAttribute('aria-pressed', String(layarOn));
       layarBtn.textContent = layarOn ? 'Layar menyala' : 'Layar tetap menyala';
     }
+
+    const cJeda = el('pttJedaChk');
+    if (cJeda) cJeda.checked = !!setelan.paused;
+    const cVox = el('pttVoxChk');
+    if (cVox) cVox.checked = !!setelan.vox;
+    const selVox = el('pttVoxLevel');
+    if (selVox) {
+      selVox.value = String(setelan.voxLevel);
+      selVox.disabled = !setelan.vox;
+    }
+    const barisPop = el('pttPopupBaris');
+    if (barisPop) barisPop.hidden = mode !== 'native';
+    const cPop = el('pttPopupChk');
+    if (cPop) cPop.checked = !!setelan.popupLock;
+    const izinBaris = el('pttPopupIzinBaris');
+    if (izinBaris) izinBaris.hidden = !(mode === 'native' && setelan.popupLock && !izinPopup);
   }
 
   function renderAnggota(anggota, talker, nama, connected) {
@@ -809,7 +1025,7 @@
     }
   }
   function layarPttAktif() {
-    return document.body && document.body.dataset.layar === 'ptt';
+    return document.body && (document.body.dataset.layar === 'beranda' || document.body.dataset.layar === 'ptt');
   }
 
   function salinKode() {
@@ -873,10 +1089,36 @@
     const cobalagi = el('pttCobaLagi');
     if (cobalagi) cobalagi.addEventListener('click', tombolCobaLagi);
 
+    const jedaBtn = el('pttJedaBtn');
+    if (jedaBtn) jedaBtn.addEventListener('click', () => ubahSetelan({ paused: !setelan.paused }));
+
+    const panelBtn = el('pttSetelanBtn');
+    const panel = el('pttSetelanPanel');
+    if (panelBtn && panel) {
+      panelBtn.addEventListener('click', () => {
+        panel.hidden = !panel.hidden;
+        panelBtn.setAttribute('aria-expanded', String(!panel.hidden));
+      });
+    }
+    const cJeda = el('pttJedaChk');
+    if (cJeda) cJeda.addEventListener('change', () => ubahSetelan({ paused: cJeda.checked }));
+    const cVox = el('pttVoxChk');
+    if (cVox) cVox.addEventListener('change', () => ubahSetelan({ vox: cVox.checked }));
+    const selVox = el('pttVoxLevel');
+    if (selVox) selVox.addEventListener('change', () => ubahSetelan({ voxLevel: Number(selVox.value) }));
+    const cPop = el('pttPopupChk');
+    if (cPop) cPop.addEventListener('change', () => ubahSetelan({ popupLock: cPop.checked }));
+    const izinBtn = el('pttPopupIzinBtn');
+    if (izinBtn) izinBtn.addEventListener('click', () => {
+      try { if (native && native.pttMintaIzinPopup) native.pttMintaIzinPopup(); else toast('Pengaturan izin popup hanya ada di APK Android.'); } catch (e) {}
+    });
+
     document.addEventListener('keydown', (e) => {
       if (e.code !== 'Space' || e.repeat || !layarPttAktif()) return;
       const tag = (e.target && e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      const ae = document.activeElement;
+      if (ae && ae !== tb && /^(a|button|input|select|textarea)$/i.test(ae.tagName || '')) return;
       e.preventDefault();
       tekananMulai(e);
     });
