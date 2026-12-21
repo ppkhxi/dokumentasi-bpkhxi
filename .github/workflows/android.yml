@@ -41,7 +41,11 @@ jobs:
 
       - name: Ambil versi dari index.html
         id: versi
-        run: echo "nama=$(grep -oP "const VERSI = '\K[^']+" www/index.html)" >> "$GITHUB_OUTPUT"
+        run: |
+          v="$(grep -oP "const VERSI = '\K[^']+" www/index.html)"
+          # Build uji dari branch selain main diberi akhiran agar mudah dibedakan dari versi lapangan.
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then v="$v-peta"; fi
+          echo "nama=$v" >> "$GITHUB_OUTPUT"
 
       - name: Salin aplikasi web ke dalam APK (assets)
         run: |

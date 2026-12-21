@@ -16,6 +16,8 @@
  *   9. Peta kerja GeoPDF ArcGIS: baca BBox+LPTS+GPTS, potong ke bingkai peta, tempel 4 sudut (miring ikut).
  *      Gambar/PDF tanpa georeferensi: kalibrasi titik ikat >=3 dengan residual & RMSE.
  *  10. Ukur jarak/luas, rekam jejak, navigasi ke titik, koordinat UTM/DD, pencarian, ekspor GeoJSON/KML.
+ *  11. Kualitas GNSS: status fix, akurasi, satelit per konstelasi, HDOP/VDOP, L5; disimpan di titik GPS.
+ *  12. Tombol Kamera membuka Kamera X dkpoint dan kembali ke peta setelah foto tersimpan.
  *
  * Belum termasuk (tahap berikutnya): sinkron room/MEGA, berbagi antar room, GeoTIFF, edit lubang poligon.
  */
@@ -44,7 +46,9 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.location.GnssStatus
 import android.location.Location
+import android.location.OnNmeaMessageListener
 import android.location.LocationListener
 import android.location.LocationManager
 import android.media.ExifInterface
@@ -561,6 +565,81 @@ object GeoPdf {
 }
 
 /* ============================================================
+ * 4b. KUALITAS GNSS (GPS internal HP; siap untuk receiver RTK eksternal)
+ * ============================================================ */
+
+class KualitasGnss {
+    var waktuLokasi = 0L
+    var akurasi = Float.NaN
+    var akurasiV = Float.NaN
+    var ggaQ = -1            // NMEA GGA: 0 tidak valid, 1 GPS, 2 DGPS/SBAS, 4 RTK Fix, 5 RTK Float, 6 estimasi
+    var satGga = -1
+    var hdop = Double.NaN; var vdop = Double.NaN; var pdop = Double.NaN
+    var modeGsa = 0          // 1 tidak fix, 2 = 2D, 3 = 3D
+    var satDipakai = 0; var satTerlihat = 0
+    var l5 = false
+    var perKonstelasi = sortedMapOf<String, IntArray>()           // nama -> [dipakai, terlihat]
+    var sinyal = listOf<Triple<String, Float, Boolean>>()         // label, C/N0 dB-Hz, dipakai
+
+    fun adaFix(now: Long = System.currentTimeMillis()) = now - waktuLokasi < 5000 && !akurasi.isNaN()
+
+    fun status(now: Long = System.currentTimeMillis()): String = when {
+        !adaFix(now) -> "Belum fix"
+        ggaQ == 4 -> "RTK Fix"; ggaQ == 5 -> "RTK Float"; ggaQ == 2 -> "DGPS/SBAS"; ggaQ == 6 -> "Estimasi"
+        else -> "Single"
+    }
+
+    fun dimensi() = if (modeGsa == 2) "2D" else "3D"
+
+    /** 0 = baik, 1 = sedang, 2 = buruk/belum fix */
+    fun tingkat(now: Long = System.currentTimeMillis()): Int = when {
+        !adaFix(now) -> 2
+        ggaQ == 4 || ggaQ == 5 -> 0
+        akurasi <= 5f && (satDipakai == 0 || satDipakai >= 8) -> 0
+        akurasi <= 15f -> 1
+        else -> 2
+    }
+
+    fun ringkas(): String {
+        if (!adaFix()) return "🔴 Belum fix · ${satDipakai}/${satTerlihat} sat"
+        val ikon = arrayOf("🟢", "🟠", "🔴")[tingkat()]
+        val h = if (hdop.isNaN()) "" else String.format(Locale.US, " · HDOP %.1f", hdop)
+        return "$ikon ${dimensi()} · ${status()} · ±${akurasi.roundToInt()} m · ${satDipakai}/${satTerlihat} sat$h"
+    }
+
+    companion object {
+        fun namaKonstelasi(t: Int) = when (t) {
+            GnssStatus.CONSTELLATION_GPS -> "GPS"; GnssStatus.CONSTELLATION_GLONASS -> "GLONASS"
+            GnssStatus.CONSTELLATION_GALILEO -> "Galileo"; GnssStatus.CONSTELLATION_BEIDOU -> "BeiDou"
+            GnssStatus.CONSTELLATION_QZSS -> "QZSS"; GnssStatus.CONSTELLATION_SBAS -> "SBAS"
+            7 -> "NavIC"; else -> "Lain"
+        }
+    }
+}
+
+object Nmea {
+    /** Baca kalimat GGA/GSA ke dalam k. Aman untuk talker GP/GN/GL/GA/GB. */
+    fun baca(kalimat: String, k: KualitasGnss) {
+        val t = kalimat.trim().substringBefore('*')
+        if (t.length < 7 || t[0] != '$') return
+        val f = t.split(',')
+        when (t.substring(3, 6)) {
+            "GGA" -> {
+                f.getOrNull(6)?.toIntOrNull()?.let { k.ggaQ = it }
+                f.getOrNull(7)?.toIntOrNull()?.let { k.satGga = it }
+                f.getOrNull(8)?.toDoubleOrNull()?.let { k.hdop = it }
+            }
+            "GSA" -> {
+                f.getOrNull(2)?.toIntOrNull()?.let { k.modeGsa = it }
+                f.getOrNull(15)?.toDoubleOrNull()?.let { k.pdop = it }
+                f.getOrNull(16)?.toDoubleOrNull()?.let { k.hdop = it }
+                f.getOrNull(17)?.toDoubleOrNull()?.let { k.vdop = it }
+            }
+        }
+    }
+}
+
+/* ============================================================
  * 5. ACTIVITY PETA
  * ============================================================ */
 
@@ -618,6 +697,8 @@ class PetaActivity : Activity() {
     private var sudahGetar = false
     private var arahHp = 0f
     private var lokasiTerakhir: Location? = null
+    private val gnss = KualitasGnss()
+    private lateinit var chipGnss: TextView
 
     // view
     private lateinit var silang: Silang
@@ -663,8 +744,8 @@ class PetaActivity : Activity() {
     }
 
     override fun onStart() { super.onStart(); mapView.onStart() }
-    override fun onResume() { super.onResume(); mapView.onResume(); mulaiSensor() }
-    override fun onPause() { super.onPause(); mapView.onPause(); hentikanSensor() }
+    override fun onResume() { super.onResume(); mapView.onResume(); mulaiSensor(); mulaiGnss() }
+    override fun onPause() { super.onPause(); mapView.onPause(); hentikanSensor(); hentikanGnss() }
     override fun onStop() { super.onStop(); mapView.onStop() }
     override fun onLowMemory() { super.onLowMemory(); mapView.onLowMemory() }
     override fun onDestroy() { super.onDestroy(); hentikanRekam(false); mapView.onDestroy() }
@@ -710,7 +791,7 @@ class PetaActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        aktifkanLokasi(); pindaiFoto()
+        aktifkanLokasi(); pindaiFoto(); hentikanGnss(); mulaiGnss()
     }
 
     /* ============================================================
@@ -757,6 +838,11 @@ class PetaActivity : Activity() {
         b1.addView(tombolRoom, lp(0, -2, 1f))
         b1.addView(tombol("🔍 Cari", INK) { bukaCari() }, lp(kiri = 8))
         atas.addView(b1)
+        chipGnss = teks("📡 Menunggu GNSS…", 13f, INK, true).apply {
+            background = latar(0xEEFFFFFF.toInt(), 10, 1); setPadding(dp(10), dp(6), dp(10), dp(6))
+            setOnClickListener { bukaPanelGnss() }
+        }
+        atas.addView(chipGnss, lp(-1, -2, atas = 6))
         barKoord = teks("", 12f, INK).apply { background = latar(0xEEFFFFFF.toInt(), 10); setPadding(dp(10), dp(6), dp(10), dp(6)); typeface = Typeface.MONOSPACE }
         atas.addView(barKoord, lp(-1, -2, atas = 6))
         pilStatus = teks("", 13f, Color.WHITE, true).apply { background = latar(INK, 20); setPadding(dp(14), dp(8), dp(14), dp(8)); visibility = View.GONE; gravity = Gravity.CENTER }
@@ -1159,6 +1245,13 @@ class PetaActivity : Activity() {
             else -> "Luas ${Geo.teksLuas(Geo.luas(g))} · Keliling ${Geo.teksJarak(Geo.panjang(g, true))}"
         }
         isi.addView(teks(ukuran, 13f, INK).apply { typeface = Typeface.MONOSPACE }, lp(atas = 12))
+        val sumber = when (o.attr.optString("_sumber")) {
+            "gps" -> "📡 GPS rata-rata ${o.attr.optString("_n")}× · ±${o.attr.optString("_akurasi")} m · ${o.attr.optString("_status")} · ${o.attr.optString("_sat")} sat" +
+                    o.attr.optString("_hdop").let { if (it.isEmpty()) "" else " · HDOP $it" }
+            "silang" -> "✛ Posisi dari tanda silang (digitasi di peta)"
+            else -> ""
+        }
+        if (sumber.isNotEmpty()) isi.addView(teks(sumber, 12f, T2), lp(atas = 6))
         isi.addView(teks("Dibuat ${o.dibuatOleh} · ${tgl(o.dibuatPada)}" + if (o.diubahPada != o.dibuatPada) "\nDiubah ${tgl(o.diubahPada)}" else "", 12f, T2), lp(atas = 8))
         val milikSaya = o.dibuatOleh == saya
         if (!milikSaya) isi.addView(teks("🔒 Hanya ${o.dibuatOleh} yang dapat mengubah objek ini.", 13f, WARN, true), lp(atas = 10))
@@ -1169,7 +1262,7 @@ class PetaActivity : Activity() {
         if (milikSaya) b.setNeutralButton("Ubah…") { _, _ ->
             dialog().setItems(arrayOf("✏️ Edit atribut", "📐 Edit bentuk", "🗑 Hapus")) { _, i ->
                 when (i) {
-                    0 -> formAtribut(l, o.attr) { baru -> o.attr = baru; o.diubahPada = System.currentTimeMillis(); db.simpanObjek(o); gambarLapisan(l) }
+                    0 -> formAtribut(l, o.attr) { baru -> o.attr.keys().forEach { if (it.startsWith("_")) baru.put(it, o.attr.get(it)) }; o.attr = baru; o.diubahPada = System.currentTimeMillis(); db.simpanObjek(o); gambarLapisan(l) }
                     1 -> mulaiEditBentuk(o, l)
                     2 -> { db.tandaiHapus(o.uuid, true); objek[l.id]?.remove(o); gambarLapisan(l)
                         tampilUndo("Objek dihapus") { db.tandaiHapus(o.uuid, false); objek[l.id]?.add(o); gambarLapisan(l) } }
@@ -1290,11 +1383,11 @@ class PetaActivity : Activity() {
         aturMode(Mode.DIGIT)
         val btn = mutableListOf<Button>()
         if (l.jenis == "titik") {
-            btn += tombol("＋ Titik di silang", PRI, true) { simpanObjekBaru(l, mutableListOf(titikSilang())) }
-            btn += tombol("📡 GPS rata-rata", INK) { rataGps { p -> simpanObjekBaru(l, mutableListOf(p)) } }
+            btn += tombol("＋ Titik di silang", PRI, true) { simpanObjekBaru(l, mutableListOf(titikSilang()), JSONObject().put("_sumber", "silang")) }
+            btn += tombol("📡 GPS rata-rata", INK) { rataGps { p, meta -> simpanObjekBaru(l, mutableListOf(p), meta) } }
         } else {
             btn += tombol("＋ Titik", PRI, true) { riwayat += draft.map { it.copyOf() }; draft += titikSilang(); gambarDraft(); perbaruiInfoMode() }
-            btn += tombol("📡 GPS", INK) { rataGps { p -> riwayat += draft.map { it.copyOf() }; draft += p; gambarDraft(); perbaruiInfoMode() } }
+            btn += tombol("📡 GPS", INK) { rataGps { p, _ -> riwayat += draft.map { it.copyOf() }; draft += p; gambarDraft(); perbaruiInfoMode() } }
             btn += tombol("↶ Urungkan", INK) { urungkan() }
             btn += tombol("✔ Simpan objek", OK, true) {
                 val min = if (l.jenis == "garis") 2 else 3
@@ -1305,8 +1398,9 @@ class PetaActivity : Activity() {
         isiTombolMode(btn)
     }
 
-    private fun simpanObjekBaru(l: Lapisan, g: MutableList<DoubleArray>) {
+    private fun simpanObjekBaru(l: Lapisan, g: MutableList<DoubleArray>, meta: JSONObject? = null) {
         formAtribut(l, null) { attr ->
+            meta?.keys()?.forEach { attr.put(it, meta.get(it)) }
             val now = System.currentTimeMillis()
             val o = Objek(UUID.randomUUID().toString(), l.id, g, attr, saya, now, now)
             db.simpanObjek(o); objek.getOrPut(l.id) { mutableListOf() }.add(o); gambarLapisan(l)
@@ -1323,7 +1417,7 @@ class PetaActivity : Activity() {
 
     /** Rata-rata 5 pembacaan GPS (akurasi <= 30 m), batas waktu 40 detik. */
     @Suppress("MissingPermission")
-    private fun rataGps(selesai: (DoubleArray) -> Unit) {
+    private fun rataGps(selesai: (DoubleArray, JSONObject) -> Unit) {
         if (!punyaLokasi()) { toast("Izin lokasi belum diberikan"); return }
         val lm = getSystemService(LOCATION_SERVICE) as LocationManager
         val kumpul = mutableListOf<Location>()
@@ -1336,7 +1430,12 @@ class PetaActivity : Activity() {
             if (kumpul.size >= 5) {
                 lm.removeUpdates(dengar); ui.removeCallbacks(habis); pilStatus.visibility = if (merekam) View.VISIBLE else View.GONE
                 if (merekam) perbaruiPilRekam()
-                selesai(doubleArrayOf(kumpul.sumOf { it.longitude } / kumpul.size, kumpul.sumOf { it.latitude } / kumpul.size))
+                val p = doubleArrayOf(kumpul.sumOf { it.longitude } / kumpul.size, kumpul.sumOf { it.latitude } / kumpul.size)
+                val akr = kumpul.sumOf { it.accuracy.toDouble() } / kumpul.size
+                val meta = metaGps(akr, kumpul.size)
+                if (akr > 15) dialog().setTitle("Akurasi GPS buruk").setMessage(String.format(Locale.US, "Rata-rata ±%.0f m (%s, %d satelit). Tetap pakai titik ini?", akr, gnss.status(), gnss.satDipakai))
+                    .setPositiveButton("Tetap simpan") { _, _ -> selesai(p, meta) }.setNegativeButton("Ulangi nanti", null).show()
+                else selesai(p, meta)
             }
         }
         lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, dengar, Looper.getMainLooper())
@@ -1519,6 +1618,96 @@ class PetaActivity : Activity() {
             jejak.clear(); gambarJejak()
         }.show()
     }
+
+    /* ============================================================
+     * KUALITAS GNSS
+     * ============================================================ */
+
+    private var gnssJalan = false
+    private val dengarLokGnss = LocationListener { loc ->
+        lokasiTerakhir = loc
+        gnss.waktuLokasi = System.currentTimeMillis(); gnss.akurasi = loc.accuracy
+        gnss.akurasiV = if (Build.VERSION.SDK_INT >= 26 && loc.hasVerticalAccuracy()) loc.verticalAccuracyMeters else Float.NaN
+    }
+    private val dengarStatus = object : GnssStatus.Callback() {
+        override fun onSatelliteStatusChanged(st: GnssStatus) {
+            var dipakai = 0; var l5 = false
+            val per = sortedMapOf<String, IntArray>(); val sig = mutableListOf<Triple<String, Float, Boolean>>()
+            for (i in 0 until st.satelliteCount) {
+                val nama = KualitasGnss.namaKonstelasi(st.getConstellationType(i))
+                val a = per.getOrPut(nama) { IntArray(2) }; a[1]++
+                val u = st.usedInFix(i); if (u) { a[0]++; dipakai++ }
+                if (st.hasCarrierFrequencyHz(i) && st.getCarrierFrequencyHz(i) < 1.3e9f) l5 = true   // L5/E5a ≈ 1176 MHz
+                sig += Triple("${nama.take(3)} ${st.getSvid(i)}", st.getCn0DbHz(i), u)
+            }
+            gnss.satDipakai = dipakai; gnss.satTerlihat = st.satelliteCount; gnss.l5 = l5
+            gnss.perKonstelasi = per; gnss.sinyal = sig.sortedByDescending { it.second }
+        }
+    }
+    private val dengarNmea = OnNmeaMessageListener { pesan, _ -> Nmea.baca(pesan, gnss) }
+    private val detakGnss = object : Runnable {
+        override fun run() { perbaruiChipGnss(); ui.postDelayed(this, 1000) }
+    }
+
+    @Suppress("MissingPermission", "DEPRECATION")
+    private fun mulaiGnss() {
+        if (gnssJalan || !punyaLokasi()) return
+        val lm = getSystemService(LOCATION_SERVICE) as LocationManager
+        try {
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, dengarLokGnss, Looper.getMainLooper())
+            if (Build.VERSION.SDK_INT >= 30) { lm.registerGnssStatusCallback(mainExecutor, dengarStatus); lm.addNmeaListener(mainExecutor, dengarNmea) }
+            else { lm.registerGnssStatusCallback(dengarStatus, ui); lm.addNmeaListener(dengarNmea, ui) }
+            gnssJalan = true; ui.post(detakGnss)
+        } catch (e: Exception) { chipGnss.text = "📡 GNSS tidak tersedia" }
+    }
+
+    private fun hentikanGnss() {
+        if (!gnssJalan) return
+        val lm = getSystemService(LOCATION_SERVICE) as LocationManager
+        try { lm.removeUpdates(dengarLokGnss); lm.unregisterGnssStatusCallback(dengarStatus); lm.removeNmeaListener(dengarNmea) } catch (_: Exception) {}
+        ui.removeCallbacks(detakGnss); gnssJalan = false
+    }
+
+    private fun perbaruiChipGnss() {
+        chipGnss.text = gnss.ringkas()
+        val w = intArrayOf(OK, WARN, BAD)[gnss.tingkat()]
+        chipGnss.background = latar(0xF2FFFFFF.toInt(), 10, 2, w)
+    }
+
+    private fun bukaPanelGnss() {
+        val tv = teks("", 13f, INK).apply { typeface = Typeface.MONOSPACE }
+        fun isi() {
+            val g = gnss; val sb = StringBuilder()
+            sb.append("Status      : ${g.status()} (${g.dimensi()})\n")
+            sb.append("Akurasi H   : ${if (g.adaFix()) "±${g.akurasi.roundToInt()} m" else "-"}\n")
+            sb.append("Akurasi V   : ${if (g.akurasiV.isNaN()) "-" else "±${g.akurasiV.roundToInt()} m"}\n")
+            sb.append("Satelit     : ${g.satDipakai} dipakai / ${g.satTerlihat} terlihat\n")
+            fun d(v: Double) = if (v.isNaN()) "-" else String.format(Locale.US, "%.1f", v)
+            sb.append("HDOP/VDOP/PDOP: ${d(g.hdop)} / ${d(g.vdop)} / ${d(g.pdop)}\n")
+            sb.append("Dual-frekuensi (L5/E5a): ${if (g.l5) "ya" else "tidak terdeteksi"}\n\n")
+            sb.append("Konstelasi (dipakai/terlihat)\n")
+            g.perKonstelasi.forEach { (n, a) -> sb.append(String.format(Locale.US, "  %-8s %2d / %2d\n", n, a[0], a[1])) }
+            sb.append("\nKekuatan sinyal C/N0 (✓ = dipakai)\n")
+            g.sinyal.take(24).forEach { (n, c, u) ->
+                val bar = "█".repeat((c / 4).roundToInt().coerceIn(0, 12))
+                sb.append(String.format(Locale.US, "  %-10s %-12s %2.0f %s\n", n, bar, c, if (u) "✓" else ""))
+            }
+            sb.append("\nBaik: ±5 m & ≥8 sat · Sedang: ±5–15 m · Buruk: >15 m\nRTK Fix/Float tampil bila memakai receiver RTK eksternal.")
+            tv.text = sb.toString()
+        }
+        isi()
+        val segar = object : Runnable { override fun run() { isi(); ui.postDelayed(this, 1000) } }
+        val d = dialog().setTitle("Kualitas GNSS").setView(ScrollView(this).apply { setPadding(dp(16), dp(8), dp(16), dp(8)); addView(tv) })
+            .setPositiveButton("Tutup", null).create()
+        d.setOnDismissListener { ui.removeCallbacks(segar) }
+        d.show(); ui.postDelayed(segar, 1000)
+    }
+
+    /** Metadata kualitas posisi yang disimpan bersama objek (ikut diekspor). */
+    private fun metaGps(akurasiRata: Double, n: Int) = JSONObject().put("_sumber", "gps")
+        .put("_akurasi", String.format(Locale.US, "%.1f", akurasiRata)).put("_status", gnss.status())
+        .put("_sat", gnss.satDipakai).put("_hdop", if (gnss.hdop.isNaN()) "" else String.format(Locale.US, "%.1f", gnss.hdop))
+        .put("_n", n).put("_waktu_gps", System.currentTimeMillis())
 
     /* ============================================================
      * NAVIGASI KE TITIK (stake out)
@@ -1822,9 +2011,11 @@ class PetaActivity : Activity() {
     }
 
     private fun bukaKamera() {
-        // Kamera X dkpoint (watermark + EXIF) ada di MainActivity. Saat kembali, foto dipindai ulang di onActivityResult/onResume.
+        // Kamera X dkpoint (watermark + EXIF) ada di MainActivity. "aksi_widget=foto" = aksi yang sama dengan widget
+        // layar utama. "kembali_peta_native" meminta MainActivity membuka peta ini lagi setelah foto tersimpan.
         try {
-            startActivity(Intent().setClassName(this, "id.bpkh.dokumentasi.MainActivity").putExtra("buka", "kamera").addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            startActivity(Intent().setClassName(this, "id.bpkh.dokumentasi.MainActivity")
+                .putExtra("aksi_widget", "foto").putExtra("kembali_peta_native", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) { toast("Kamera dkpoint tidak ditemukan") }
     }
 
@@ -2137,6 +2328,7 @@ class PetaActivity : Activity() {
                 for (o in daftar) {
                     sb.append("<Placemark><name>${xml(judulObjek(o, l))}</name><ExtendedData>")
                     for (k in l.kolom) sb.append("<Data name=\"${xml(k.nama)}\"><value>${xml(o.attr.optString(k.k))}</value></Data>")
+                    for (m in listOf("_sumber", "_akurasi", "_status", "_sat", "_hdop")) if (o.attr.has(m)) sb.append("<Data name=\"${m.drop(1)}\"><value>${xml(o.attr.optString(m))}</value></Data>")
                     sb.append("<Data name=\"dibuat_oleh\"><value>${xml(o.dibuatOleh)}</value></Data></ExtendedData>")
                     val c = o.geom.joinToString(" ") { "${it[0]},${it[1]}" }
                     sb.append(when (l.jenis) {

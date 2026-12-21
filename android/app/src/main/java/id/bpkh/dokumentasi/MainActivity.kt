@@ -47,12 +47,16 @@ class MainActivity : Activity() {
         const val AKSI_VIDEO = "video"
         const val AKSI_FOTO = "foto"
         const val AKSI_PTT = "ptt"
+        /** Dikirim menu peta native: setelah foto tersimpan, kembali ke peta native. */
+        const val EXTRA_KEMBALI_PETA = "kembali_peta_native"
     }
 
     /** Satu klip video hasil kamera HP yang siap dibaca halaman web. */
     @Volatile private var berkasVideo: File? = null
     @Volatile private var statusVideo: String = "menunggu"   // menunggu | siap | batal
     private var aksiWidget: String? = null
+    /** Batas waktu (ms) permintaan kembali ke peta native; 0 = tidak ada. */
+    @Volatile private var kembaliPetaSampai = 0L
     private var halamanSiap = false
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -218,6 +222,10 @@ class MainActivity : Activity() {
     /** Aksi yang diminta widget layar utama (video/foto). */
     private fun bacaAksi(intent: Intent?) {
         aksiWidget = intent?.getStringExtra(EXTRA_AKSI)
+        if (intent?.getBooleanExtra(EXTRA_KEMBALI_PETA, false) == true) {
+            kembaliPetaSampai = System.currentTimeMillis() + 10 * 60_000L
+            intent.removeExtra(EXTRA_KEMBALI_PETA)
+        }
     }
 
     /** Jalankan aksi widget setelah halaman web selesai dimuat. */
@@ -265,8 +273,22 @@ class MainActivity : Activity() {
 
         /** Salinan cadangan foto ke Galeri HP (Pictures/dkpoint). */
         @JavascriptInterface
-        fun simpanKeGaleri(nama: String, base64: String): Boolean =
-            GaleriHp.simpan(this@MainActivity, nama, Base64.decode(base64, Base64.DEFAULT))
+        fun simpanKeGaleri(nama: String, base64: String): Boolean {
+            val ok = GaleriHp.simpan(this@MainActivity, nama, Base64.decode(base64, Base64.DEFAULT))
+            // Foto diambil dari tombol Kamera di peta native: kembali ke peta setelah tersimpan.
+            if (ok && System.currentTimeMillis() < kembaliPetaSampai) {
+                kembaliPetaSampai = 0L
+                runOnUiThread {
+                    web.postDelayed({
+                        try {
+                            startActivity(Intent(this@MainActivity, id.bpkh.dokumentasi.peta.PetaActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        } catch (_: Exception) {}
+                    }, 1500)
+                }
+            }
+            return ok
+        }
 
         @JavascriptInterface
         fun bagikanMulai() {
