@@ -20,9 +20,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import id.bpkh.dokumentasi.ptt.PttService
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : Activity() {
@@ -112,11 +114,10 @@ class MainActivity : Activity() {
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 val butuhKamera = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
-                if (!butuhKamera || punyaIzin(Manifest.permission.CAMERA)) {
-                    request.grant(request.resources)
-                } else {
-                    request.deny()
-                }
+                val butuhAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                val boleh = (!butuhKamera || punyaIzin(Manifest.permission.CAMERA)) &&
+                    (!butuhAudio || punyaIzin(Manifest.permission.RECORD_AUDIO))
+                if (boleh) request.grant(request.resources) else request.deny()
             }
 
             override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) {
@@ -520,6 +521,58 @@ class MainActivity : Activity() {
         fun versiAplikasi(): String = try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: ""
         } catch (_: Exception) { "" }
+
+        /* ---------- Walkie-talkie (PTT) ---------- */
+        @JavascriptInterface
+        fun pttIzinMikrofon(): Boolean = punyaIzin(Manifest.permission.RECORD_AUDIO)
+
+        @JavascriptInterface
+        fun pttMintaIzinMikrofon() {
+            runOnUiThread {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_IZIN)
+            }
+        }
+
+        /** Sambungkan layanan PTT ke kanal room. Dipanggil saat aplikasi terlihat. */
+        @JavascriptInterface
+        fun pttMulai(server: String, code: String, nama: String): Boolean {
+            if (!punyaIzin(Manifest.permission.RECORD_AUDIO)) {
+                runOnUiThread {
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_IZIN)
+                }
+                return false
+            }
+            return try {
+                PttService.connect(this@MainActivity, server, code, nama)
+                true
+            } catch (e: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun pttBerhenti() {
+            try { PttService.disconnect(this@MainActivity) } catch (_: Exception) {}
+        }
+
+        @JavascriptInterface
+        fun pttBicara(aktif: Boolean) {
+            try {
+                if (aktif) PttService.pressTalk() else PttService.releaseTalk()
+            } catch (_: Exception) {}
+        }
+
+        @JavascriptInterface
+        fun pttStatus(): String {
+            val s = PttService.state.value
+            return JSONObject().apply {
+                put("running", s.running)
+                put("connected", s.connected)
+                put("members", JSONArray(s.members))
+                put("talker", s.talker ?: JSONObject.NULL)
+                put("meTalking", s.meTalking)
+                put("waiting", s.waiting)
+                put("message", s.message ?: JSONObject.NULL)
+            }.toString()
+        }
     }
 
     /** Tampilkan kabar singkat di halaman web (fungsi pesan()). */

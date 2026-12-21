@@ -47,3 +47,11 @@ CREATE TABLE IF NOT EXISTS masukan (
   waktu     TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_masukan_waktu ON masukan (waktu);
+
+-- Kanal Walkie-Talkie (PTT) per room kerja. Satu kode undangan Raka PTT per room.
+CREATE TABLE IF NOT EXISTS ptt_room (
+  room   TEXT PRIMARY KEY,
+  code   TEXT NOT NULL,
+  relay  TEXT,
+  dibuat TEXT NOT NULL
+);
