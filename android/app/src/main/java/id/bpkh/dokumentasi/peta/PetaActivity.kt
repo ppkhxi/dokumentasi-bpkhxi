@@ -1826,9 +1826,10 @@ class PetaActivity : Activity() {
         val lama = lokasiTerakhir
         // Tolak lonjakan: fix buruk (>50 m) bila 15 detik terakhir ada fix yang jauh lebih baik
         if (lama != null && loc.accuracy > 50 && lama.accuracy < loc.accuracy / 2 && loc.time - lama.time < 15_000) return@LocationListener
-        lokasiTerakhir = loc
-        try { map?.locationComponent?.takeIf { it.isLocationComponentActivated }?.forceLocationUpdate(loc) } catch (_: Exception) {}
-        tambahEkor(loc)
+        val stabil = stabilkan(loc)
+        lokasiTerakhir = stabil
+        try { map?.locationComponent?.takeIf { it.isLocationComponentActivated }?.forceLocationUpdate(stabil) } catch (_: Exception) {}
+        tambahEkor(stabil)
         if (!sudahKeSaya && loc.accuracy <= 100) map?.let { m ->
             sudahKeSaya = true
             m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), max(m.cameraPosition.zoom, 16.0)))
@@ -1854,6 +1855,37 @@ class PetaActivity : Activity() {
     private val dengarNmea = OnNmeaMessageListener { pesan, _ -> Nmea.baca(pesan, gnss) }
     private val detakGnss = object : Runnable {
         override fun run() { perbaruiChipGnss(); gambarEkor(); ui.postDelayed(this, 1000) }
+    }
+
+    /*
+     * Penstabil posisi: saat diam, fix GPS yang melompat-lompat di sekitar titik yang sama dirata-rata
+     * (bobot 1/akurasi², bobot lama meluruh pelan), sehingga titik biru tenang dan makin tepat.
+     * Saat bergerak (kecepatan ≥ 1 m/s atau loncatan jauh di luar radius akurasi), langsung ikut fix baru.
+     */
+    private var posStabil: Location? = null
+    private var bobotStabil = 0.0
+
+    private fun stabilkan(loc: Location): Location {
+        val lama = posStabil
+        val akurasi = max(loc.accuracy.toDouble(), 2.0)
+        val wBaru = 1.0 / (akurasi * akurasi)
+        val bergerak = loc.hasSpeed() && loc.speed >= 1.0f
+        if (lama == null || bergerak || Geo.jarak(lama.latitude, lama.longitude, loc.latitude, loc.longitude) > max(akurasi, 5.0) * 1.5) {
+            posStabil = Location(loc); bobotStabil = wBaru
+            return Location(loc)
+        }
+        val wLama = bobotStabil * 0.92                           // fix lama perlahan kalah dengan yang baru
+        val w = wLama + wBaru
+        val hasil = Location(loc).apply {
+            latitude = (lama.latitude * wLama + loc.latitude * wBaru) / w
+            longitude = (lama.longitude * wLama + loc.longitude * wBaru) / w
+            if (loc.hasAltitude() && lama.hasAltitude()) altitude = (lama.altitude * wLama + loc.altitude * wBaru) / w
+            accuracy = max(1.0, sqrt(1.0 / w)).toFloat().coerceAtMost(loc.accuracy)
+            speed = 0f
+            if (lama.hasBearing()) bearing = lama.bearing
+        }
+        posStabil = hasil; bobotStabil = w
+        return Location(hasil)
     }
 
     /* Jejak gerak memudar (ala AlpineQuest): titik GPS 60 detik terakhir, makin lama makin transparan, lalu hilang. */

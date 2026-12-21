@@ -56,6 +56,20 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Tautan undangan room (https://dkpoint.pages.dev/?undangan=...) langsung membuka aplikasi -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="dkpoint.pages.dev" android:path="/" />
+                <data android:scheme="https" android:host="dkpoint.pages.dev" android:path="/index.html" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dkpoint" />
+            </intent-filter>
         </activity>
 
         <!-- Menu peta native: dibuka dari kartu "Peta Offline" di beranda dkpoint (bukan aplikasi terpisah). -->

@@ -1,10 +1,26 @@
-[{
-  "relation": ["delegate_permission/common.handle_all_urls"],
-  "target": {
-    "namespace": "android_app",
-    "package_name": "app.netlify.dkpoint.twa",
-    "sha256_cert_fingerprints": [
-      "04:54:EA:9F:81:07:D6:05:F8:7A:C2:01:80:80:B8:47:5B:76:4D:FF:5B:3E:40:A7:06:06:6A:D6:9C:82:7F:74"
-    ]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.netlify.dkpoint.twa",
+      "sha256_cert_fingerprints": [
+        "04:54:EA:9F:81:07:D6:05:F8:7A:C2:01:80:80:B8:47:5B:76:4D:FF:5B:3E:40:A7:06:06:6A:D6:9C:82:7F:74"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "id.bpkh.dokumentasi",
+      "sha256_cert_fingerprints": [
+        "FB:8E:E6:0E:69:AD:D8:1E:8B:8C:57:6B:73:65:92:15:1C:35:D3:48:B9:D7:F3:42:57:1A:1C:0C:37:89:6B:01"
+      ]
+    }
   }
-}]
+]

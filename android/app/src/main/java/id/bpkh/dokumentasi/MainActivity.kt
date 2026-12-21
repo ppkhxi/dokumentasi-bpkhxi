@@ -73,11 +73,14 @@ class MainActivity : Activity() {
                 (if (android.os.Build.VERSION.SDK_INT >= 26) android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
         } catch (_: Exception) {}
         val p = getSharedPreferences("dokumentasi", MODE_PRIVATE)
+        // Crash sebelumnya tidak lagi ditampilkan sebagai layar teks: aplikasi langsung dibuka normal,
+        // catatan crash dipindah ke log (bisa dibaca lewat DokumentasiNative.logCrash()).
         val crash = p.getString("crash_terakhir", null)
         if (crash != null) {
-            p.edit().remove("crash_terakhir").commit()
-            tampilkanTeks("Crash pada pembukaan sebelumnya:\n\n" + crash)
-            return
+            val log = (p.getString("crash_log", "") ?: "")
+            val baru = ("[" + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date()) + "]\n" + crash + "\n\n" + log).take(20000)
+            p.edit().remove("crash_terakhir").putString("crash_log", baru).commit()
+            pulihDariCrash = true
         }
         bacaAksi(intent)
         aman { mulai() }
@@ -86,6 +89,8 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // Tautan undangan dibuka saat aplikasi sudah berjalan: muat ulang halaman dengan parameter undangan.
+        urlUndangan(intent)?.let { u -> if (::web.isInitialized) web.loadUrl(u) }
         bacaAksi(intent)
         jalankanAksiWidget()
     }
@@ -125,6 +130,7 @@ class MainActivity : Activity() {
                 super.onPageFinished(view, url)
                 halamanSiap = true
                 jalankanAksiWidget()
+                if (pulihDariCrash) { pulihDariCrash = false; kabar("Aplikasi dibuka ulang setelah tertutup mendadak") }
             }
         }
         web.addJavascriptInterface(jembatan, "DokumentasiNative")
@@ -159,7 +165,7 @@ class MainActivity : Activity() {
         }
 
         mintaIzin()
-        web.loadUrl(URL_APP)
+        web.loadUrl(urlUndangan(intent) ?: URL_APP)
     }
 
 
@@ -290,9 +296,21 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onBackPressed() {
-        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+    /** URL halaman dengan parameter undangan dari tautan https://dkpoint.pages.dev/?undangan=... atau dkpoint://... */
+    private fun urlUndangan(i: Intent?): String? {
+        val d = i?.data ?: return null
+        val q = d.encodedQuery ?: return null
+        if (!q.contains("undangan=") && !q.contains("room=")) return null
+        return URL_APP + "?" + q
     }
+
+    @Deprecated("Activity API")
+    override fun onBackPressed() {
+        if (::web.isInitialized && web.canGoBack()) web.goBack() else super.onBackPressed()
+    }
+
+    /** true bila pembukaan ini menyusul crash; pesan singkat ditampilkan setelah halaman siap. */
+    private var pulihDariCrash = false
 
     /** Aksi yang diminta widget layar utama (video/foto). */
     private fun bacaAksi(intent: Intent?) {
@@ -335,6 +353,10 @@ class MainActivity : Activity() {
     }
 
     inner class JembatanApp {
+        /** Catatan crash terakhir (untuk dikirim ke pengembang bila perlu). */
+        @JavascriptInterface
+        fun logCrash(): String = prefs.getString("crash_log", "") ?: ""
+
         /** Buka menu peta native. Dipanggil dari web: DokumentasiNative.bukaPetaNative(S.room, S.nama) */
         @JavascriptInterface
         fun bukaPetaNative(room: String, petugas: String) {
@@ -355,7 +377,7 @@ class MainActivity : Activity() {
             if (ok && System.currentTimeMillis() < kembaliPetaSampai) {
                 kembaliPetaSampai = 0L
                 runOnUiThread {
-                    web.postDelayed({
+                    if (::web.isInitialized) web.postDelayed({
                         try {
                             startActivity(Intent(this@MainActivity, id.bpkh.dokumentasi.peta.PetaActivity::class.java)
                                 .putExtra(id.bpkh.dokumentasi.peta.PetaActivity.EXTRA_ROOM, prefs.getString("room_peta", null))
@@ -759,7 +781,7 @@ class MainActivity : Activity() {
 
     private fun kabar(teks: String) {
         runOnUiThread {
-            web.evaluateJavascript("if(typeof pesan==='function')pesan(${JSONObject.quote(teks)})", null)
+            if (::web.isInitialized) web.evaluateJavascript("if(typeof pesan==='function')pesan(${JSONObject.quote(teks)})", null)
         }
     }
 

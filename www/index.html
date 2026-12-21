@@ -17,9 +17,9 @@
 <script src="js/mega-engine.js"></script>
 <script src="js/qrcode.js"></script>
 <script src="peta.js"></script>
-<script src="js/ptt.js?v=4.20.0"></script>
+<script src="js/ptt.js?v=4.21.0"></script>
 <link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/baru.css?v=4.20.0">
+<link rel="stylesheet" href="css/baru.css?v=4.21.0">
 </head>
 <body data-layar="login">
 <script>/* Gaya tampilan dikunci ke modern (Material You); pilihan skin dihapus. */
@@ -38,7 +38,20 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
   <span class="g-chip">KHUSUS APLIKASI ANDROID</span>
   <h1>Pasang DKPoint APK</h1>
   <p>DKPoint sekarang hanya tersedia sebagai aplikasi Android. Versi web dan PWA sudah ditutup.</p>
+  <a class="g-unduh" id="gBukaUndangan" style="display:none" href="#">Buka undangan di aplikasi DKPoint</a>
   <a class="g-unduh" href="https://dkpoint.pages.dev/dl/dkpoint.apk">Unduh APK</a>
+  <script>
+  /* Tautan undangan dibuka di peramban: tawarkan membuka aplikasi yang sudah terpasang. */
+  (function(){
+    if(!/[?&](undangan|room)=/.test(location.search)) return;
+    var b = document.getElementById('gBukaUndangan');
+    b.href = 'intent://dkpoint.pages.dev/' + location.search + '#Intent;scheme=https;package=id.bpkh.dokumentasi;S.browser_fallback_url=' +
+      encodeURIComponent('https://dkpoint.pages.dev/dl/dkpoint.apk') + ';end';
+    b.style.display = '';
+    var h = document.querySelector('#gerbangApk h1'); if(h) h.textContent = 'Undangan room DKPoint';
+    var u = b.nextElementSibling; u.textContent = 'Belum punya aplikasi? Unduh APK'; u.style.background = '#E9EEF5'; u.style.color = '#0F2A44';
+  })();
+  </script>
   <p class="g-kecil">Pasang APK, lalu buka dari ikon <b>Dokumentasi</b>. Foto dan room yang sudah ada di MEGA tetap aman.</p>
 </div>
 
@@ -129,7 +142,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
               Belum punya akun? <a href="https://mega.nz/register" target="_blank" rel="noopener">Daftar gratis di MEGA</a>
             </p>
           </details>
-          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.20.0</span></div>
+          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.21.0</span></div>
           </div>
         </div>
       </div>
@@ -1056,7 +1069,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
    PORTAL DOKUMENTASI
    PWA satu halaman — satu layar aktif dalam satu waktu.
    ======================================================================= */
-const VERSI = '4.20.0';
+const VERSI = '4.21.0';
 if(/DokumentasiApp/.test(navigator.userAgent)) document.documentElement.classList.add('app-native');
 
 /* Mode jalan: 'apk' (wrapper native), 'pwa' (terpasang ke layar utama), atau 'web'. */
@@ -7672,7 +7685,7 @@ function gambarDialogRoom(){
           '<div style="display:flex;gap:4px">'+
             '<button class="tombol-kecil" data-aksi-room="anggota" data-room="'+esc(r.nama)+'" style="background:#2E7D32;color:#fff;padding:4px 8px;font-size:11px" title="Lihat Anggota">Anggota</button>'+
             '<button class="tombol-kecil sekunder" data-aksi-room="bagikan" data-room="'+esc(r.nama)+'" style="padding:4px 8px;font-size:11px" title="Bagikan Undangan">Share</button>'+
-            '<button class="tombol-kecil abu" data-aksi-room="hapus" data-room="'+esc(r.id||r.nama)+'" style="color:var(--merah);padding:4px 8px;font-size:11px" title="Hapus Room"></button>'+
+            '<button class="tombol-kecil abu" data-aksi-room="hapus" data-room="'+esc(r.id||r.nama)+'" style="color:var(--merah);padding:4px 8px;font-size:11px" title="Hapus Room">Hapus</button>'+
           '</div>'+
         '</div>';
       }).join('');
@@ -8326,7 +8339,7 @@ async function muatPengaturan(){
           '<div style="display:flex;gap:4px">'+
             (isHost ? '<button class="tombol-kecil" data-aksi-room="anggota" data-room="'+esc(r.nama)+'" style="background:#2E7D32;color:#fff;padding:3px 8px;font-size:11px">Anggota</button>' : '')+
             (isHost ? '<button class="tombol-kecil sekunder" data-aksi-room="bagikan" data-room="'+esc(r.nama)+'" style="padding:3px 8px;font-size:11px">Share</button>' : '')+
-            (isHost ? '<button class="tombol-kecil abu" data-aksi-room="hapus" data-room="'+esc(r.id||r.nama)+'" style="color:var(--merah);padding:3px 8px;font-size:11px"></button>' :
+            (isHost ? '<button class="tombol-kecil abu" data-aksi-room="hapus" data-room="'+esc(r.id||r.nama)+'" style="color:var(--merah);padding:3px 8px;font-size:11px">Hapus</button>' :
                       '<button class="tombol-kecil abu" data-aksi-room="keluar" data-room="'+esc(r.id||r.nama)+'" style="color:var(--oranye);padding:3px 8px;font-size:11px">Keluar</button>')+
           '</div></div>';
       }).join('')

@@ -1038,3 +1038,8 @@ body.ui-baru .kepala-alat .filter{height:36px!important;box-sizing:border-box!im
 body.ui-baru .kepala-alat .filter button{padding:0 10px!important;max-height:30px!important}
 /* Kamera foto: tombol Segarkan menggantikan pilihan Foto/Video (4.18.0) */
 body.ui-baru .segarkan-kamera{display:inline-block;height:30px;padding:0 14px;border:1px solid rgba(255,255,255,.35);border-radius:15px;background:rgba(0,0,0,.35);color:#fff;font:600 12px/28px inherit;cursor:pointer}
+/* Catatan kamera: ikon pensil tidak menimpa teks (4.21.0) */
+body.ui-baru .makior-input-wrap{position:relative!important;display:block!important}
+body.ui-baru .makior-input-wrap .makior-input-ic{position:absolute!important;left:12px!important;top:50%!important;transform:translateY(-50%)!important;width:16px!important;height:16px!important;margin:0!important;pointer-events:none;display:flex!important;align-items:center;justify-content:center;z-index:1}
+body.ui-baru .makior-input-wrap .makior-input-ic svg{width:16px!important;height:16px!important}
+body.ui-baru #inCatatanKamera{padding-left:38px!important;box-sizing:border-box!important;width:100%!important}
