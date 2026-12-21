@@ -2,7 +2,7 @@
    Strategi: cache-first untuk berkas aplikasi, dengan pembaruan di latar
    belakang. Foto TIDAK disimpan di sini — foto ada di IndexedDB. */
 
-const VERSI = 'dkpoint-v4.12.0-apk';
+const VERSI = 'dkpoint-v4.13.0-apk';
 const CACHE_TILES = 'dkpoint-tiles-v2';
 const MAKS_TILE = 1200;   // simpan lebih banyak tile basemap agar area kerja tetap bisa dibuka offline berhari-hari
 
@@ -17,7 +17,7 @@ const BERKAS = [
   './',
   './index.html',
   './css/app.css',
-  './css/baru.css?v=4.12.0',
+  './css/baru.css?v=4.13.0',
   './admin.html',
   './flyout.html',
   './privasi.html',
@@ -35,7 +35,7 @@ const BERKAS = [
   './js/leaflet-maplibre-gl.js',
   './js/megajs.umd.js',
   './js/mega-engine.js',
-  './js/ptt.js?v=4.12.0',
+  './js/ptt.js?v=4.13.0',
   './js/pdf.js',
   './js/jspdf.umd.min.js',
   './js/pdf.worker.js',

@@ -122,7 +122,6 @@ import java.util.Locale
 import java.util.UUID
 import java.util.regex.Pattern
 import java.util.zip.Inflater
-import java.util.zip.ZipInputStream
 import kotlin.concurrent.thread
 import kotlin.math.PI
 import kotlin.math.abs
@@ -335,11 +334,21 @@ object Geo {
     }
 
     /** (E, N) -> lat/lon */
-    fun dariUtm(e: Double, n: Double, zona: Int, selatan: Boolean): DoubleArray {
-        val x = e - 500000.0
-        val y = if (selatan) n - 10000000.0 else n
+    fun dariUtm(e: Double, n: Double, zona: Int, selatan: Boolean): DoubleArray =
+        dariTm(e, n, (zona - 1) * 6 - 180 + 3.0, K0, 500000.0, if (selatan) 10000000.0 else 0.0)
+
+    private fun busur(phi: Double): Double {
         val e4 = E2 * E2; val e6 = e4 * E2
-        val mu = y / K0 / (A * (1 - E2 / 4 - 3 * e4 / 64 - 5 * e6 / 256))
+        return A * ((1 - E2 / 4 - 3 * e4 / 64 - 5 * e6 / 256) * phi - (3 * E2 / 8 + 3 * e4 / 32 + 45 * e6 / 1024) * sin(2 * phi) +
+                (15 * e4 / 256 + 45 * e6 / 1024) * sin(4 * phi) - (35 * e6 / 3072) * sin(6 * phi))
+    }
+
+    /** Transverse Mercator umum (UTM, TM-3, dst.): (E, N) -> lat/lon. lon0/lat0 dalam derajat. */
+    fun dariTm(e: Double, n: Double, lon0: Double, k0: Double, fe: Double, fn: Double, lat0: Double = 0.0): DoubleArray {
+        val x = e - fe
+        val y = n - fn + k0 * busur(Math.toRadians(lat0))
+        val e4 = E2 * E2; val e6 = e4 * E2
+        val mu = y / k0 / (A * (1 - E2 / 4 - 3 * e4 / 64 - 5 * e6 / 256))
         val e1 = (1 - sqrt(1 - E2)) / (1 + sqrt(1 - E2))
         val p1 = mu + (3 * e1 / 2 - 27 * e1.pow(3) / 32) * sin(2 * mu) + (21 * e1 * e1 / 16 - 55 * e1.pow(4) / 32) * sin(4 * mu) +
                 (151 * e1.pow(3) / 96) * sin(6 * mu) + (1097 * e1.pow(4) / 512) * sin(8 * mu)
@@ -347,10 +356,10 @@ object Geo {
         val t1 = tan(p1).pow(2)
         val c1 = EP2 * cos(p1).pow(2)
         val r1 = A * (1 - E2) / (1 - E2 * sin(p1).pow(2)).pow(1.5)
-        val d = x / (n1 * K0)
+        val d = x / (n1 * k0)
         val lat = p1 - (n1 * tan(p1) / r1) * (d * d / 2 - (5 + 3 * t1 + 10 * c1 - 4 * c1 * c1 - 9 * EP2) * d.pow(4) / 24 +
                 (61 + 90 * t1 + 298 * c1 + 45 * t1 * t1 - 252 * EP2 - 3 * c1 * c1) * d.pow(6) / 720)
-        val lon = Math.toRadians((zona - 1) * 6 - 180 + 3.0) +
+        val lon = Math.toRadians(lon0) +
                 (d - (1 + 2 * t1 + c1) * d.pow(3) / 6 + (5 - 2 * c1 + 28 * t1 - 3 * c1 * c1 + 8 * EP2 + 24 * t1 * t1) * d.pow(5) / 120) / cos(p1)
         return doubleArrayOf(Math.toDegrees(lat), Math.toDegrees(lon))
     }
@@ -685,6 +694,8 @@ class PetaActivity : Activity() {
     private var objekEdit: Objek? = null
     private var vSel = -1
     private val riwayat = mutableListOf<List<DoubleArray>>()
+    /** Ukur: titik pertama = posisi GPS saya, ikut bergerak saat berjalan. */
+    private var ukurDariSaya = false
     private var titikSnap: DoubleArray? = null
     private val ingatIsian = HashMap<Long, JSONObject>()
     private var pkIkat: PetaKerja? = null
@@ -828,7 +839,7 @@ class PetaActivity : Activity() {
         val akar = FrameLayout(this)
         akar.addView(mapView, FrameLayout.LayoutParams(-1, -1))
 
-        silang = Silang(this).apply { visibility = View.GONE }
+        silang = Silang(this).apply { alpha = 0.75f }                 // selalu tampil: penanda pusat peta
         akar.addView(silang, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
 
         // bilah atas: room + cari, lalu koordinat
@@ -995,7 +1006,11 @@ class PetaActivity : Activity() {
         m.uiSettings.isTiltGesturesEnabled = false          // 3D tidak diperlukan
         m.addOnCameraMoveListener { saatKameraGerak() }
         m.addOnCameraIdleListener { saatKameraGerak() }
-        m.addOnMapClickListener { titik -> ketukPeta(m.projection.toScreenLocation(titik)); true }
+        m.addOnMapClickListener { titik ->
+            if (mode == Mode.UKUR) tambahTitikUkur(doubleArrayOf(titik.longitude, titik.latitude))
+            else ketukPeta(m.projection.toScreenLocation(titik))
+            true
+        }
         muatGaya()
         val c = prefs.getString("kamera", null)?.split(",")
         if (c != null && c.size == 3) m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(c[0].toDouble(), c[1].toDouble()), c[2].toDouble()))
@@ -1035,6 +1050,12 @@ class PetaActivity : Activity() {
             PF.circleColor(Expression.switchCase(Expression.eq(Expression.get("sel"), true), Expression.color(SNAP), Expression.color(Color.WHITE))),
             PF.circleRadius(Expression.switchCase(Expression.eq(Expression.get("sel"), true), Expression.literal(9f), Expression.literal(6f))),
             PF.circleStrokeColor(SNAP), PF.circleStrokeWidth(2.5f)))
+        s.addSource(GeoJsonSource("draft-lbl"))
+        s.addLayer(SymbolLayer("draft-lbl", "draft-lbl").withProperties(
+            PF.textField(Expression.get("t")), PF.textFont(arrayOf("NotoSans-Medium")), PF.textSize(13f),
+            PF.textColor(INK), PF.textHaloColor(Color.WHITE), PF.textHaloWidth(2.2f),
+            PF.textOffset(Expression.switchCase(Expression.eq(Expression.get("v"), true), Expression.literal(arrayOf(0f, -1.3f)), Expression.literal(arrayOf(0f, 0f)))),
+            PF.textAllowOverlap(true), PF.textIgnorePlacement(true)))
         s.addLayer(LineLayer("jejak-line", "jejak").withProperties(PF.lineColor(BAD), PF.lineWidth(4f), PF.lineCap(Property.LINE_CAP_ROUND)))
         s.addLayer(LineLayer("nav-line", "nav").withProperties(PF.lineColor(PRI), PF.lineWidth(2.5f), PF.lineDasharray(arrayOf(2f, 2f))))
         gambarDraft(); gambarJejak()
@@ -1079,7 +1100,7 @@ class PetaActivity : Activity() {
         val mpp = m.projection.getMetersPerPixelAtLatitude(p[1])
         val skala = (mpp * 160 / 0.0254).roundToInt()
         barKoord.text = String.format(Locale.US, "%.6f, %.6f   %s\n≈1:%,d%s", p[1], p[0], Geo.teksUtm(p[1], p[0]), skala,
-            if (lok != null) "   GPS ±${lok.accuracy.roundToInt()} m" else "   GPS -")
+            if (lok != null) "   GPS ±${lok.accuracy.roundToInt()} m · ✛ ${Geo.teksJarak(Geo.jarak(lok.latitude, lok.longitude, p[1], p[0]))} dari Anda" else "   GPS -")
         // snapping hanya saat mode menggambar/mengukur/mengedit
         titikSnap = null
         if (snapAktif && (mode == Mode.DIGIT || mode == Mode.UKUR || mode == Mode.EDIT)) {
@@ -1177,6 +1198,27 @@ class PetaActivity : Activity() {
         if (pts.size >= 2 && bentuk != "titik") f += Feature.fromGeometry(if (bentuk == "poligon" && pts.size >= 3) Polygon.fromLngLats(listOf(pts + listOf(pts[0]))) else LineString.fromLngLats(pts))
         pts.forEachIndexed { i, p -> f += Feature.fromGeometry(p).apply { addBooleanProperty("sel", i == vSel) } }
         s.getSourceAs<GeoJsonSource>("draft")?.setGeoJson(FeatureCollection.fromFeatures(f))
+        val lbl = mutableListOf<Feature>()
+        if (mode == Mode.UKUR) {
+            draft.forEachIndexed { i, v ->
+                lbl += Feature.fromGeometry(Point.fromLngLat(v[0], v[1])).apply { addStringProperty("t", namaTitikUkur(i)); addBooleanProperty("v", true) }
+                if (i > 0) {
+                    val a = draft[i - 1]
+                    lbl += Feature.fromGeometry(Point.fromLngLat((a[0] + v[0]) / 2, (a[1] + v[1]) / 2)).apply {
+                        addStringProperty("t", Geo.teksJarak(Geo.jarak(a[1], a[0], v[1], v[0]))); addBooleanProperty("v", false) }
+                }
+            }
+        }
+        s.getSourceAs<GeoJsonSource>("draft-lbl")?.setGeoJson(FeatureCollection.fromFeatures(lbl))
+    }
+
+    /** Nama titik ukur: "Saya", lalu A, B, C ... */
+    private fun namaTitikUkur(i: Int): String {
+        val k = if (ukurDariSaya) i - 1 else i
+        if (k < 0) return "Saya"
+        var n = k; var t = ""
+        do { t = ('A' + n % 26) + t; n = n / 26 - 1 } while (n >= 0)
+        return t
     }
 
     private fun gambarJejak() {
@@ -1506,7 +1548,7 @@ class PetaActivity : Activity() {
     private fun aturMode(m: Mode) {
         mode = m
         val aktif = m != Mode.NORMAL
-        silang.visibility = if (aktif) View.VISIBLE else View.GONE
+        silang.alpha = if (aktif) 1f else 0.75f
         panelMode.visibility = if (aktif) View.VISIBLE else View.GONE
         navBawah.visibility = if (aktif) View.GONE else View.VISIBLE     // sembunyikan tombol lain agar tidak tertekan
         kolomApung.visibility = if (aktif) View.GONE else View.VISIBLE
@@ -1516,7 +1558,7 @@ class PetaActivity : Activity() {
     }
 
     private fun keluarMode() {
-        draft.clear(); riwayat.clear(); vSel = -1; objekEdit = null; lapDigit = null; pkIkat = null
+        draft.clear(); riwayat.clear(); vSel = -1; objekEdit = null; lapDigit = null; pkIkat = null; ukurDariSaya = false
         aturMode(Mode.NORMAL)
     }
 
@@ -1539,11 +1581,14 @@ class PetaActivity : Activity() {
                 }
             }
             Mode.UKUR -> {
-                pilStatus.text = "📏 Mengukur"
-                val seg = if (draft.size >= 2) Geo.jarak(draft[draft.size - 2][1], draft[draft.size - 2][0], draft.last()[1], draft.last()[0]) else 0.0
-                val keSilang = if (draft.isNotEmpty()) { val c = titikSilang(); Geo.jarak(draft.last()[1], draft.last()[0], c[1], c[0]) } else 0.0
-                infoMode.text = "Total ${Geo.teksJarak(Geo.panjang(draft))} · segmen ${Geo.teksJarak(seg)} · ke silang ${Geo.teksJarak(keSilang)}" +
-                        (if (draft.size >= 3) "\nLuas ${Geo.teksLuas(Geo.luas(draft))} · Keliling ${Geo.teksJarak(Geo.panjang(draft, true))}" else "") + snap
+                pilStatus.text = if (ukurDariSaya) "📏 Ukur dari posisi Anda" else "📏 Mengukur"
+                val seg = (1 until draft.size).map { i -> "${namaTitikUkur(i - 1)}→${namaTitikUkur(i)} ${Geo.teksJarak(Geo.jarak(draft[i - 1][1], draft[i - 1][0], draft[i][1], draft[i][0]))}" }
+                val awal = when {
+                    draft.isEmpty() -> "Ketuk peta untuk titik pertama (GPS belum ada)"
+                    draft.size == 1 -> if (ukurDariSaya) "Ketuk peta: jarak dari Anda ke titik itu" else "Ketuk peta untuk titik berikutnya"
+                    else -> seg.takeLast(3).joinToString(" · ") + (if (draft.size > 2) "\nTotal ${Geo.teksJarak(Geo.panjang(draft))}" else "")
+                }
+                infoMode.text = awal + (if (draft.size >= 3) " · Luas ${Geo.teksLuas(Geo.luas(draft))}" else "") + snap
             }
             Mode.EDIT -> { pilStatus.text = "📐 Edit bentuk"; infoMode.text = "${draft.size} titik · ${if (vSel >= 0) "titik ${vSel + 1} dipilih" else "belum ada titik dipilih"}$snap" }
             Mode.IKAT -> { pilStatus.text = "📌 Titik ikat · ${pkIkat?.nama}"; infoMode.text = "${pkIkat?.ikat?.length() ?: 0} titik ikat. Arahkan silang ke titik yang koordinatnya diketahui." }
@@ -1556,14 +1601,33 @@ class PetaActivity : Activity() {
      * ============================================================ */
 
     private fun mulaiUkur() {
-        draft.clear(); riwayat.clear(); aturMode(Mode.UKUR)
+        draft.clear(); riwayat.clear()
+        val lok = posisiSaya()
+        ukurDariSaya = lok != null
+        if (lok != null) draft += doubleArrayOf(lok.longitude, lok.latitude)
+        aturMode(Mode.UKUR)
+        if (lok == null) toast("GPS belum ada: titik pertama dari ketukan pertama")
         isiTombolMode(listOf(
-            tombol("＋ Titik", PRI, true) { riwayat += draft.map { it.copyOf() }; draft += titikSilang(); gambarDraft(); perbaruiInfoMode() },
+            tombol("＋ Titik di ✛", PRI, true) { tambahTitikUkur(titikSilang()) },
             tombol("↶ Urungkan", INK) { urungkan() },
             tombol("💾 Simpan ke lapisan", OK) { simpanUkur() },
-            tombol("Hapus", INK) { draft.clear(); riwayat.clear(); gambarDraft(); perbaruiInfoMode() },
+            tombol("Ulang", INK) { mulaiUkur() },
             tombol("Tutup", INK) { keluarMode() }
         ))
+    }
+
+    /** Ketuk peta atau tombol ＋: tambah titik ukur. */
+    private fun tambahTitikUkur(p: DoubleArray) {
+        riwayat += draft.map { it.copyOf() }; draft += p
+        gambarDraft(); perbaruiInfoMode()
+    }
+
+    /** Dipanggil saat lokasi baru: titik "Saya" ikut bergerak. */
+    private fun geserTitikSaya(loc: Location) {
+        if (mode != Mode.UKUR || !ukurDariSaya || draft.isEmpty()) return
+        draft[0] = doubleArrayOf(loc.longitude, loc.latitude)
+        riwayat.forEach { r -> r.firstOrNull()?.let { it[0] = loc.longitude; it[1] = loc.latitude } }
+        gambarDraft(); perbaruiInfoMode()
     }
 
     private fun simpanUkur() {
@@ -1626,6 +1690,7 @@ class PetaActivity : Activity() {
     private var gnssJalan = false
     private val dengarLokGnss = LocationListener { loc ->
         lokasiTerakhir = loc
+        geserTitikSaya(loc)
         gnss.waktuLokasi = System.currentTimeMillis(); gnss.akurasi = loc.accuracy
         gnss.akurasiV = if (Build.VERSION.SDK_INT >= 26 && loc.hasVerticalAccuracy()) loc.verticalAccuracyMeters else Float.NaN
     }
@@ -1782,7 +1847,7 @@ class PetaActivity : Activity() {
         for (l in lapisan) isi.addView(kartuLapisan(l), lp(-1, -2, atas = 6))
         val b2 = baris()
         b2.addView(tombol("＋ Lapisan baru", PRI, true) { buatLapisan { bukaPanelLapisan() } }, lp(0, -2, 1f))
-        b2.addView(tombol("⤓ Impor", PRI) { pilihFile(RQ_IMPOR, arrayOf("application/geo+json", "application/json", "application/vnd.google-earth.kml+xml", "application/vnd.google-earth.kmz", "application/octet-stream", "*/*")) }, lp(0, -2, 1f, kiri = 8))
+        b2.addView(tombol("⤓ Impor", PRI) { pilihFile(RQ_IMPOR, arrayOf("*/*")) }, lp(0, -2, 1f, kiri = 8))
         isi.addView(b2, lp(-1, -2, atas = 8))
 
         judul("PETA KERJA (PDF / GAMBAR)")
@@ -2187,7 +2252,7 @@ class PetaActivity : Activity() {
         val file = folderPaket().listFiles()?.filter { !it.name.startsWith("tmp-") }?.sortedBy { it.name } ?: emptyList()
         val aktif = paketAktif()?.name
         val isi = kolomVertikal(14)
-        if (file.isEmpty()) isi.addView(teks("Belum ada paket. Tambahkan file .pmtiles / .mbtiles yang disiapkan admin (mis. hasil 'pmtiles extract' wilayah kerja).", 13f, T2))
+        if (file.isEmpty()) isi.addView(teks("Belum ada paket. Tambahkan file .pmtiles / .mbtiles yang disiapkan admin, atau Tile Package ArcGIS (.tpkx) yang otomatis dikonversi.", 13f, T2))
         var d: AlertDialog? = null
         for (f in file) {
             val k = kartu()
@@ -2204,7 +2269,10 @@ class PetaActivity : Activity() {
 
     private fun tambahPaket(uri: Uri) {
         val nama = namaFile(uri)
-        if (!(nama.endsWith(".pmtiles") || nama.endsWith(".mbtiles") || nama.endsWith(".json"))) { toast("Pilih file .pmtiles, .mbtiles, atau style .json"); return }
+        val kecil = nama.lowercase()
+        if (kecil.endsWith(".mpk") || kecil.endsWith(".mmpk") || kecil.endsWith(".vtpk")) { infoPaketArcgis(); return }
+        val tpkx = kecil.endsWith(".tpkx")
+        if (!(tpkx || kecil.endsWith(".pmtiles") || kecil.endsWith(".mbtiles") || kecil.endsWith(".json"))) { toast("Pilih file .pmtiles, .mbtiles, .tpkx, atau style .json"); return }
         val st = teks("Menyalin $nama…", 14f, INK)
         val tunggu = dialog().setView(kolomVertikal(20).apply { addView(st) }).setCancelable(false).show()
         thread {
@@ -2215,39 +2283,79 @@ class PetaActivity : Activity() {
                     val buf = ByteArray(1 shl 20); var n: Int
                     while (i.read(buf).also { n = it } > 0) { o.write(buf, 0, n); total += n; if (total % (16L shl 20) < (1 shl 20)) ui.post { st.text = "Menyalin $nama… ${ukuranFile(total)}" } }
                 } }
-                tmp.renameTo(File(folderPaket(), nama))
-                ui.post { tunggu.dismiss(); prefs.edit().putString("paket", nama).apply(); muatGaya(); toast("Paket $nama siap dipakai offline") }
+                val hasil = if (tpkx) {
+                    val mb = nama.substringBeforeLast('.') + ".mbtiles"
+                    try { Tpkx.keMbtiles(tmp, File(folderPaket(), mb)) { t -> ui.post { st.text = t } } } finally { tmp.delete() }
+                    mb
+                } else { tmp.renameTo(File(folderPaket(), nama)); nama }
+                ui.post { tunggu.dismiss(); prefs.edit().putString("paket", hasil).apply(); muatGaya(); toast("Paket $hasil siap dipakai offline") }
             } catch (e: Exception) { ui.post { tunggu.dismiss(); toast("Gagal menyalin: ${e.message}") } }
         }
     }
 
     /* ============================================================
-     * IMPOR (GeoJSON, KML, KMZ) & EKSPOR (GeoJSON, KML)
+     * IMPOR (GeoJSON, KML, KMZ, GeoPackage, Shapefile ZIP) & EKSPOR (GeoJSON, KML)
      * ============================================================ */
 
-    private class FiturImpor(val jenis: String, val geom: MutableList<DoubleArray>, val attr: JSONObject)
-
     private fun impor(uri: Uri) {
-        val nama = namaFile(uri).substringBeforeLast('.')
+        val namaAsli = namaFile(uri)
+        val nama = namaAsli.substringBeforeLast('.')
+        val kecil = namaAsli.lowercase()
+        if (kecil.endsWith(".mpk") || kecil.endsWith(".mmpk") || kecil.endsWith(".vtpk") || kecil.endsWith(".tpkx")) { infoPaketArcgis(); return }
+        val st = teks("Membaca $namaAsli…", 14f, INK)
+        val tunggu = dialog().setView(kolomVertikal(20).apply { addView(st) }).setCancelable(false).show()
         thread {
+            val tmp = File(cacheDir, "impor-${System.currentTimeMillis()}")
             try {
-                val bytes = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-                val fitur = when {
-                    bytes.size > 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() -> ZipInputStream(bytes.inputStream()).use { z ->
-                        var e = z.nextEntry; var hasil = listOf<FiturImpor>()
-                        while (e != null) { if (e.name.endsWith(".kml", true)) { hasil = bacaKml(z.readBytes().inputStream()); break }; e = z.nextEntry }
-                        hasil
+                contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { o -> i.copyTo(o, 1 shl 20) } }
+                val kepala = ByteArray(400); val n = tmp.inputStream().use { it.read(kepala) }.coerceAtLeast(0)
+                val awal = String(kepala, 0, n, Charsets.ISO_8859_1)
+                val hasil: List<LapisanImpor> = when {
+                    awal.startsWith("SQLite format 3") -> Gpkg.baca(tmp)
+                    awal.startsWith("PK") -> java.util.zip.ZipFile(tmp).use { z ->
+                        val e = z.entries().toList().filter { !it.isDirectory }
+                        when {
+                            e.any { it.name.endsWith(".shp", true) } -> Shp.baca(e.filter { x -> x.name.substringAfterLast('.').lowercase() in setOf("shp", "dbf", "prj", "cpg") }
+                                .associate { x -> x.name.lowercase() to z.getInputStream(x).use { it.readBytes() } })
+                            e.any { it.name.endsWith(".kml", true) } -> listOf(LapisanImpor(nama, z.getInputStream(e.first { it.name.endsWith(".kml", true) }).use { bacaKml(it) }))
+                            e.any { it.name.endsWith(".gpkg", true) } -> {
+                                val g = File(cacheDir, "impor-dalam.gpkg"); z.getInputStream(e.first { it.name.endsWith(".gpkg", true) }).use { i -> g.outputStream().use { i.copyTo(it) } }
+                                try { Gpkg.baca(g) } finally { g.delete() }
+                            }
+                            e.any { it.name.endsWith("root.json", true) || it.name.endsWith(".mmap", true) } -> throw IllegalArgumentException("Ini paket peta ArcGIS. Tambahkan lewat Kelola paket peta (.tpkx) atau ekspor ke GeoPackage.")
+                            else -> throw IllegalArgumentException("ZIP tidak berisi .shp, .kml, atau .gpkg")
+                        }
                     }
-                    String(bytes, 0, min(bytes.size, 400)).contains("<kml", true) -> bacaKml(bytes.inputStream())
-                    else -> bacaGeoJson(JSONObject(String(bytes)))
+                    awal.contains("<kml", true) -> listOf(LapisanImpor(nama, tmp.inputStream().use { bacaKml(it) }))
+                    else -> listOf(LapisanImpor(nama, bacaGeoJson(JSONObject(tmp.readText()))))
                 }
-                ui.post { simpanImpor(nama, fitur) }
-            } catch (e: Exception) { ui.post { toast("Impor gagal: ${e.message}") } }
+                ui.post {
+                    tunggu.dismiss()
+                    val isi = hasil.filter { it.fitur.isNotEmpty() }
+                    if (isi.isEmpty()) toast("Tidak ada objek yang terbaca")
+                    else {
+                        val total = isi.sumOf { simpanImpor(if (hasil.size > 1) it.nama else nama, it.fitur) }
+                        zoomKe(isi.flatMap { l -> l.fitur.flatMap { it.geom } })
+                        toast("$total objek diimpor ke ${isi.size} lapisan")
+                    }
+                }
+            } catch (e: Exception) { ui.post { tunggu.dismiss(); toast("Impor gagal: ${e.message}") } }
+            finally { tmp.delete() }
         }
     }
 
-    private fun simpanImpor(nama: String, fitur: List<FiturImpor>) {
-        if (fitur.isEmpty()) { toast("Tidak ada objek yang terbaca"); return }
+    /** Paket ArcGIS tertutup (.mpk/.mmpk/.vtpk) tidak bisa dibaca langsung: beri petunjuk ekspor. */
+    private fun infoPaketArcgis() {
+        dialog().setTitle("Paket ArcGIS").setMessage(
+            "Map Package (.mpk/.mmpk) dan Vector Tile Package (.vtpk) memakai format tertutup ArcGIS, jadi belum bisa dibuka langsung.\n\n" +
+            "Dari ArcGIS Pro, ekspor seperti ini:\n" +
+            "• Data vektor (titik, garis, poligon): Export Features / Feature Class to GeoPackage (.gpkg), atau Shapefile lalu ZIP. Impor lewat Lapisan › ⤓ Impor.\n" +
+            "• Peta dasar / citra: Create Tile Package dengan format .tpkx (skema WGS84 Web Mercator). Tambahkan lewat Kelola paket peta.\n" +
+            "• Layout peta: Export Layout ke GeoPDF, lalu ＋ Tambah GeoPDF.")
+            .setPositiveButton("Mengerti", null).show()
+    }
+
+    private fun simpanImpor(nama: String, fitur: List<FiturImpor>): Int {
         val now = System.currentTimeMillis(); var total = 0
         for ((jenis, grup) in fitur.groupBy { it.jenis }) {
             val kunciKolom = LinkedHashSet<String>(); grup.forEach { f -> f.attr.keys().forEach { kunciKolom += it } }
@@ -2259,7 +2367,7 @@ class PetaActivity : Activity() {
             for (f in grup) { val o = Objek(UUID.randomUUID().toString(), l.id, f.geom, f.attr, saya, now, now); db.simpanObjek(o); daftar += o }
             lapisan += l; objek[l.id] = daftar; gambarLapisan(l); total += daftar.size
         }
-        zoomKe(fitur.flatMap { it.geom }); toast("$total objek diimpor ke lapisan baru")
+        return total
     }
 
     private fun bacaGeoJson(j: JSONObject): List<FiturImpor> {

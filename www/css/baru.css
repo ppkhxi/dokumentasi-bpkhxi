@@ -938,3 +938,90 @@ body.ui-baru .ptt-beranda .ptt-isi-beranda{
   background:#fff!important;border:1px solid var(--b-line)!important;border-radius:22px!important;
   box-shadow:0 8px 20px rgba(13,31,53,.05)!important;
 }
+
+/* ========== BERANDA SATU LAYAR (tanpa scroll) ==========
+   Semua isi beranda muat di satu layar HP. Panel Walkie-Talkie mengisi sisa ruang
+   (tombol bicara mengecil di layar pendek); menu dibuat 4 kolom ringkas. */
+body.ui-baru #scBeranda.aktif{
+  display:flex!important;flex-direction:column!important;overflow:hidden!important;
+  padding:10px 14px calc(88px + var(--safe-b))!important;gap:8px!important;
+}
+body.ui-baru #scBeranda > *{flex:0 0 auto;margin-top:0!important;margin-bottom:0!important}
+/* spanduk info: satu baris ringkas */
+body.ui-baru #scBeranda #spandukSimulasi,body.ui-baru #scBeranda #spandukCadangan,body.ui-baru #scBeranda #spandukPasang{padding:7px 10px!important}
+body.ui-baru #scBeranda #spandukSimulasi p,body.ui-baru #scBeranda #spandukCadangan p,body.ui-baru #scBeranda #spandukPasang p{
+  margin:2px 0 0!important;font-size:10px!important;line-height:1.3!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.ui-baru #scBeranda #spandukSimulasi b,body.ui-baru #scBeranda #spandukCadangan b,body.ui-baru #scBeranda #spandukPasang b{font-size:11.5px!important}
+body.ui-baru #scBeranda #spandukCadangan .tombol,body.ui-baru #scBeranda #spandukPasang .tombol{margin-top:5px!important;padding:5px 10px!important;min-height:0!important;font-size:11px!important}
+/* sapaan + chip room dalam satu blok rapat */
+body.ui-baru #scBeranda .hero-baru{padding:0!important;min-height:0!important}
+body.ui-baru #scBeranda .hero-baru .nama{font-size:20px!important;line-height:1.15!important}
+body.ui-baru #scBeranda .hero-avatar{width:36px!important;height:36px!important;font-size:14px!important}
+body.ui-baru #scBeranda .hero-meta{margin:0!important}
+body.ui-baru #scBeranda .hero-meta .room-chip{height:26px!important}
+/* Walkie-Talkie: mengisi sisa tinggi layar */
+body.ui-baru #scBeranda .ptt-beranda{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow:hidden!important;display:flex!important;flex-direction:column!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-kartu-atas{padding:10px 14px!important;flex:0 0 auto!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-room-nama{font-size:18px!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-kode-row{margin-top:4px!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-pesan{padding:5px 10px!important;font-size:11px!important;margin:6px 8px 0!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-isi{flex:1 1 auto!important;min-height:0!important;padding:6px 10px 8px!important;justify-content:center!important;gap:2px!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-status{font-size:17px!important;min-height:0!important;line-height:1.2!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-substatus{font-size:10.5px!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-tombol-wadah{width:clamp(84px,17dvh,150px)!important;height:clamp(84px,17dvh,150px)!important;margin:4px 0!important;flex:0 0 auto}
+body.ui-baru #scBeranda .ptt-beranda .ptt-tombol{width:62%!important;height:62%!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-tombol svg{width:40%!important;height:40%!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-aksi{margin-top:2px!important;gap:6px!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-aksi-btn{padding:5px 10px!important;font-size:11px!important;min-height:0!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-catatan{display:none!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-lokal{padding:10px!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-lokal p{font-size:11px!important;margin:4px 0!important}
+/* statistik ringkas */
+body.ui-baru #scBeranda .statistik{padding:8px 10px!important;min-height:0!important}
+body.ui-baru #scBeranda .statistik b,body.ui-baru #scBeranda .statistik .angka{font-size:18px!important;line-height:1.1!important}
+body.ui-baru #scBeranda .statistik small,body.ui-baru #scBeranda .statistik span{font-size:9.5px!important}
+/* menu: judul disembunyikan, 4 kolom; Ambil Foto & Video tetap lebar */
+body.ui-baru #scBeranda .sec-head-baru{display:none!important}
+body.ui-baru #scBeranda .grid-menu{grid-template-columns:repeat(8,minmax(0,1fr))!important;gap:6px!important;padding-bottom:0!important}
+body.ui-baru #scBeranda .menu-kartu{padding:7px 2px!important;gap:3px!important;border-radius:14px!important}
+body.ui-baru #scBeranda .menu-kartu .ic{width:30px!important;height:30px!important;border-radius:10px!important}
+body.ui-baru #scBeranda .menu-kartu[data-menu="kamera"],body.ui-baru #scBeranda .menu-kartu[data-menu="video"]{grid-column:span 4!important;flex-direction:row!important;justify-content:flex-start!important;text-align:left!important;padding:8px 10px!important;gap:8px!important}
+body.ui-baru #scBeranda .menu-kartu[data-menu="kamera"] small,body.ui-baru #scBeranda .menu-kartu[data-menu="video"] small{display:none!important}
+body.ui-baru #scBeranda .menu-kartu[data-menu="kamera"] b,body.ui-baru #scBeranda .menu-kartu[data-menu="video"] b{font-size:12px!important}
+/* layar sangat pendek: sembunyikan teks tambahan walkie-talkie */
+@media (max-height:700px){
+  body.ui-baru #scBeranda .ptt-beranda .ptt-substatus,body.ui-baru #scBeranda .ptt-beranda .ptt-petunjuk{display:none!important}
+  body.ui-baru #scBeranda #spandukSimulasi p{display:none!important}
+}
+body.ui-baru #scBeranda .ptt-beranda{gap:6px!important;margin:0!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-kartu-atas{padding:8px 12px!important;border-radius:18px!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-kicker{font-size:8.5px!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-setelan-btn{flex-basis:26px!important;width:26px!important;height:26px!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-room-row{margin-top:2px!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-kode{font-size:11px!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-mini-btn{padding:3px 8px!important;font-size:10px!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-lokal{flex:1 1 auto!important;min-height:0!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-lokal[style*="none"]{display:none!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-lokal-ikon{display:none!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-lokal h3{font-size:14px!important;margin:0 0 4px!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-lokal p{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0 0 6px!important;text-align:center}
+body.ui-baru #scBeranda .ptt-beranda .ptt-lokal .tombol{padding:6px 14px!important;min-height:0!important;font-size:12px!important;margin:0!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-sembunyi{display:none!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-isi > *{flex-shrink:0!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-tombol-wadah{width:clamp(72px,14dvh,150px)!important;height:clamp(72px,14dvh,150px)!important}
+/* tombol bicara menyusut mengikuti sisa ruang (tidak pernah keluar dari kartu) */
+body.ui-baru #scBeranda .ptt-beranda .ptt-isi{justify-content:flex-start!important}
+body.ui-baru #scBeranda .ptt-beranda .ptt-isi > .ptt-tombol-wadah{flex:1 1 0!important;min-height:56px!important;max-height:150px!important;height:auto!important;width:auto!important;aspect-ratio:1/1!important;flex-shrink:1!important}
+@media (max-height:780px){
+  /* pesan PTT sama dengan sub-status di bawah judul; di layar pendek cukup satu */
+  body.ui-baru #scBeranda .ptt-beranda .ptt-pesan{display:none!important}
+  body.ui-baru #scBeranda .ptt-beranda .ptt-petunjuk{display:none!important}
+}
+@media (max-height:680px){
+  body.ui-baru #scBeranda .ptt-beranda .ptt-kicker{display:none!important}
+  body.ui-baru #scBeranda .ptt-beranda .ptt-kode-row{display:none!important}
+}
+@media (max-height:680px){
+  body.ui-baru #scBeranda .ptt-beranda .ptt-isi > .ptt-tombol-wadah{min-height:48px!important}
+  body.ui-baru #scBeranda .ptt-beranda .ptt-aksi{display:none!important}
+}
