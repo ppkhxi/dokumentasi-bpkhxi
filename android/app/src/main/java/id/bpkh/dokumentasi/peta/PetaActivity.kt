@@ -167,7 +167,9 @@ data class Lapisan(
     val scope: String /* pribadi|room */, val room: String, val owner: String,
     var kolom: List<Kolom>, var tampil: Boolean = true, var label: Boolean = true,
     var labelField: String = "", var labelMinZoom: Float = 0f, var symField: String = "",
-    var warna: Int = PRI
+    var warna: Int = PRI,
+    /** Simbologi lengkap (lihat Simbologi.kt). Kosong = warna tunggal / kategori lama. */
+    var gaya: JSONObject = JSONObject()
 )
 
 /** Satu objek di dalam lapisan. geom = daftar [lon, lat]; poligon = cincin luar tanpa titik penutup. */
@@ -202,15 +204,17 @@ val PAL = intArrayOf(0xFF1E8E3E.toInt(), 0xFFE37400.toInt(), 0xFFD93025.toInt(),
  * 2. DATABASE (SQLite)
  * ============================================================ */
 
-class DbPeta(ctx: Context) : SQLiteOpenHelper(ctx, "peta_native.db", null, 1) {
+class DbPeta(ctx: Context) : SQLiteOpenHelper(ctx, "peta_native.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE lapisan(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT, jenis TEXT, scope TEXT, room TEXT, owner TEXT, kolom TEXT, tampil INTEGER, label INTEGER, label_field TEXT, label_minzoom REAL, sym_field TEXT, warna INTEGER)")
+        db.execSQL("CREATE TABLE lapisan(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT, jenis TEXT, scope TEXT, room TEXT, owner TEXT, kolom TEXT, tampil INTEGER, label INTEGER, label_field TEXT, label_minzoom REAL, sym_field TEXT, warna INTEGER, gaya TEXT)")
         db.execSQL("CREATE TABLE objek(uuid TEXT PRIMARY KEY, lapisan_id INTEGER, geom TEXT, attr TEXT, dibuat_oleh TEXT, dibuat_pada INTEGER, diubah_pada INTEGER, dihapus INTEGER DEFAULT 0)")
         db.execSQL("CREATE INDEX ix_objek_lap ON objek(lapisan_id)")
         db.execSQL("CREATE TABLE petakerja(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT, file TEXT, w INTEGER, h INTEGER, aff TEXT, zona INTEGER, selatan INTEGER, opasitas REAL, tampil INTEGER, ikat TEXT, sumber TEXT, room TEXT)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, a: Int, b: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, a: Int, b: Int) {
+        if (a < 2) db.execSQL("ALTER TABLE lapisan ADD COLUMN gaya TEXT")
+    }
 
     fun lapisan(room: String): MutableList<Lapisan> {
         val out = mutableListOf<Lapisan>()
@@ -218,7 +222,8 @@ class DbPeta(ctx: Context) : SQLiteOpenHelper(ctx, "peta_native.db", null, 1) {
             while (c.moveToNext()) out += Lapisan(
                 c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getString(5),
                 Kolom.daftarDari(c.getString(6)), c.getInt(7) == 1, c.getInt(8) == 1, c.getString(9) ?: "",
-                c.getFloat(10), c.getString(11) ?: "", c.getInt(12)
+                c.getFloat(10), c.getString(11) ?: "", c.getInt(12),
+                try { JSONObject(c.getString(c.getColumnIndexOrThrow("gaya")) ?: "{}") } catch (e: Exception) { JSONObject() }
             )
         }
         return out
@@ -229,6 +234,7 @@ class DbPeta(ctx: Context) : SQLiteOpenHelper(ctx, "peta_native.db", null, 1) {
             put("nama", l.nama); put("jenis", l.jenis); put("scope", l.scope); put("room", l.room); put("owner", l.owner)
             put("kolom", Kolom.daftarJson(l.kolom)); put("tampil", if (l.tampil) 1 else 0); put("label", if (l.label) 1 else 0)
             put("label_field", l.labelField); put("label_minzoom", l.labelMinZoom); put("sym_field", l.symField); put("warna", l.warna)
+            put("gaya", l.gaya.toString())
         }
         return if (l.id > 0) { writableDatabase.update("lapisan", v, "id=?", arrayOf("${l.id}")); l.id }
         else writableDatabase.insert("lapisan", null, v)
@@ -1136,13 +1142,13 @@ class PetaActivity : Activity() {
         return Feature.fromGeometry(geom, p)
     }
 
-    /** Ekspresi warna: per kategori (kolom pilihan) atau warna tunggal lapisan. */
-    private fun warnaExpr(l: Lapisan): Expression {
-        val k = l.kolom.firstOrNull { it.k == l.symField && it.opsi.isNotEmpty() } ?: return Expression.color(l.warna)
-        val args = mutableListOf(Expression.toString(Expression.get(k.k)))
-        k.opsi.forEachIndexed { i, op -> args += Expression.literal(op); args += Expression.color(PAL[i % PAL.size]) }
-        args += Expression.color(0xFF9E9E9E.toInt())
-        return Expression.match(*args.toTypedArray())
+    /** Simbologi yang berlaku. Lapisan lama (symField + opsi formulir) diubah menjadi kategori. */
+    private fun gayaEfektif(l: Lapisan): JSONObject {
+        if (l.gaya.has("tipe")) return l.gaya
+        val k = l.kolom.firstOrNull { it.k == l.symField && it.opsi.isNotEmpty() }
+            ?: return JSONObject().put("tipe", "tunggal").put("warna", l.warna)
+        val kat = JSONObject(); k.opsi.forEachIndexed { i, op -> kat.put(op, PAL[i % PAL.size]) }
+        return JSONObject().put("tipe", "kategori").put("field", k.k).put("kat", kat).put("warna", l.warna)
     }
 
     private fun idLapis(l: Lapisan) = listOf("L${l.id}-fill", "L${l.id}-line", "L${l.id}-pt", "L${l.id}-lbl")
@@ -1163,12 +1169,16 @@ class PetaActivity : Activity() {
         } else src.setGeoJson(fc)
 
         val v = if (l.tampil) Property.VISIBLE else Property.NONE
-        val w = warnaExpr(l)
-        s.getLayerAs<CircleLayer>("L${l.id}-pt")?.setProperties(PF.visibility(v), PF.circleColor(w), PF.circleRadius(if (modeTerik) 9f else 7f),
-            PF.circleStrokeColor(Color.WHITE), PF.circleStrokeWidth(2.5f))
-        s.getLayerAs<LineLayer>("L${l.id}-line")?.setProperties(PF.visibility(v), PF.lineColor(w), PF.lineWidth(if (l.jenis == "garis") 3.5f else 2f),
-            PF.lineJoin(Property.LINE_JOIN_ROUND), PF.lineCap(Property.LINE_CAP_ROUND))
-        s.getLayerAs<FillLayer>("L${l.id}-fill")?.setProperties(PF.visibility(v), PF.fillColor(w), PF.fillOpacity(0.22f))
+        val g = gayaEfektif(l)
+        val w = Simbologi.warna(g, l.warna)
+        val tebal = Simbologi.lebar(g, l.jenis) + if (modeTerik) 1f else 0f
+        s.getLayerAs<CircleLayer>("L${l.id}-pt")?.setProperties(PF.visibility(v), PF.circleColor(w), PF.circleRadius(Simbologi.ukuran(g) + if (modeTerik) 2f else 0f),
+            PF.circleStrokeColor(if (g.optInt("tepi", 0) != 0) Expression.color(g.optInt("tepi")) else Expression.color(Color.WHITE)), PF.circleStrokeWidth(2.5f))
+        s.getLayerAs<LineLayer>("L${l.id}-line")?.setProperties(PF.visibility(v),
+            PF.lineColor(if (l.jenis == "poligon") Simbologi.tepi(g, w) else w), PF.lineWidth(tebal),
+            PF.lineJoin(Property.LINE_JOIN_ROUND), PF.lineCap(Property.LINE_CAP_ROUND),
+            PF.lineDasharray(if (Simbologi.putus(g)) arrayOf(3f, 2f) else arrayOf(1f, 0f)))
+        s.getLayerAs<FillLayer>("L${l.id}-fill")?.setProperties(PF.visibility(v), PF.fillColor(w), PF.fillOpacity(Simbologi.isi(g)))
 
         val lbl = s.getLayerAs<SymbolLayer>("L${l.id}-lbl") ?: return
         val adaLabel = l.tampil && l.label && labelSemua && l.labelField.isNotEmpty()
@@ -1867,7 +1877,7 @@ class PetaActivity : Activity() {
     private fun kartuLapisan(l: Lapisan): View {
         val k = kartu()
         val b1 = baris()
-        b1.addView(View(this).apply { background = latar(l.warna, 8) }, LinearLayout.LayoutParams(dp(14), dp(14)))
+        b1.addView(View(this).apply { background = latar(gayaEfektif(l).optInt("warna", l.warna), 8) }, LinearLayout.LayoutParams(dp(14), dp(14)))
         val kunci = if (l.owner != saya) " 🔒" else ""
         b1.addView(teks("${ikonJenis(l.jenis)} ${l.nama}$kunci", 15f, INK, true), lp(0, -2, 1f, kiri = 8))
         b1.addView(Switch(this).apply { isChecked = l.tampil; setOnCheckedChangeListener { _, c -> l.tampil = c; db.simpanLapisan(l); gambarLapisan(l) } })
@@ -1896,20 +1906,11 @@ class PetaActivity : Activity() {
         b3.addView(tombol("Label tampil: ${skala.firstOrNull { it.first == l.labelMinZoom }?.second ?: "z${l.labelMinZoom}"}", INK) {
             dialog().setTitle("Label muncul mulai skala").setItems(skala.map { it.second }.toTypedArray()) { _, i -> l.labelMinZoom = skala[i].first; db.simpanLapisan(l); gambarLapisan(l); bukaPanelLapisan() }.show()
         }, lp(0, -2, 1f))
-        val namaSym = l.kolom.firstOrNull { it.k == l.symField }?.nama ?: "satu warna"
-        b3.addView(tombol("Simbol: $namaSym", INK) { pilihSimbol(l) }, lp(0, -2, 1f, kiri = 6))
+        b3.addView(tombol("🎨 Simbologi: ${ringkasGaya(l)}", INK) { bukaSimbologi(l) }, lp(0, -2, 1f, kiri = 6))
         k.addView(b3, lp(-1, -2, atas = 6))
 
-        // legenda kategori
-        l.kolom.firstOrNull { it.k == l.symField }?.let { kol ->
-            val leg = baris()
-            kol.opsi.forEachIndexed { i, op ->
-                val n = objek[l.id].orEmpty().count { it.attr.optString(kol.k) == op }
-                leg.addView(View(this).apply { background = latar(PAL[i % PAL.size], 6) }, LinearLayout.LayoutParams(dp(10), dp(10)).apply { leftMargin = if (i == 0) 0 else dp(10) })
-                leg.addView(teks(" $op ($n)", 12f, INK))
-            }
-            k.addView(HorizontalScrollView(this).apply { addView(leg) }, lp(-1, -2, atas = 6))
-        }
+        // legenda simbologi
+        legenda(l)?.let { k.addView(it, lp(-1, -2, atas = 6)) }
 
         val b4 = baris()
         b4.addView(tombol("Ke lokasi", INK) { zoomKe(objek[l.id].orEmpty().flatMap { it.geom }); panel?.dismiss() }, lp(0, -2, 1f))
@@ -1931,17 +1932,231 @@ class PetaActivity : Activity() {
         dialog().setTitle(judul).setItems(kol.map { it.nama }.toTypedArray()) { _, i -> ok(kol[i].k) }.show()
     }
 
-    private fun pilihSimbol(l: Lapisan) {
-        val kol = l.kolom.filter { it.opsi.isNotEmpty() }
-        val nama = listOf("Satu warna (pilih warna)") + kol.map { "Menurut ${it.nama}" }
-        dialog().setTitle("Simbol").setItems(nama.toTypedArray()) { _, i ->
-            if (i == 0) {
-                val w = intArrayOf(PRI) + PAL
-                dialog().setTitle("Warna lapisan").setItems(arrayOf("Biru", "Hijau", "Oranye", "Merah", "Ungu", "Toska", "Coklat")) { _, j ->
-                    l.symField = ""; l.warna = w[j]; db.simpanLapisan(l); gambarLapisan(l); bukaPanelLapisan()
-                }.show()
-            } else { l.symField = kol[i - 1].k; db.simpanLapisan(l); gambarLapisan(l); bukaPanelLapisan() }
-        }.show()
+    /* ============================================================
+     * SIMBOLOGI (satu warna, kategori, bertingkat, warna asli file)
+     * ============================================================ */
+
+    private fun nilaiKolom(l: Lapisan, f: String) = objek[l.id].orEmpty().map { it.attr.optString(f) }
+
+    private fun adaWarnaAsli(l: Lapisan) = objek[l.id].orEmpty().any { it.attr.has("_warna") }
+
+    private fun ringkasGaya(l: Lapisan): String {
+        val g = gayaEfektif(l)
+        val kol = l.kolom.firstOrNull { it.k == g.optString("field") }?.nama ?: g.optString("field")
+        return when (Simbologi.tipe(g)) {
+            "kategori" -> "kategori $kol"
+            "bertingkat" -> "bertingkat $kol"
+            "asli" -> "warna file"
+            else -> "satu warna"
+        }
+    }
+
+    /** Legenda kecil di kartu lapisan. */
+    private fun legenda(l: Lapisan): View? {
+        val g = gayaEfektif(l)
+        val f = g.optString("field")
+        val item = mutableListOf<Pair<Int, String>>()
+        when (Simbologi.tipe(g)) {
+            "kategori" -> {
+                val kat = g.optJSONObject("kat") ?: return null
+                val hitung = nilaiKolom(l, f).groupingBy { it }.eachCount()
+                kat.keys().forEach { k -> item += kat.getInt(k) to "${k.ifEmpty { "(kosong)" }} (${hitung[k] ?: 0})" }
+                val lain = hitung.filterKeys { !kat.has(it) }.values.sum()
+                if (lain > 0) item += g.optInt("lain", Simbologi.ABU) to "lainnya ($lain)"
+            }
+            "bertingkat" -> {
+                val kelas = g.optJSONArray("kelas") ?: return null
+                val n = IntArray(kelas.length())
+                nilaiKolom(l, f).mapNotNull { Simbologi.angka(it) }.forEach { n[Simbologi.indeksKelas(kelas, it)]++ }
+                for (i in 0 until kelas.length()) { val k = kelas.getJSONObject(i)
+                    item += k.getInt("warna") to "${Simbologi.teksAngka(k.getDouble("min"))}–${Simbologi.teksAngka(k.getDouble("max"))} (${n[i]})" }
+            }
+            else -> return null
+        }
+        val leg = baris()
+        item.forEachIndexed { i, (w, t) ->
+            leg.addView(View(this).apply { background = latar(w, 6) }, LinearLayout.LayoutParams(dp(10), dp(10)).apply { leftMargin = if (i == 0) 0 else dp(10) })
+            leg.addView(teks(" $t", 12f, INK))
+        }
+        return HorizontalScrollView(this).apply { addView(leg) }
+    }
+
+    /** Pemilih warna: 16 kotak warna + kode hex. */
+    private fun pilihWarna(judul: String, ok: (Int) -> Unit) {
+        val wadah = kolomVertikal(16)
+        var d: AlertDialog? = null
+        Simbologi.PILIHAN.toList().chunked(4).forEach { brs ->
+            val b = baris()
+            brs.forEach { w ->
+                b.addView(View(this).apply {
+                    background = latar(w, 10, 1); minimumHeight = dp(48)
+                    setOnClickListener { d?.dismiss(); ok(w) }
+                }, lp(0, dp(48), 1f, kiri = 6, atas = 6))
+            }
+            wadah.addView(b)
+        }
+        val hex = EditText(this).apply { hint = "Kode warna, mis. #2E7D32"; setSingleLine() }
+        wadah.addView(hex, lp(-1, -2, atas = 10))
+        d = dialog().setTitle(judul).setView(wadah).setNegativeButton("Batal", null)
+            .setPositiveButton("Pakai kode") { _, _ ->
+                try { ok(Color.parseColor(hex.text.toString().trim().let { if (it.startsWith("#")) it else "#$it" })) } catch (e: Exception) { toast("Kode warna tidak valid") }
+            }.show()
+    }
+
+    private fun penggeser(judul: String, min: Float, max: Float, nilai: Float, satuan: String, ubah: (Float) -> Unit): View {
+        val k = kolomVertikal(0)
+        val t = teks("", 13f, INK)
+        fun tulis(v: Float) { t.text = "$judul: ${if (satuan == "%") "${(v * 100).roundToInt()}%" else "%.1f $satuan".format(Locale.US, v)}" }
+        tulis(nilai)
+        k.addView(t, lp(atas = 8))
+        k.addView(SeekBar(this).apply {
+            this.max = 100; progress = (((nilai - min) / (max - min)) * 100).roundToInt()
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, p: Int, dariUser: Boolean) { val v = min + (max - min) * p / 100f; tulis(v); if (dariUser) ubah(v) }
+                override fun onStartTrackingTouch(sb: SeekBar) {}
+                override fun onStopTrackingTouch(sb: SeekBar) {}
+            })
+        }, lp(-1, dp(40)))
+        return k
+    }
+
+    private fun kotakWarna(w: Int, klik: () -> Unit) = View(this).apply { background = latar(w, 8, 1); setOnClickListener { klik() } }
+
+    private fun bukaSimbologi(l: Lapisan) {
+        panel?.dismiss()
+        val asal = JSONObject(l.gaya.toString())
+        val g = JSONObject(gayaEfektif(l).toString())
+        val akar = kolomVertikal(16)
+        val detail = kolomVertikal(0)
+        val pilihTipe = baris()
+        akar.addView(teks("${ikonJenis(l.jenis)} ${l.nama} · ${objek[l.id]?.size ?: 0} objek", 13f, T2))
+        akar.addView(HorizontalScrollView(this).apply { addView(pilihTipe) }, lp(-1, -2, atas = 6))
+        akar.addView(detail)
+
+        fun terapkan() { l.gaya = g; gambarLapisan(l) }
+        lateinit var bangun: () -> Unit
+
+        fun kolomAngka() = l.kolom.filter { k -> val v = nilaiKolom(l, k.k).filter { it.isNotBlank() }; v.isNotEmpty() && v.count { Simbologi.angka(it) != null } * 10 >= v.size * 8 }
+        fun kolomSemua() = l.kolom.filter { it.tipe != "foto" }
+
+        fun isiKategori(f: String) { g.put("field", f).put("kat", Simbologi.buatKategori(nilaiKolom(l, f), g.optJSONObject("kat").takeIf { g.optString("field") == f })) }
+        fun isiKelas() {
+            val f = g.optString("field"); if (f.isEmpty()) return
+            val ramp = Simbologi.RAMP[g.optString("ramp")] ?: Simbologi.RAMP.values.first()
+            g.put("kelas", Simbologi.buatKelas(nilaiKolom(l, f).mapNotNull { Simbologi.angka(it) }, g.optInt("n", 5), g.optString("metode", "interval"), ramp))
+        }
+
+        bangun = {
+            val tipe = Simbologi.tipe(g)
+            pilihTipe.removeAllViews()
+            val daftar = mutableListOf("tunggal" to "Satu warna", "kategori" to "Kategori", "bertingkat" to "Bertingkat")
+            if (adaWarnaAsli(l)) daftar += "asli" to "Warna dari file"
+            daftar.forEachIndexed { i, (t, n) ->
+                pilihTipe.addView(tombol(n, if (t == tipe) PRI else INK, t == tipe) {
+                    g.put("tipe", t)
+                    if (t == "kategori" && !g.has("kat")) (kolomSemua().firstOrNull { it.k == g.optString("field") } ?: kolomSemua().firstOrNull())?.let { isiKategori(it.k) }
+                    if (t == "bertingkat") { if (kolomAngka().none { it.k == g.optString("field") }) kolomAngka().firstOrNull()?.let { g.put("field", it.k) }; isiKelas() }
+                    terapkan(); bangun()
+                }, lp(kiri = if (i == 0) 0 else 6))
+            }
+            detail.removeAllViews()
+            when (tipe) {
+                "tunggal" -> {
+                    val b = baris()
+                    b.addView(teks("Warna", 14f, INK), lp(0, -2, 1f))
+                    b.addView(kotakWarna(g.optInt("warna", l.warna)) { pilihWarna("Warna lapisan") { w -> g.put("warna", w); l.warna = w; terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(72), dp(40)))
+                    detail.addView(b, lp(-1, -2, atas = 12))
+                }
+                "kategori" -> {
+                    val f = g.optString("field")
+                    val namaF = l.kolom.firstOrNull { it.k == f }?.nama ?: "pilih kolom"
+                    detail.addView(tombol("Kolom: $namaF", INK) {
+                        val kol = kolomSemua(); if (kol.isEmpty()) { toast("Lapisan belum punya kolom"); return@tombol }
+                        dialog().setTitle("Kategori menurut kolom").setItems(kol.map { it.nama }.toTypedArray()) { _, i -> isiKategori(kol[i].k); terapkan(); bangun() }.show()
+                    }, lp(-1, -2, atas = 12))
+                    val kat = g.optJSONObject("kat")
+                    if (kat != null && f.isNotEmpty()) {
+                        val hitung = nilaiKolom(l, f).groupingBy { it }.eachCount()
+                        if (hitung.size > Simbologi.MAKS_KATEGORI) detail.addView(teks("${hitung.size} nilai berbeda; ${Simbologi.MAKS_KATEGORI} terbanyak diberi warna, sisanya \"lainnya\".", 12f, WARN), lp(atas = 6))
+                        kat.keys().asSequence().toList().forEach { v ->
+                            val b = baris()
+                            b.addView(kotakWarna(kat.getInt(v)) { pilihWarna(v.ifEmpty { "(kosong)" }) { w -> kat.put(v, w); terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(40), dp(32)))
+                            b.addView(teks(v.ifEmpty { "(kosong)" }, 14f, INK), lp(0, -2, 1f, kiri = 10))
+                            b.addView(teks("${hitung[v] ?: 0}", 13f, T2))
+                            detail.addView(b, lp(-1, -2, atas = 6))
+                        }
+                        val b = baris()
+                        b.addView(kotakWarna(g.optInt("lain", Simbologi.ABU)) { pilihWarna("Lainnya") { w -> g.put("lain", w); terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(40), dp(32)))
+                        b.addView(teks("lainnya", 14f, T2), lp(0, -2, 1f, kiri = 10))
+                        detail.addView(b, lp(-1, -2, atas = 6))
+                        detail.addView(tombol("Acak ulang warna", INK) {
+                            val acak = Simbologi.KATEGORI.toList().shuffled()
+                            kat.keys().asSequence().toList().forEachIndexed { i, v -> kat.put(v, acak[i % acak.size]) }; terapkan(); bangun()
+                        }, lp(-1, -2, atas = 8))
+                    }
+                }
+                "bertingkat" -> {
+                    val kol = kolomAngka()
+                    if (kol.isEmpty()) detail.addView(teks("Tidak ada kolom berisi angka di lapisan ini.", 13f, WARN), lp(atas = 12))
+                    else {
+                        val namaF = l.kolom.firstOrNull { it.k == g.optString("field") }?.nama ?: "pilih kolom"
+                        detail.addView(tombol("Kolom angka: $namaF", INK) {
+                            dialog().setTitle("Bertingkat menurut kolom").setItems(kol.map { it.nama }.toTypedArray()) { _, i -> g.put("field", kol[i].k); isiKelas(); terapkan(); bangun() }.show()
+                        }, lp(-1, -2, atas = 12))
+                        val b = baris()
+                        b.addView(tombol("${g.optInt("n", 5)} kelas", INK) {
+                            val n = arrayOf(3, 4, 5, 6, 7)
+                            dialog().setTitle("Jumlah kelas").setItems(n.map { "$it kelas" }.toTypedArray()) { _, i -> g.put("n", n[i]); isiKelas(); terapkan(); bangun() }.show()
+                        }, lp(0, -2, 1f))
+                        b.addView(tombol(if (g.optString("metode") == "kuantil") "Kuantil" else "Interval sama", INK) {
+                            dialog().setTitle("Metode kelas").setItems(arrayOf("Interval sama", "Kuantil (jumlah objek sama)")) { _, i -> g.put("metode", if (i == 0) "interval" else "kuantil"); isiKelas(); terapkan(); bangun() }.show()
+                        }, lp(0, -2, 1f, kiri = 6))
+                        detail.addView(b, lp(-1, -2, atas = 6))
+                        val namaRamp = g.optString("ramp").ifEmpty { Simbologi.RAMP.keys.first() }
+                        detail.addView(tombol("Gradasi: $namaRamp", INK) {
+                            val r = Simbologi.RAMP.keys.toTypedArray()
+                            dialog().setTitle("Gradasi warna").setItems(r) { _, i -> g.put("ramp", r[i]); isiKelas(); terapkan(); bangun() }.show()
+                        }, lp(-1, -2, atas = 6))
+                        legenda(l)?.let { detail.addView(it, lp(-1, -2, atas = 8)) }
+                    }
+                }
+                "asli" -> detail.addView(teks("Memakai warna yang tersimpan di file asal (gaya KML). Objek tanpa warna memakai warna lapisan.", 13f, T2), lp(atas = 12))
+            }
+
+            // tampilan umum sesuai jenis
+            detail.addView(teks("Tampilan", 14f, INK, true), lp(atas = 16))
+            when (l.jenis) {
+                "titik" -> {
+                    detail.addView(penggeser("Ukuran titik", 3f, 14f, Simbologi.ukuran(g), "px") { v -> g.put("ukuran", v.toDouble()); terapkan() })
+                    val b = baris()
+                    b.addView(teks("Warna tepi", 14f, INK), lp(0, -2, 1f))
+                    b.addView(kotakWarna(g.optInt("tepi", 0).takeIf { it != 0 } ?: Color.WHITE) { pilihWarna("Warna tepi titik") { w -> g.put("tepi", w); terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(72), dp(36)))
+                    detail.addView(b, lp(-1, -2, atas = 6))
+                }
+                "garis" -> {
+                    detail.addView(penggeser("Tebal garis", 1f, 10f, Simbologi.lebar(g, "garis"), "px") { v -> g.put("lebar", v.toDouble()); terapkan() })
+                    detail.addView(Switch(this).apply { text = "Garis putus-putus"; isChecked = Simbologi.putus(g); setOnCheckedChangeListener { _, c -> g.put("putus", c); terapkan() } }, lp(-1, -2, atas = 6))
+                }
+                else -> {
+                    detail.addView(penggeser("Transparansi isi", 0f, 1f, Simbologi.isi(g), "%") { v -> g.put("isi", v.toDouble()); terapkan() })
+                    detail.addView(penggeser("Tebal tepi", 0.5f, 8f, Simbologi.lebar(g, "poligon"), "px") { v -> g.put("lebar", v.toDouble()); terapkan() })
+                    val b = baris()
+                    b.addView(teks("Warna tepi", 14f, INK), lp(0, -2, 1f))
+                    if (g.optInt("tepi", 0) != 0) b.addView(tombol("Sama isi", INK) { g.remove("tepi"); terapkan(); bangun() }, lp(kiri = 6))
+                    b.addView(kotakWarna(g.optInt("tepi", 0).takeIf { it != 0 } ?: g.optInt("warna", l.warna)) { pilihWarna("Warna tepi poligon") { w -> g.put("tepi", w); terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(72), dp(36)).apply { leftMargin = dp(6) })
+                    detail.addView(b, lp(-1, -2, atas = 6))
+                    detail.addView(Switch(this).apply { text = "Tepi putus-putus"; isChecked = Simbologi.putus(g); setOnCheckedChangeListener { _, c -> g.put("putus", c); terapkan() } }, lp(-1, -2, atas = 6))
+                }
+            }
+        }
+        bangun()
+
+        val d = dialog().setTitle("🎨 Simbologi").setView(ScrollView(this).apply { addView(akar) })
+            .setPositiveButton("Simpan") { _, _ -> l.gaya = g; if (Simbologi.tipe(g) != "kategori") l.symField = ""; db.simpanLapisan(l); gambarLapisan(l); bukaPanelLapisan() }
+            .setNegativeButton("Batal") { _, _ -> l.gaya = asal; gambarLapisan(l); bukaPanelLapisan() }
+            .setCancelable(false).show()
+        // peta tetap terlihat di atas agar perubahan langsung tampak
+        d.window?.let { w -> w.setGravity(Gravity.BOTTOM); w.setDimAmount(0.15f); w.setLayout(-1, (resources.displayMetrics.heightPixels * 0.58).toInt()) }
     }
 
     private fun zoomKe(g: List<DoubleArray>) {
@@ -2358,10 +2573,16 @@ class PetaActivity : Activity() {
     private fun simpanImpor(nama: String, fitur: List<FiturImpor>): Int {
         val now = System.currentTimeMillis(); var total = 0
         for ((jenis, grup) in fitur.groupBy { it.jenis }) {
-            val kunciKolom = LinkedHashSet<String>(); grup.forEach { f -> f.attr.keys().forEach { kunciKolom += it } }
+            val kunciKolom = LinkedHashSet<String>(); grup.forEach { f -> f.attr.keys().forEach { if (!it.startsWith("_")) kunciKolom += it } }
             val kolom = kunciKolom.map { Kolom(it, it) }
             val l0 = Lapisan(0, if (fitur.map { it.jenis }.distinct().size > 1) "$nama ($jenis)" else nama, jenis, "pribadi", room, saya, kolom,
                 labelField = kolom.firstOrNull { it.k.equals("name", true) || it.k.equals("nama", true) }?.k ?: kolom.firstOrNull()?.k ?: "", warna = PAL[lapisan.size % PAL.size])
+            val asli = grup.filter { it.attr.has("_warna") }
+            if (asli.isNotEmpty()) {
+                l0.gaya = JSONObject().put("tipe", "asli").put("warna", l0.warna)
+                asli.mapNotNull { it.attr.optDouble("_isi", Double.NaN).takeIf { v -> !v.isNaN() } }.takeIf { it.isNotEmpty() }?.let { l0.gaya.put("isi", it.average().coerceAtLeast(0.05)) }
+                asli.mapNotNull { it.attr.optDouble("_lebar", Double.NaN).takeIf { v -> !v.isNaN() } }.takeIf { it.isNotEmpty() }?.let { l0.gaya.put("lebar", it.average().coerceIn(1.0, 8.0)) }
+            }
             val l = l0.copy(id = db.simpanLapisan(l0))
             val daftar = mutableListOf<Objek>()
             for (f in grup) { val o = Objek(UUID.randomUUID().toString(), l.id, f.geom, f.attr, saya, now, now); db.simpanObjek(o); daftar += o }
@@ -2391,35 +2612,90 @@ class PetaActivity : Activity() {
         return out
     }
 
+    /** Gaya KML: warna garis, isi, dan ikon (format aabbggrr). */
+    private class GayaKml(var garis: String? = null, var lebar: Float? = null, var isi: String? = null, var isiAlpha: Float? = null,
+                          var adaIsi: Boolean = true, var adaTepi: Boolean = true, var ikon: String? = null)
+
     private fun bacaKml(ins: InputStream): List<FiturImpor> {
         val out = mutableListOf<FiturImpor>()
+        val gaya = HashMap<String, GayaKml>(); val peta = HashMap<String, String>()     // StyleMap: id -> styleUrl normal
+        val milik = mutableListOf<Pair<FiturImpor, Pair<String?, GayaKml?>>>()
         val x = android.util.Xml.newPullParser(); x.setInput(ins, null)
         var attr = JSONObject(); var tag = ""; var dataNama = ""; var dalamPlacemark = false; var dalamOuter = true; var tipe = ""
+        var gayaKini: GayaKml? = null; var idGaya: String? = null; var sub = ""
+        var idPeta: String? = null; var kunciPair = ""; var urlPair = ""
+        var urlPm: String? = null; var gayaPm: GayaKml? = null; val awalPm = mutableListOf<FiturImpor>()
         while (x.next() != XmlPullParser.END_DOCUMENT) {
             when (x.eventType) {
                 XmlPullParser.START_TAG -> {
                     tag = x.name
                     when (tag) {
-                        "Placemark" -> { dalamPlacemark = true; attr = JSONObject() }
+                        "Placemark" -> { dalamPlacemark = true; attr = JSONObject(); urlPm = null; gayaPm = null; awalPm.clear() }
+                        "Style" -> { gayaKini = GayaKml(); idGaya = x.getAttributeValue(null, "id") }
+                        "StyleMap" -> idPeta = x.getAttributeValue(null, "id")
+                        "LineStyle", "PolyStyle", "IconStyle", "LabelStyle", "BalloonStyle" -> sub = tag
                         "Data", "SimpleData" -> dataNama = x.getAttributeValue(null, "name") ?: ""
                         "Point" -> tipe = "titik"; "LineString" -> tipe = "garis"; "Polygon" -> tipe = "poligon"
                         "innerBoundaryIs" -> dalamOuter = false
                     }
                 }
-                XmlPullParser.END_TAG -> { if (x.name == "Placemark") dalamPlacemark = false; if (x.name == "innerBoundaryIs") dalamOuter = true; tag = "" }
-                XmlPullParser.TEXT -> if (dalamPlacemark) {
+                XmlPullParser.END_TAG -> {
+                    when (x.name) {
+                        "Placemark" -> { dalamPlacemark = false; awalPm.forEach { milik += it to (urlPm to gayaPm) } }
+                        "Style" -> { val gk = gayaKini; if (gk != null) { if (dalamPlacemark) gayaPm = gk else idGaya?.let { gaya[it] = gk } }; gayaKini = null }
+                        "LineStyle", "PolyStyle", "IconStyle", "LabelStyle", "BalloonStyle" -> sub = ""
+                        "Pair" -> { if (kunciPair == "normal" && idPeta != null) peta[idPeta] = urlPair; kunciPair = ""; urlPair = "" }
+                        "StyleMap" -> idPeta = null
+                        "innerBoundaryIs" -> dalamOuter = true
+                    }
+                    tag = ""
+                }
+                XmlPullParser.TEXT -> {
                     val t = x.text.trim(); if (t.isEmpty()) continue
+                    val gk = gayaKini
+                    if (gk != null) {
+                        when {
+                            tag == "color" && sub == "LineStyle" -> gk.garis = t
+                            tag == "width" && sub == "LineStyle" -> gk.lebar = t.toFloatOrNull()
+                            tag == "color" && sub == "PolyStyle" -> gk.isi = t
+                            tag == "fill" && sub == "PolyStyle" -> gk.adaIsi = t != "0"
+                            tag == "outline" && sub == "PolyStyle" -> gk.adaTepi = t != "0"
+                            tag == "color" && sub == "IconStyle" -> gk.ikon = t
+                        }
+                        continue
+                    }
+                    if (idPeta != null && !dalamPlacemark) { if (tag == "key") kunciPair = t; if (tag == "styleUrl") urlPair = t; continue }
+                    if (!dalamPlacemark) continue
                     when (tag) {
+                        "styleUrl" -> urlPm = t
                         "name" -> attr.put("name", t); "description" -> attr.put("description", t)
                         "value", "SimpleData" -> if (dataNama.isNotEmpty()) attr.put(dataNama, t)
                         "coordinates" -> if (dalamOuter) {
                             val g = t.split(Regex("\\s+")).mapNotNull { s -> s.split(",").let { p -> if (p.size >= 2) doubleArrayOf(p[0].toDouble(), p[1].toDouble()) else null } }.toMutableList()
                             if (tipe == "poligon" && g.size > 1 && g.first().contentEquals(g.last())) g.removeAt(g.size - 1)
-                            if (g.isNotEmpty()) out += FiturImpor(tipe.ifEmpty { "titik" }, if (tipe == "titik") mutableListOf(g[0]) else g, JSONObject(attr.toString()))
+                            if (g.isNotEmpty()) { val f = FiturImpor(tipe.ifEmpty { "titik" }, if (tipe == "titik") mutableListOf(g[0]) else g, JSONObject(attr.toString())); out += f; awalPm += f }
                         }
                     }
                 }
             }
+        }
+        // terapkan gaya ke atribut tersembunyi _warna / _tepi
+        for ((f, sumber) in milik) {
+            var gk = sumber.second
+            if (gk == null) { var u = sumber.first?.removePrefix("#"); if (u != null && peta.containsKey(u)) u = peta[u]?.removePrefix("#"); gk = u?.let { gaya[it] } }
+            gk ?: continue
+            val warnaGaris = gk.garis?.let { Simbologi.dariKml(it) }
+            when (f.jenis) {
+                "titik" -> (gk.ikon ?: gk.garis)?.let { Simbologi.dariKml(it) }?.let { f.attr.put("_warna", it.first) }
+                "garis" -> warnaGaris?.let { f.attr.put("_warna", it.first) }
+                else -> {
+                    val isi = gk.isi?.let { Simbologi.dariKml(it) }
+                    (isi ?: warnaGaris)?.let { f.attr.put("_warna", it.first) }
+                    if (gk.adaTepi) warnaGaris?.let { f.attr.put("_tepi", it.first) }
+                    if (isi != null) f.attr.put("_isi", if (gk.adaIsi) isi.second.toDouble() else 0.0)
+                }
+            }
+            gk.lebar?.let { f.attr.put("_lebar", it.toDouble()) }
         }
         return out
     }
