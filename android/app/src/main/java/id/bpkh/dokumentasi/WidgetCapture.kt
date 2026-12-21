@@ -36,7 +36,6 @@ class WidgetCapture : AppWidgetProvider() {
         private val ID_BUKA = intArrayOf(R.id.wvR1Buka, R.id.wvR2Buka, R.id.wvR3Buka)
         private val ID_DOT = intArrayOf(R.id.wvR1Dot, R.id.wvR2Dot, R.id.wvR3Dot)
         private val ID_STATUS = intArrayOf(R.id.wvR1Status, R.id.wvR2Status, R.id.wvR3Status)
-        private val ID_SUB = intArrayOf(R.id.wvR1Sub, R.id.wvR2Sub, R.id.wvR3Sub)
 
         /** Room yang sedang disiapkan kanalnya dari widget (untuk status "Menyambung…" di barisnya). */
         @Volatile var roomPindah: String? = null
@@ -179,31 +178,39 @@ class WidgetCapture : AppWidgetProvider() {
                 Intent(ctx, WidgetRoomActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK), bendera())
             rv.setOnClickPendingIntent(R.id.wvAturRoom, atur)
             rv.setOnClickPendingIntent(R.id.wvTambahRoom, atur)
+            // Daftar room tetap (urutan tidak berubah saat pindah). Room yang sedang aktif ditandai AKTIF.
             val aktif = PttConfig.rapikanRoom(room)
-            val lain = PttConfig.roomWidget(ctx).filter { it != aktif }
+            val lain = PttConfig.roomWidget(ctx)
             val jalan = state.running && !state.paused
             for (i in 0 until 3) {
                 val r = lain.getOrNull(i)
                 if (r == null) { rv.setViewVisibility(ID_BARIS[i], android.view.View.GONE); continue }
                 rv.setViewVisibility(ID_BARIS[i], android.view.View.VISIBLE)
-                rv.setTextViewText(ID_NAMA[i], "ROOM $r")
+                rv.setTextViewText(ID_NAMA[i], r)
                 rv.setOnClickPendingIntent(ID_BUKA[i], atur)
+                val iniAktif = r == aktif
                 val disiapkan = roomPindah == r
-                val (st, sb) = when {
-                    disiapkan -> "Menyambung…" to "Menyiapkan kanal suara room ini"
-                    !state.running -> "PTT belum aktif" to "Buka aplikasi untuk menyalakan"
-                    state.paused -> "PTT dijeda" to "Buka aplikasi untuk melanjutkan"
-                    else -> "Siaga" to "Ketuk BICARA untuk bicara di room ini"
+                rv.setTextViewText(ID_STATUS[i], when {
+                    disiapkan -> "menyambung"
+                    iniAktif && state.meTalking -> "bicara"
+                    iniAktif -> "aktif"
+                    else -> ""
+                })
+                rv.setImageViewResource(ID_DOT[i], when {
+                    disiapkan -> R.drawable.widget_dot_amber
+                    iniAktif && state.meTalking -> R.drawable.widget_dot_red
+                    iniAktif && jalan -> R.drawable.widget_dot_green
+                    else -> R.drawable.widget_dot_gray
+                })
+                val label = when { !jalan -> "BUKA"; disiapkan -> "..."; iniAktif && (state.meTalking || state.waiting) -> "STOP"; else -> "BICARA" }
+                rv.setTextViewText(ID_AKSI[i], label)
+                rv.setInt(ID_AKSI[i], "setBackgroundResource", if (label == "STOP") R.drawable.widget_bg_talk_on else if (jalan) R.drawable.widget_bg_btn_blue else R.drawable.widget_bg_btn_navy)
+                val niat = when {
+                    !jalan -> buka
+                    iniAktif -> PendingIntent.getBroadcast(ctx, REQ_TOGGLE_PTT, Intent(ctx, WidgetCapture::class.java).setAction(ACTION_PTT), bendera())
+                    else -> PendingIntent.getBroadcast(ctx, REQ_PINDAH + i,
+                        Intent(ctx, WidgetCapture::class.java).setAction(ACTION_PINDAH).putExtra(EXTRA_ROOM, r), bendera())
                 }
-                rv.setTextViewText(ID_STATUS[i], st)
-                rv.setTextViewText(ID_SUB[i], sb)
-                rv.setImageViewResource(ID_DOT[i], when { disiapkan -> R.drawable.widget_dot_amber; jalan -> R.drawable.widget_dot_green; else -> R.drawable.widget_dot_gray })
-                rv.setTextViewText(ID_AKSI[i], if (disiapkan) "..." else if (jalan) "BICARA" else "BUKA")
-                rv.setInt(ID_AKSI[i], "setBackgroundResource", when { disiapkan -> R.drawable.widget_bg_talk_wait; jalan -> R.drawable.widget_bg_talk; else -> R.drawable.widget_bg_talk_muted })
-                rv.setTextColor(ID_AKSI[i], if (disiapkan) Color.parseColor("#3B2503") else if (jalan) Color.WHITE else Color.parseColor("#E2EAF4"))
-                val niat = if (jalan) PendingIntent.getBroadcast(ctx, REQ_PINDAH + i,
-                    Intent(ctx, WidgetCapture::class.java).setAction(ACTION_PINDAH).putExtra(EXTRA_ROOM, r), bendera())
-                else buka
                 rv.setOnClickPendingIntent(ID_AKSI[i], niat)
             }
             rv.setViewVisibility(R.id.wvTambahRoom, if (lain.size < 3) android.view.View.VISIBLE else android.view.View.GONE)
@@ -256,9 +263,11 @@ class WidgetCapture : AppWidgetProvider() {
                     val (relay, kode) = PttConfig.kanalRoom(app, room)
                     pesanPindah = null
                     // room aktif sebelumnya masuk ke daftar widget agar bisa kembali dengan satu ketukan
+                    // Urutan daftar tidak diubah. Room asal ditambahkan di akhir bila masih ada slot.
                     val sebelum = PttConfig.rapikanRoom(PttConfig.room(app))
-                    if (sebelum.isNotEmpty() && sebelum != "LOKAL")
-                        PttConfig.simpanRoomWidget(app, PttConfig.roomWidget(app).map { if (it == PttConfig.rapikanRoom(room)) sebelum else it })
+                    val daftar = PttConfig.roomWidget(app)
+                    if (sebelum.isNotEmpty() && sebelum != "LOKAL" && sebelum !in daftar && daftar.size < 3)
+                        PttConfig.simpanRoomWidget(app, daftar + sebelum)
                     if (!PttService.pindahKanal(app, room, relay, kode, bicara = true)) {
                         pesanPindah = "PTT belum aktif. Buka aplikasi dulu."
                     }

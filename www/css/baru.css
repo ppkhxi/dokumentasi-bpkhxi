@@ -1025,3 +1025,16 @@ body.ui-baru #scBeranda .ptt-beranda .ptt-isi > .ptt-tombol-wadah{flex:1 1 0!imp
   body.ui-baru #scBeranda .ptt-beranda .ptt-isi > .ptt-tombol-wadah{min-height:48px!important}
   body.ui-baru #scBeranda .ptt-beranda .ptt-aksi{display:none!important}
 }
+
+/* Header ringkas Galeri & Tabel: satu baris, kontrol segmen kecil (4.18.0) */
+body.ui-baru .kepala-alat{display:flex!important;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px!important}
+body.ui-baru .kepala-alat .filter{flex:0 0 auto!important;display:inline-flex!important;gap:2px!important;margin:0!important;padding:3px!important;background:#E9EEF5!important;border:0!important;border-radius:11px!important;overflow:visible!important}
+body.ui-baru .kepala-alat .filter button{flex:0 0 auto!important;min-height:30px!important;height:30px!important;padding:0 12px!important;margin:0!important;border:0!important;border-radius:8px!important;background:transparent!important;box-shadow:none!important;color:#5B6B80!important;font-size:12.5px!important;font-weight:600!important;line-height:30px!important;width:auto!important}
+body.ui-baru .kepala-alat .filter button.pilih,body.ui-baru .kepala-alat .filter button.aktif{background:#fff!important;color:#0F2A44!important;box-shadow:0 1px 3px rgba(15,42,68,.14)!important}
+body.ui-baru .kepala-alat .filter button span{font-weight:500;opacity:.7}
+body.ui-baru .kepala-ekspor{margin-left:auto;height:36px;padding:0 14px;border:0;border-radius:11px;background:#0F2A44;color:#fff;font:600 12.5px/36px inherit;cursor:pointer}
+body.ui-baru .kepala-alat{gap:6px!important}
+body.ui-baru .kepala-alat .filter{height:36px!important;box-sizing:border-box!important;align-items:center!important}
+body.ui-baru .kepala-alat .filter button{padding:0 10px!important;max-height:30px!important}
+/* Kamera foto: tombol Segarkan menggantikan pilihan Foto/Video (4.18.0) */
+body.ui-baru .segarkan-kamera{display:inline-block;height:30px;padding:0 14px;border:1px solid rgba(255,255,255,.35);border-radius:15px;background:rgba(0,0,0,.35);color:#fff;font:600 12px/28px inherit;cursor:pointer}

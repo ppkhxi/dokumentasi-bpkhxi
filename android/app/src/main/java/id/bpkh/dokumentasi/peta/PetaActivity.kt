@@ -1112,7 +1112,17 @@ class PetaActivity : Activity() {
         val c = prefs.getString("kamera", null)?.split(",")
         if (c != null && c.size == 3) m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(c[0].toDouble(), c[1].toDouble()), c[2].toDouble()))
         else m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(-7.0, 110.4), 7.0))
+        // Saat dibuka: langsung ke posisi berdiri. Pakai fix GPS terakhir yang masih segar, lalu fix baru pertama.
+        m.addOnCameraMoveStartedListener { r -> if (r == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) sudahKeSaya = true }
+        @Suppress("MissingPermission")
+        val akhir = if (punyaLokasi()) try { (getSystemService(LOCATION_SERVICE) as LocationManager).getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (_: Exception) { null } else null
+        if (akhir != null && System.currentTimeMillis() - akhir.time < 5 * 60_000 && akhir.accuracy <= 100) {
+            m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(akhir.latitude, akhir.longitude), max(m.cameraPosition.zoom, 16.0)))
+        }
     }
+
+    /** true setelah peta dipusatkan ke posisi saya (atau pengguna sudah menggeser peta sendiri). */
+    private var sudahKeSaya = false
 
     private fun muatGaya() {
         val m = map ?: return
@@ -1819,6 +1829,10 @@ class PetaActivity : Activity() {
         lokasiTerakhir = loc
         try { map?.locationComponent?.takeIf { it.isLocationComponentActivated }?.forceLocationUpdate(loc) } catch (_: Exception) {}
         tambahEkor(loc)
+        if (!sudahKeSaya && loc.accuracy <= 100) map?.let { m ->
+            sudahKeSaya = true
+            m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), max(m.cameraPosition.zoom, 16.0)))
+        }
         geserTitikSaya(loc)
         gnss.akurasiV = if (Build.VERSION.SDK_INT >= 26 && loc.hasVerticalAccuracy()) loc.verticalAccuracyMeters else Float.NaN
     }
@@ -2017,55 +2031,61 @@ class PetaActivity : Activity() {
 
     private fun kartu() = kolomVertikal(12).apply { background = latar(Color.WHITE, 14, 1) }
 
+    /** Tombol kecil (chip) untuk kartu lapisan: tinggi 32 dp, teks 12.5 sp. */
+    private fun chipKecil(s: String, aktif: Boolean = false, warna: Int = OK, klik: () -> Unit) = TextView(this).apply {
+        text = s; textSize = if (modeTerik) 14f else 12.5f; gravity = Gravity.CENTER; isSingleLine = true
+        minHeight = dp(32); setPadding(dp(11), 0, dp(11), 0)
+        setTextColor(if (aktif) Color.WHITE else INK); typeface = Typeface.create(Typeface.DEFAULT, if (aktif) Typeface.BOLD else Typeface.NORMAL)
+        background = latar(if (aktif) warna else Color.WHITE, 16, if (aktif) 0 else 1, GARIS)
+        isClickable = true; setOnClickListener { klik() }
+    }
+
     private fun kartuLapisan(l: Lapisan): View {
-        val k = kartu()
+        val k = kolomVertikal(10).apply { background = latar(Color.WHITE, 14, 1) }
         val b1 = baris()
-        b1.addView(View(this).apply { background = latar(gayaEfektif(l).optInt("warna", l.warna), 8) }, LinearLayout.LayoutParams(dp(14), dp(14)))
-        val kunci = if (l.owner != saya) " (terkunci)" else ""
-        b1.addView(teks("${l.nama}$kunci", 15f, INK, true), lp(0, -2, 1f, kiri = 8))
+        b1.addView(View(this).apply { background = latar(gayaEfektif(l).optInt("warna", l.warna), 6) }, LinearLayout.LayoutParams(dp(12), dp(12)))
+        val tk = kolomVertikal()
+        tk.addView(teks(l.nama + if (l.owner != saya) " (terkunci)" else "", 14.5f, INK, true))
+        tk.addView(teks("${l.jenis} · ${objek[l.id]?.size ?: 0} objek · ${if (l.scope == "room") "room, oleh ${l.owner}" else "pribadi"}", 11.5f, T2))
+        b1.addView(tk, lp(0, -2, 1f, kiri = 8))
         b1.addView(Switch(this).apply { isChecked = l.tampil; setOnCheckedChangeListener { _, c -> l.tampil = c; db.simpanLapisan(l); gambarLapisan(l) } })
         k.addView(b1)
-        k.addView(teks("${objek[l.id]?.size ?: 0} objek · ${if (l.scope == "room") "lapisan room (dibuat ${l.owner})" else "pribadi"}", 12f, T2))
 
-        // Label: status ON/OFF tegas + pilihan kolom + skala
-        val b2 = baris()
-        val tLabel = Button(this)
-        fun gayaLabel() {
-            tLabel.text = if (l.label) "Label ON" else "Label OFF"; tLabel.isAllCaps = false; tLabel.minHeight = dp(44)
-            tLabel.setTextColor(if (l.label) Color.WHITE else T2); tLabel.background = latar(if (l.label) OK else Color.WHITE, 12, if (l.label) 0 else 1)
-        }
-        gayaLabel()
-        tLabel.setOnClickListener {
-            if (l.labelField.isEmpty()) { pilihKolom(l, "Kolom label", false) { f -> l.labelField = f; l.label = true; db.simpanLapisan(l); gambarLapisan(l); bukaPanelLapisan() }; return@setOnClickListener }
-            l.label = !l.label; db.simpanLapisan(l); gambarLapisan(l); gayaLabel()
-        }
-        b2.addView(tLabel)
+        fun gantiKolom() = pilihKolom(l, "Kolom label", false) { f -> l.labelField = f; l.label = true; db.simpanLapisan(l); gambarLapisan(l); bukaPanelLapisan() }
+        val skala = listOf(0f to "Selalu", 13f to "1:50.000", 14f to "1:25.000", 15f to "1:10.000", 16f to "1:5.000")
         val namaKolom = l.kolom.firstOrNull { it.k == l.labelField }?.nama ?: "pilih kolom"
-        b2.addView(tombol("Kolom: $namaKolom", INK) { pilihKolom(l, "Kolom label", false) { f -> l.labelField = f; l.label = true; db.simpanLapisan(l); gambarLapisan(l); bukaPanelLapisan() } }, lp(0, -2, 1f, kiri = 6))
-        k.addView(b2, lp(-1, -2, atas = 6))
 
-        val b3 = baris()
-        val skala = listOf(0f to "Selalu", 13f to "≥ 1:50.000", 14f to "≥ 1:25.000", 15f to "≥ 1:10.000", 16f to "≥ 1:5.000")
-        b3.addView(tombol("Label tampil: ${skala.firstOrNull { it.first == l.labelMinZoom }?.second ?: "z${l.labelMinZoom}"}", INK) {
+        // Satu baris chip: Label ON/OFF · kolom · skala · Simbologi · Lainnya
+        val chip = baris()
+        fun tambah(v: View) = chip.addView(v, lp(kiri = if (chip.childCount == 0) 0 else 6))
+        tambah(chipKecil(if (l.label) "Label ON" else "Label OFF", l.label) {
+            if (l.labelField.isEmpty()) gantiKolom() else { l.label = !l.label; db.simpanLapisan(l); gambarLapisan(l); bukaPanelLapisan() }
+        })
+        tambah(chipKecil(namaKolom) { gantiKolom() })
+        tambah(chipKecil("Skala: ${skala.firstOrNull { it.first == l.labelMinZoom }?.second ?: "z${l.labelMinZoom}"}") {
             dialog().setTitle("Label muncul mulai skala").setItems(skala.map { it.second }.toTypedArray()) { _, i -> l.labelMinZoom = skala[i].first; db.simpanLapisan(l); gambarLapisan(l); bukaPanelLapisan() }.show()
-        }, lp(0, -2, 1f))
-        b3.addView(tombol("Simbologi: ${ringkasGaya(l)}", INK) { bukaSimbologi(l) }, lp(0, -2, 1f, kiri = 6))
-        k.addView(b3, lp(-1, -2, atas = 6))
+        })
+        tambah(chipKecil("Simbologi") { bukaSimbologi(l) })
+        tambah(chipKecil("Lainnya") {
+            val menu = mutableListOf("Ke lokasi", "Ekspor"); if (l.owner == saya) menu += "Hapus lapisan"
+            dialog().setTitle(l.nama).setItems(menu.toTypedArray()) { _, i ->
+                when (menu[i]) {
+                    "Ke lokasi" -> { zoomKe(objek[l.id].orEmpty().flatMap { it.geom }); panel?.dismiss() }
+                    "Ekspor" -> ekspor(l)
+                    else -> {
+                        val lain = objek[l.id].orEmpty().count { it.dibuatOleh != saya }
+                        if (lain > 0) toast("Ada $lain objek milik anggota lain. Lapisan tidak dapat dihapus.")
+                        else dialog().setTitle("Hapus lapisan ${l.nama}?").setMessage("${objek[l.id]?.size ?: 0} objek ikut terhapus.").setPositiveButton("Hapus") { _, _ ->
+                            hapusGambarLapisan(l); db.hapusLapisan(l.id); lapisan.remove(l); objek.remove(l.id); bukaPanelLapisan()
+                        }.setNegativeButton("Batal", null).show()
+                    }
+                }
+            }.show()
+        })
+        k.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chip) }, lp(-1, -2, atas = 8))
 
-        // legenda simbologi
+        // legenda simbologi (ringkas)
         legenda(l)?.let { k.addView(it, lp(-1, -2, atas = 6)) }
-
-        val b4 = baris()
-        b4.addView(tombol("Ke lokasi", INK) { zoomKe(objek[l.id].orEmpty().flatMap { it.geom }); panel?.dismiss() }, lp(0, -2, 1f))
-        b4.addView(tombol("Ekspor", INK) { ekspor(l) }, lp(0, -2, 1f, kiri = 6))
-        if (l.owner == saya) b4.addView(tombol("Hapus", BAD) {
-            val lain = objek[l.id].orEmpty().count { it.dibuatOleh != saya }
-            if (lain > 0) { toast("Ada $lain objek milik anggota lain. Lapisan tidak dapat dihapus."); return@tombol }
-            dialog().setTitle("Hapus lapisan ${l.nama}?").setMessage("${objek[l.id]?.size ?: 0} objek ikut terhapus.").setPositiveButton("Hapus") { _, _ ->
-                hapusGambarLapisan(l); db.hapusLapisan(l.id); lapisan.remove(l); objek.remove(l.id); bukaPanelLapisan()
-            }.setNegativeButton("Batal", null).show()
-        }, lp(0, -2, 1f, kiri = 6))
-        k.addView(b4, lp(-1, -2, atas = 6))
         return k
     }
 
@@ -2148,10 +2168,10 @@ class PetaActivity : Activity() {
 
     private fun penggeser(judul: String, min: Float, max: Float, nilai: Float, satuan: String, ubah: (Float) -> Unit): View {
         val k = kolomVertikal(0)
-        val t = teks("", 13f, INK)
+        val t = teks("", 12.5f, INK)
         fun tulis(v: Float) { t.text = "$judul: ${if (satuan == "%") "${(v * 100).roundToInt()}%" else "%.1f $satuan".format(Locale.US, v)}" }
         tulis(nilai)
-        k.addView(t, lp(atas = 8))
+        k.addView(t, lp(atas = 6))
         k.addView(SeekBar(this).apply {
             this.max = 100; progress = (((nilai - min) / (max - min)) * 100).roundToInt()
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -2159,7 +2179,7 @@ class PetaActivity : Activity() {
                 override fun onStartTrackingTouch(sb: SeekBar) {}
                 override fun onStopTrackingTouch(sb: SeekBar) {}
             })
-        }, lp(-1, dp(40)))
+        }, lp(-1, dp(32)))
         return k
     }
 
@@ -2195,7 +2215,7 @@ class PetaActivity : Activity() {
             val daftar = mutableListOf("tunggal" to "Satu warna", "kategori" to "Kategori", "bertingkat" to "Bertingkat")
             if (adaWarnaAsli(l)) daftar += "asli" to "Warna dari file"
             daftar.forEachIndexed { i, (t, n) ->
-                pilihTipe.addView(tombol(n, if (t == tipe) PRI else INK, t == tipe) {
+                pilihTipe.addView(chipKecil(n, t == tipe, PRI) {
                     g.put("tipe", t)
                     if (t == "kategori" && !g.has("kat")) (kolomSemua().firstOrNull { it.k == g.optString("field") } ?: kolomSemua().firstOrNull())?.let { isiKategori(it.k) }
                     if (t == "bertingkat") { if (kolomAngka().none { it.k == g.optString("field") }) kolomAngka().firstOrNull()?.let { g.put("field", it.k) }; isiKelas() }
@@ -2206,36 +2226,36 @@ class PetaActivity : Activity() {
             when (tipe) {
                 "tunggal" -> {
                     val b = baris()
-                    b.addView(teks("Warna", 14f, INK), lp(0, -2, 1f))
-                    b.addView(kotakWarna(g.optInt("warna", l.warna)) { pilihWarna("Warna lapisan") { w -> g.put("warna", w); l.warna = w; terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(72), dp(40)))
+                    b.addView(teks("Warna", 13f, INK), lp(0, -2, 1f))
+                    b.addView(kotakWarna(g.optInt("warna", l.warna)) { pilihWarna("Warna lapisan") { w -> g.put("warna", w); l.warna = w; terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(48), dp(28)))
                     detail.addView(b, lp(-1, -2, atas = 12))
                 }
                 "kategori" -> {
                     val f = g.optString("field")
                     val namaF = l.kolom.firstOrNull { it.k == f }?.nama ?: "pilih kolom"
-                    detail.addView(tombol("Kolom: $namaF", INK) {
-                        val kol = kolomSemua(); if (kol.isEmpty()) { toast("Lapisan belum punya kolom"); return@tombol }
+                    detail.addView(chipKecil("Kolom: $namaF") {
+                        val kol = kolomSemua(); if (kol.isEmpty()) { toast("Lapisan belum punya kolom"); return@chipKecil }
                         dialog().setTitle("Kategori menurut kolom").setItems(kol.map { it.nama }.toTypedArray()) { _, i -> isiKategori(kol[i].k); terapkan(); bangun() }.show()
-                    }, lp(-1, -2, atas = 12))
+                    }, lp(atas = 10))
                     val kat = g.optJSONObject("kat")
                     if (kat != null && f.isNotEmpty()) {
                         val hitung = nilaiKolom(l, f).groupingBy { it }.eachCount()
                         if (hitung.size > Simbologi.MAKS_KATEGORI) detail.addView(teks("${hitung.size} nilai berbeda; ${Simbologi.MAKS_KATEGORI} terbanyak diberi warna, sisanya \"lainnya\".", 12f, WARN), lp(atas = 6))
                         kat.keys().asSequence().toList().forEach { v ->
                             val b = baris()
-                            b.addView(kotakWarna(kat.getInt(v)) { pilihWarna(v.ifEmpty { "(kosong)" }) { w -> kat.put(v, w); terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(40), dp(32)))
-                            b.addView(teks(v.ifEmpty { "(kosong)" }, 14f, INK), lp(0, -2, 1f, kiri = 10))
+                            b.addView(kotakWarna(kat.getInt(v)) { pilihWarna(v.ifEmpty { "(kosong)" }) { w -> kat.put(v, w); terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(28), dp(22)))
+                            b.addView(teks(v.ifEmpty { "(kosong)" }, 13f, INK), lp(0, -2, 1f, kiri = 10))
                             b.addView(teks("${hitung[v] ?: 0}", 13f, T2))
                             detail.addView(b, lp(-1, -2, atas = 6))
                         }
                         val b = baris()
-                        b.addView(kotakWarna(g.optInt("lain", Simbologi.ABU)) { pilihWarna("Lainnya") { w -> g.put("lain", w); terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(40), dp(32)))
-                        b.addView(teks("lainnya", 14f, T2), lp(0, -2, 1f, kiri = 10))
+                        b.addView(kotakWarna(g.optInt("lain", Simbologi.ABU)) { pilihWarna("Lainnya") { w -> g.put("lain", w); terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(28), dp(22)))
+                        b.addView(teks("lainnya", 13f, T2), lp(0, -2, 1f, kiri = 10))
                         detail.addView(b, lp(-1, -2, atas = 6))
-                        detail.addView(tombol("Acak ulang warna", INK) {
+                        detail.addView(chipKecil("Acak ulang warna") {
                             val acak = Simbologi.KATEGORI.toList().shuffled()
                             kat.keys().asSequence().toList().forEachIndexed { i, v -> kat.put(v, acak[i % acak.size]) }; terapkan(); bangun()
-                        }, lp(-1, -2, atas = 8))
+                        }, lp(atas = 8))
                     }
                 }
                 "bertingkat" -> {
@@ -2243,23 +2263,23 @@ class PetaActivity : Activity() {
                     if (kol.isEmpty()) detail.addView(teks("Tidak ada kolom berisi angka di lapisan ini.", 13f, WARN), lp(atas = 12))
                     else {
                         val namaF = l.kolom.firstOrNull { it.k == g.optString("field") }?.nama ?: "pilih kolom"
-                        detail.addView(tombol("Kolom angka: $namaF", INK) {
+                        detail.addView(chipKecil("Kolom angka: $namaF") {
                             dialog().setTitle("Bertingkat menurut kolom").setItems(kol.map { it.nama }.toTypedArray()) { _, i -> g.put("field", kol[i].k); isiKelas(); terapkan(); bangun() }.show()
-                        }, lp(-1, -2, atas = 12))
+                        }, lp(atas = 10))
                         val b = baris()
-                        b.addView(tombol("${g.optInt("n", 5)} kelas", INK) {
+                        b.addView(chipKecil("${g.optInt("n", 5)} kelas") {
                             val n = arrayOf(3, 4, 5, 6, 7)
                             dialog().setTitle("Jumlah kelas").setItems(n.map { "$it kelas" }.toTypedArray()) { _, i -> g.put("n", n[i]); isiKelas(); terapkan(); bangun() }.show()
-                        }, lp(0, -2, 1f))
-                        b.addView(tombol(if (g.optString("metode") == "kuantil") "Kuantil" else "Interval sama", INK) {
+                        }, lp())
+                        b.addView(chipKecil(if (g.optString("metode") == "kuantil") "Kuantil" else "Interval sama") {
                             dialog().setTitle("Metode kelas").setItems(arrayOf("Interval sama", "Kuantil (jumlah objek sama)")) { _, i -> g.put("metode", if (i == 0) "interval" else "kuantil"); isiKelas(); terapkan(); bangun() }.show()
-                        }, lp(0, -2, 1f, kiri = 6))
-                        detail.addView(b, lp(-1, -2, atas = 6))
+                        }, lp(kiri = 6))
+                        detail.addView(b, lp(atas = 6))
                         val namaRamp = g.optString("ramp").ifEmpty { Simbologi.RAMP.keys.first() }
-                        detail.addView(tombol("Gradasi: $namaRamp", INK) {
+                        detail.addView(chipKecil("Gradasi: $namaRamp") {
                             val r = Simbologi.RAMP.keys.toTypedArray()
                             dialog().setTitle("Gradasi warna").setItems(r) { _, i -> g.put("ramp", r[i]); isiKelas(); terapkan(); bangun() }.show()
-                        }, lp(-1, -2, atas = 6))
+                        }, lp(atas = 6))
                         legenda(l)?.let { detail.addView(it, lp(-1, -2, atas = 8)) }
                     }
                 }
@@ -2267,13 +2287,13 @@ class PetaActivity : Activity() {
             }
 
             // tampilan umum sesuai jenis
-            detail.addView(teks("Tampilan", 14f, INK, true), lp(atas = 16))
+            detail.addView(teks("TAMPILAN", 11.5f, T2, true), lp(atas = 14))
             when (l.jenis) {
                 "titik" -> {
                     detail.addView(penggeser("Ukuran titik", 3f, 14f, Simbologi.ukuran(g), "px") { v -> g.put("ukuran", v.toDouble()); terapkan() })
                     val b = baris()
-                    b.addView(teks("Warna tepi", 14f, INK), lp(0, -2, 1f))
-                    b.addView(kotakWarna(g.optInt("tepi", 0).takeIf { it != 0 } ?: Color.WHITE) { pilihWarna("Warna tepi titik") { w -> g.put("tepi", w); terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(72), dp(36)))
+                    b.addView(teks("Warna tepi", 13f, INK), lp(0, -2, 1f))
+                    b.addView(kotakWarna(g.optInt("tepi", 0).takeIf { it != 0 } ?: Color.WHITE) { pilihWarna("Warna tepi titik") { w -> g.put("tepi", w); terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(48), dp(28)))
                     detail.addView(b, lp(-1, -2, atas = 6))
                 }
                 "garis" -> {
@@ -2284,9 +2304,9 @@ class PetaActivity : Activity() {
                     detail.addView(penggeser("Transparansi isi", 0f, 1f, Simbologi.isi(g), "%") { v -> g.put("isi", v.toDouble()); terapkan() })
                     detail.addView(penggeser("Tebal tepi", 0.5f, 8f, Simbologi.lebar(g, "poligon"), "px") { v -> g.put("lebar", v.toDouble()); terapkan() })
                     val b = baris()
-                    b.addView(teks("Warna tepi", 14f, INK), lp(0, -2, 1f))
-                    if (g.optInt("tepi", 0) != 0) b.addView(tombol("Sama isi", INK) { g.remove("tepi"); terapkan(); bangun() }, lp(kiri = 6))
-                    b.addView(kotakWarna(g.optInt("tepi", 0).takeIf { it != 0 } ?: g.optInt("warna", l.warna)) { pilihWarna("Warna tepi poligon") { w -> g.put("tepi", w); terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(72), dp(36)).apply { leftMargin = dp(6) })
+                    b.addView(teks("Warna tepi", 13f, INK), lp(0, -2, 1f))
+                    if (g.optInt("tepi", 0) != 0) b.addView(chipKecil("Sama isi") { g.remove("tepi"); terapkan(); bangun() }, lp(kiri = 6))
+                    b.addView(kotakWarna(g.optInt("tepi", 0).takeIf { it != 0 } ?: g.optInt("warna", l.warna)) { pilihWarna("Warna tepi poligon") { w -> g.put("tepi", w); terapkan(); bangun() } }, LinearLayout.LayoutParams(dp(48), dp(28)).apply { leftMargin = dp(6) })
                     detail.addView(b, lp(-1, -2, atas = 6))
                     detail.addView(Switch(this).apply { text = "Tepi putus-putus"; isChecked = Simbologi.putus(g); setOnCheckedChangeListener { _, c -> g.put("putus", c); terapkan() } }, lp(-1, -2, atas = 6))
                 }

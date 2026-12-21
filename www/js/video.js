@@ -143,6 +143,8 @@ async function nyalakanVideo(){
   if(native){
     tampilPesanVideo('Tekan “Rekam dengan Kamera HP”. Perekaman memakai kamera bawaan HP: stabilizer dan sensor bekerja penuh, tanpa kompresi tambahan dari aplikasi.');
     pulihkanRekamanHp(N);
+    // Dari tombol Video: langsung buka perekam, tanpa langkah tambahan
+    if(window.vidLangsung){ window.vidLangsung = false; if(!sedangRekamHp) rekamKameraHp(); }
     return;
   }
   tampilPesanVideo('Menyalakan kamera…');
