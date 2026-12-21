@@ -64,6 +64,14 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Tanpa bilah judul "Dokumentasi": bilah status & navigasi menyatu dengan warna aplikasi
+        try {
+            window.statusBarColor = android.graphics.Color.parseColor("#F8FAFD")
+            window.navigationBarColor = android.graphics.Color.parseColor("#F8FAFD")
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+                (if (android.os.Build.VERSION.SDK_INT >= 26) android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
+        } catch (_: Exception) {}
         val p = getSharedPreferences("dokumentasi", MODE_PRIVATE)
         val crash = p.getString("crash_terakhir", null)
         if (crash != null) {
