@@ -28,7 +28,7 @@ function kelasTanda(f){
   return f.status || 'pending';
 }
 
-/* Jam WIB (Asia/Jakarta) — dipakai untuk jendela upload pukul 16.00. */
+/* Jam WIB (Asia/Jakarta). */
 function jamWIB(){
   try { return parseInt(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'numeric',hourCycle:'h23'}).format(new Date()),10); }
   catch(_) { return new Date().getHours(); }

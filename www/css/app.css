@@ -2697,3 +2697,136 @@ body.tema-bukan-flash #modeKamera{background:var(--t-cam-bar)}
 body.tema-bukan-flash .mode-kamera-seg{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.16);box-shadow:none}
 body.tema-bukan-flash .mode-kamera-btn.aktif[data-kmode="foto"]{background:#fff;color:#0B0F16;box-shadow:none}
 body.tema-bukan-flash .mode-kamera-btn.aktif[data-kmode="video"]{background:#FF3B30;color:#fff;box-shadow:none}
+
+/* =====================================================================
+   GERBANG WAJIB APK — pembuka web/PWA hanya melihat layar unduh APK.
+   ===================================================================== */
+#gerbangApk{display:none}
+html.wajib-apk, html.wajib-apk body{height:100%;overflow:auto;background:#F5F8FD;color:#111827}
+html.wajib-apk body{display:block}
+html.wajib-apk #app{display:none!important}
+html.wajib-apk #gerbangApk{
+  position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:32px 24px;overflow-y:auto;z-index:9999;
+  background:radial-gradient(90% 55% at 50% 0%,#E3ECFB 0%,#F5F8FD 60%,#F5F8FD 100%);
+  font-family:'Roboto','Google Sans','Segoe UI',system-ui,-apple-system,sans-serif;
+}
+#gerbangApk .g-logo{width:92px;height:92px;object-fit:contain;border-radius:28px;background:#fff;padding:10px;box-shadow:0 10px 30px rgba(11,87,208,.15);margin-bottom:18px}
+#gerbangApk .g-chip{font-size:11px;font-weight:600;line-height:1;letter-spacing:.9px;color:#0B57D0;background:#DDE8FB;padding:8px 14px;border-radius:999px;margin-bottom:14px}
+#gerbangApk h1{font-size:30px;line-height:1.2;font-weight:600;margin:0 0 12px;color:#111827;letter-spacing:-.4px}
+#gerbangApk p{font-size:15px;line-height:1.6;color:#5A6474;max-width:420px;margin:0 0 22px}
+#gerbangApk .g-unduh{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:14px 34px;border-radius:999px;background:#0B57D0;color:#fff;text-decoration:none;font-size:16px;font-weight:600;line-height:1;box-shadow:0 8px 22px rgba(11,87,208,.28)}
+#gerbangApk .g-unduh:active{transform:scale(.98)}
+#gerbangApk .g-kecil{font-size:12.5px;color:#7A8494;margin:18px 0 0;max-width:360px}
+@media (prefers-color-scheme:dark){
+  html.wajib-apk, html.wajib-apk body{background:#0E1116;color:#E8EDF6}
+  html.wajib-apk #gerbangApk{background:radial-gradient(90% 55% at 50% 0%,#16284A 0%,#0E1116 60%,#0E1116 100%)}
+  #gerbangApk .g-logo{background:#171C24;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #gerbangApk .g-chip{background:#1D3358;color:#A8C7FA}
+  #gerbangApk h1{color:#E8EDF6}
+  #gerbangApk p{color:#A9B4C6}
+  #gerbangApk .g-unduh{background:#A8C7FA;color:#062E6F;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+  #gerbangApk .g-kecil{color:#8793A8}
+}
+
+/* =====================================================================
+   UI/UX MODERN — Material You (gaya aplikasi resmi Android)
+   Satu-satunya tampilan; pilihan skin sudah dihapus.
+   ===================================================================== */
+body[data-tema="modern"]{
+  --t-bg:#F5F8FD;--t-bg2:#F5F8FD;--t-surface:#FFFFFF;--t-surface2:#EAF0F9;
+  --t-ink:#111827;--t-ink2:#5A6474;--t-ink3:#8A94A6;--t-line:#DCE3EE;
+  --t-accent:#0B57D0;--t-on-accent:#FFFFFF;--t-accent-bg:#0B57D0;
+  --t-accent-soft:#E3ECFB;--t-accent-glow:rgba(11,87,208,.22);
+  --t-radius:28px;--t-radius-sm:16px;
+  --t-hero:linear-gradient(145deg,#0842A0 0%,#0B57D0 55%,#3A7BEA 100%);--t-hero-accent:#D3E3FD;
+  --t-nav:rgba(255,255,255,.96);--t-cam-bar:#05070B;
+  --t-login:linear-gradient(180deg,#EEF4FF 0%,#F5F8FD 60%,#FFFFFF 100%);
+  --t-login-ink:#111827;--t-login-ink2:#5A6474;
+  --t-card-shadow:0 1px 2px rgba(16,24,40,.04);
+  --t-btn-shadow:none;--t-appbar-shadow:none;
+  --t-nav-shadow:0 8px 24px rgba(16,24,40,.10);
+  --t-font:'Roboto','Google Sans','Segoe UI',system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  body[data-tema="modern"]{
+    --t-bg:#0E1116;--t-bg2:#0E1116;--t-surface:#171C24;--t-surface2:#212833;
+    --t-ink:#E8EDF6;--t-ink2:#A9B4C6;--t-ink3:#7E8A9E;--t-line:#2C3542;
+    --t-accent:#A8C7FA;--t-on-accent:#062E6F;--t-accent-bg:#A8C7FA;
+    --t-accent-soft:#1D3358;--t-accent-glow:rgba(168,199,250,.25);
+    --t-hero:linear-gradient(145deg,#0B2D6B 0%,#0E3E8C 55%,#1A5BC4 100%);--t-hero-accent:#D3E3FD;
+    --t-nav:rgba(23,28,36,.96);
+    --t-login:linear-gradient(180deg,#0F1A33 0%,#0E1116 60%,#0B0E13 100%);
+    --t-login-ink:#E8EDF6;--t-login-ink2:#A9B4C6;
+    --t-card-shadow:none;--t-nav-shadow:0 8px 24px rgba(0,0,0,.35);
+  }
+}
+body[data-tema="modern"] #app{letter-spacing:-.1px}
+body[data-tema="modern"] #appbar{height:calc(64px + var(--safe-t));padding-left:14px;padding-right:14px;background:var(--t-bg);border-bottom:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+body[data-tema="modern"] #judulBar{font-size:21px;font-weight:500;letter-spacing:-.2px;color:var(--t-ink);padding-left:4px}
+body[data-tema="modern"] #btnBack,body[data-tema="modern"] .aksi-bar{width:44px;height:44px;border-radius:50%;background:transparent!important;border:0!important;color:var(--t-ink)!important;box-shadow:none}
+body[data-tema="modern"] #btnBack:active,body[data-tema="modern"] .aksi-bar:active{background:var(--t-surface2)!important;transform:none}
+body[data-tema="modern"] #pilStatus{background:var(--t-surface2);color:var(--t-ink2);border:0;font-weight:600;padding:6px 12px}
+body[data-tema="modern"] #pilStatus.offline{background:var(--t-accent-bg);color:var(--t-on-accent)}
+body[data-tema="modern"] .screen:not(.nopad){padding:14px 16px calc(100px + var(--safe-b))}
+body[data-tema="modern"] .hero{background:var(--t-hero);border-radius:32px;padding:24px 22px;margin-bottom:14px;box-shadow:0 10px 28px rgba(11,87,208,.22)}
+body[data-tema="modern"] .hero::before{display:none}
+body[data-tema="modern"] .hero .halo{font-size:12.5px;color:var(--t-hero-accent);font-weight:600;letter-spacing:.2px}
+body[data-tema="modern"] .hero .nama{font-size:26px;font-weight:600;margin:4px 0 16px;letter-spacing:-.3px;color:#fff}
+body[data-tema="modern"] .hero .room-chip{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:8px 14px;font-family:var(--t-font);font-weight:600;font-size:12.5px;color:#fff}
+body[data-tema="modern"] .stat,body[data-tema="modern"] .menu-kartu{background:var(--t-surface);border:1px solid var(--t-line);border-radius:26px;box-shadow:var(--t-card-shadow)}
+body[data-tema="modern"] .stat{padding:16px 8px}
+body[data-tema="modern"] .stat b{font-size:27px;font-weight:600;font-family:var(--t-font);letter-spacing:-.6px;color:var(--t-ink)}
+body[data-tema="modern"] .stat span{font-size:11px;color:var(--t-ink2);font-weight:500}
+body[data-tema="modern"] .menu-kartu{padding:16px 14px;gap:9px}
+body[data-tema="modern"] .menu-kartu:active{transform:scale(.98);background:var(--t-surface2);border-color:var(--t-line)}
+body[data-tema="modern"] .menu-kartu .ic{width:48px;height:48px;border-radius:16px;background:var(--t-accent-soft)!important;border:0;box-shadow:none}
+body[data-tema="modern"] .menu-kartu .ic svg{stroke:var(--t-accent)}
+body[data-tema="modern"] .menu-kartu b{font-size:14.5px;font-weight:600;color:var(--t-ink);letter-spacing:-.1px}
+body[data-tema="modern"] .menu-kartu small{font-size:11.5px;color:var(--t-ink2)}
+body[data-tema="modern"] .kartu{background:var(--t-surface);border:1px solid var(--t-line);border-radius:28px;padding:20px;box-shadow:var(--t-card-shadow)}
+body[data-tema="modern"] .kartu-judul{color:var(--t-ink2);font-size:12px;font-weight:600;letter-spacing:.5px}
+body[data-tema="modern"] .meta-baris{border-bottom:1px solid var(--t-line);color:var(--t-ink2);font-size:13px}
+body[data-tema="modern"] .meta-baris b{color:var(--t-ink);font-weight:600}
+body[data-tema="modern"] #app .tombol{min-height:50px;padding:13px 22px;border-radius:999px;font-size:15px;font-weight:600;letter-spacing:0;box-shadow:none}
+body[data-tema="modern"] #app .tombol:active{transform:scale(.98);filter:brightness(.95)}
+body[data-tema="modern"] #app .tombol.sekunder,body[data-tema="modern"] #app .tombol.abu{background:var(--t-surface2);color:var(--t-ink);border:1px solid var(--t-line)}
+body[data-tema="modern"] #app .tombol-mini{min-height:38px;border-radius:999px;background:var(--t-surface2);border:1px solid var(--t-line);color:var(--t-ink);font-weight:600}
+body[data-tema="modern"] #app .tombol-mini.utama{background:var(--t-accent-bg);color:var(--t-on-accent);border:0}
+body[data-tema="modern"] input.f,body[data-tema="modern"] select.f,body[data-tema="modern"] textarea.f{background:var(--t-surface2);border:1px solid var(--t-line);border-radius:16px;min-height:50px;padding:13px 16px;color:var(--t-ink);font-size:15px}
+body[data-tema="modern"] input.f:focus,body[data-tema="modern"] select.f:focus,body[data-tema="modern"] textarea.f:focus{border-color:var(--t-accent);box-shadow:0 0 0 3px var(--t-accent-soft)}
+body[data-tema="modern"] label.f{color:var(--t-ink2);font-weight:600;font-size:12.5px}
+body[data-tema="modern"] .filter button,body[data-tema="modern"] .room-chip,body[data-tema="modern"] .aksi-layer,body[data-tema="modern"] .tab-btn-lapisan{background:var(--t-surface2);border:1px solid var(--t-line);color:var(--t-ink2);border-radius:999px}
+body[data-tema="modern"] .filter button.pilih,body[data-tema="modern"] .tab-btn-lapisan.aktif{background:var(--t-accent-bg);color:var(--t-on-accent);border-color:transparent}
+body[data-tema="modern"] .tombol-mini.bahaya,body[data-tema="modern"] .aksi-layer.bahaya{color:#B3261E;border-color:#F2C4C0}
+body[data-tema="modern"] .aksi-layer.primer{background:var(--t-accent-bg);color:var(--t-on-accent);border-color:transparent}
+body[data-tema="modern"] .aksi-layer.ok{background:#146C2E;color:#fff;border-color:transparent}
+body[data-tema="modern"] .aksi-layer.ingat{background:#8F5000;color:#fff;border-color:transparent}
+body[data-tema="modern"] .aksi-layer.mati{background:var(--t-ink3);color:#fff;border-color:transparent}
+body[data-tema="modern"] #navbar{left:14px;right:14px;bottom:calc(14px + var(--safe-b));height:68px;border-radius:30px;background:var(--t-nav);border:1px solid var(--t-line);box-shadow:var(--t-nav-shadow);padding:0 8px;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+body[data-tema="modern"] .nav-item{font-size:10.5px;font-weight:500;color:var(--t-ink2);gap:2px;letter-spacing:0}
+body[data-tema="modern"] .nav-item .ic{height:30px;padding:2px 18px;border-radius:999px}
+body[data-tema="modern"] .nav-item.aktif{color:var(--t-accent);font-weight:600}
+body[data-tema="modern"] .nav-item.aktif .ic{background:var(--t-accent-soft);color:var(--t-accent);border-radius:999px;box-shadow:none}
+body[data-tema="modern"] .nav-fab button{width:54px;height:54px;background:var(--t-accent-bg);color:var(--t-on-accent);box-shadow:0 6px 18px var(--t-accent-glow)}
+body[data-tema="modern"] #snackbar{left:16px;right:16px;max-width:520px;margin:0 auto;bottom:calc(var(--navbar) + var(--safe-b) + 20px);background:var(--t-ink);color:var(--t-bg);border-radius:16px;padding:14px 18px;box-shadow:0 10px 28px rgba(0,0,0,.28)}
+body[data-tema="modern"] #dialog{background:rgba(8,12,20,.45);align-items:flex-end;padding:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+body[data-tema="modern"] .dialog-isi{background:var(--t-surface);border:1px solid var(--t-line);border-radius:28px 28px 0 0;padding:22px 20px calc(22px + var(--safe-b));max-width:100%;box-shadow:0 -8px 30px rgba(0,0,0,.18);color:var(--t-ink)}
+body[data-tema="modern"] .dialog-isi h3{color:var(--t-ink);font-size:19px;font-weight:600;letter-spacing:-.2px}
+body[data-tema="modern"] .dialog-isi p{color:var(--t-ink2)}
+@media (min-width:640px){
+  body[data-tema="modern"] #dialog{align-items:center;padding:18px;background:rgba(8,12,20,.5)}
+  body[data-tema="modern"] .dialog-isi{border-radius:28px;max-width:480px;padding:24px}
+}
+body[data-tema="modern"] #scLogin{background:var(--t-login)}
+body[data-tema="modern"] .login-logo{width:88px;height:88px;border-radius:28px;background:var(--t-accent-bg);color:var(--t-on-accent);box-shadow:0 8px 22px var(--t-accent-glow)}
+body[data-tema="modern"] .login-isi h1{font-size:27px;font-weight:600;letter-spacing:-.3px}
+body[data-tema="modern"] .kotak-login{border-radius:28px;border:1px solid var(--t-line);box-shadow:0 14px 36px rgba(16,24,40,.08)}
+body[data-tema="modern"] #spandukSimulasi,body[data-tema="modern"] #spandukCadangan,body[data-tema="modern"] #spandukPasang{border-radius:24px;border:1px solid var(--t-line);box-shadow:var(--t-card-shadow)}
+body[data-tema="modern"] .bungkus-tabel{border-radius:24px;border:1px solid var(--t-line);box-shadow:none;background:var(--t-surface)}
+body[data-tema="modern"] th{background:var(--t-surface2);color:var(--t-ink2)}
+body[data-tema="modern"] tr.baris-data:hover td{background:var(--t-surface2)}
+body[data-tema="modern"] tr.baris-data.baris-terpilih td{background:var(--t-accent-soft)!important}
+body[data-tema="modern"] .sel-galeri{border-radius:16px}
+body[data-tema="modern"] .sel-galeri.terpilih{box-shadow:0 0 0 3px var(--t-accent)}
+body[data-tema="modern"] #bubbleCapture{background:var(--t-accent-bg);box-shadow:0 8px 22px var(--t-accent-glow)}

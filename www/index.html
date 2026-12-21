@@ -4,13 +4,8 @@
 <script src="js/jspdf.umd.min.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Dokumentasi">
+<meta name="theme-color" content="#F5F8FD">
 <meta name="description" content="dkpoint - Aplikasi dokumentasi foto lapangan berwatermark">
-<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-96.png" sizes="96x96">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Dokumentasi</title>
@@ -25,9 +20,25 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<script>/* Terapkan gaya tampilan tersimpan sebelum layar digambar, agar tidak berkedip. */
-try{var _tema=localStorage.getItem('dkpoint_tema')||'flash';document.body.setAttribute('data-tema',_tema);if(_tema!=='flash')document.body.classList.add('tema-bukan-flash');}catch(e){}
+<script>/* Gaya tampilan dikunci ke modern (Material You); pilihan skin dihapus. */
+try{document.body.setAttribute('data-tema','modern');document.body.classList.add('tema-bukan-flash');}catch(e){}
 </script>
+<script>
+/* DKPoint hanya untuk APK Android. Di peramban/PWA, tampilkan gerbang unduh APK. */
+(function(){
+  var lewatApk = /DokumentasiApp/.test(navigator.userAgent) || !!window.DokumentasiNative;
+  if(!lewatApk) document.documentElement.classList.add('wajib-apk');
+})();
+</script>
+
+<div id="gerbangApk" role="dialog" aria-label="DKPoint hanya untuk APK Android">
+  <img src="icons/logo-dokumentasi.png" alt="" class="g-logo">
+  <span class="g-chip">KHUSUS APLIKASI ANDROID</span>
+  <h1>Pasang DKPoint APK</h1>
+  <p>DKPoint sekarang hanya tersedia sebagai aplikasi Android. Versi web dan PWA sudah ditutup.</p>
+  <a class="g-unduh" href="https://dkpoint.pages.dev/dl/dkpoint.apk">Unduh APK</a>
+  <p class="g-kecil">Pasang APK, lalu buka dari ikon <b>Dokumentasi</b>. Foto dan room yang sudah ada di MEGA tetap aman.</p>
+</div>
 
 <div id="app">
 
@@ -365,7 +376,7 @@ try{var _tema=localStorage.getItem('dkpoint_tema')||'flash';document.body.setAtt
           </button>
           <button id="vidRekam" class="vid-rana" aria-label="Mulai merekam" title="Mulai merekam" style="display:none"></button>
         </div>
-        <p class="vid-nota" id="vidNota">Klip maksimal 4 detik (bisa diubah di Setelan). Tersimpan di Galeri → Video dan terkirim otomatis ke cloud room mulai pukul 16.00 WIB, sama seperti foto.</p>
+        <p class="vid-nota" id="vidNota">Klip maksimal 4 detik (bisa diubah di Setelan). Tersimpan di Galeri → Video dan langsung terkirim otomatis ke cloud room begitu tersimpan, sama seperti foto.</p>
         <div id="vidTerbaru"></div>
       </div>
     </section>
@@ -823,24 +834,6 @@ try{var _tema=localStorage.getItem('dkpoint_tema')||'flash';document.body.setAtt
         
         <button class="tombol" id="btnSimpanSetting">Simpan Setelan</button>
       </div>
-      <div class="kartu buka" id="kartuTema">
-        <div class="kartu-judul">&#127912; Gaya Tampilan</div>
-        <p class="catatan-kecil" style="margin-top:0">Pilih rupa aplikasi. Pilihan langsung berlaku dan tersimpan di perangkat ini.</p>
-        <div class="grid-tema" id="gridTema" role="radiogroup" aria-label="Gaya tampilan aplikasi">
-          <button type="button" class="tema-pil" data-tema="flash" role="radio" aria-checked="false">
-            <span class="swatch sw-flash" aria-hidden="true"></span><b>Kilau Flash</b><small>Biru, terang, klasik</small>
-          </button>
-          <button type="button" class="tema-pil" data-tema="strava" role="radio" aria-checked="false">
-            <span class="swatch sw-strava" aria-hidden="true"></span><b>Strava</b><small>Tegas, oranye, bersih</small>
-          </button>
-          <button type="button" class="tema-pil" data-tema="instagram" role="radio" aria-checked="false">
-            <span class="swatch sw-instagram" aria-hidden="true"></span><b>Instagram</b><small>Putih, gradien, membulat</small>
-          </button>
-          <button type="button" class="tema-pil" data-tema="modern" role="radio" aria-checked="false">
-            <span class="swatch sw-modern" aria-hidden="true"></span><b>Modern</b><small>Gelap, indigo, tenang</small>
-          </button>
-        </div>
-      </div>
       <div class="kartu">
         <div class="kartu-judul">Penyimpanan</div>
         <div class="meta-baris"><span>Foto tersimpan</span><b id="stJumlah">0</b></div>
@@ -982,7 +975,7 @@ try{var _tema=localStorage.getItem('dkpoint_tema')||'flash';document.body.setAtt
    PORTAL DOKUMENTASI
    PWA satu halaman — satu layar aktif dalam satu waktu.
    ======================================================================= */
-const VERSI = '4.6.5';
+const VERSI = '4.7.0';
 if(/DokumentasiApp/.test(navigator.userAgent)) document.documentElement.classList.add('app-native');
 
 /* Mode jalan: 'apk' (wrapper native), 'pwa' (terpasang ke layar utama), atau 'web'. */
@@ -1313,8 +1306,8 @@ function perbaruiKoneksi(){
   $('pilStatus').classList.toggle('offline', !on);
 }
 addEventListener('online', ()=>{perbaruiKoneksi(); pesan('Kembali online — mengirim antrian…'); sinkron(true);});
-// Cek tiap menit: begitu lewat pukul 16.00 WIB dan ada sinyal, antrean dikirim otomatis.
-setInterval(()=>{ if(navigator.onLine && bolehUploadSekarang()) sinkron(true); }, 60000);
+// Cek tiap menit: sisa antrean (mis. baru kembali online) dikirim otomatis ke MEGA.
+setInterval(()=>{ if(navigator.onLine) sinkron(true); }, 60000);
 addEventListener('offline', ()=>{perbaruiKoneksi(); pesan('Mode offline — foto disimpan di antrian lokal');});
 
 /* ---------- GPS (Dengan Filter Anti-Jitter / Last Known Good Fix) ---------- */
@@ -2493,11 +2486,10 @@ let sedangSinkron = false;
 let _sinkronWdTimer = null;
 let _sinkronTerakhirProgres = 0;
 let _sinkronBatal = false;
-/* Upload ke cloud hanya dibuka mulai pukul 16.00 WIB, supaya saat bekerja tidak terganggu. */
-const JAM_BUKA_UPLOAD = 16;
-function bolehUploadSekarang(){ return jamWIB() >= JAM_BUKA_UPLOAD; }
+/* Foto dan video dikirim ke MEGA segera setelah tersimpan (saat perangkat online). */
+function bolehUploadSekarang(){ return true; }
 
-/* paksa=true: dipicu tombol manual (Kirim Sekarang), tidak menunggu pukul 16.00. Pengiriman otomatis tetap menunggu. */
+/* paksa=true dipakai tombol Kirim Sekarang; pengiriman otomatis kini langsung berjalan. */
 async function sinkron(diam, paksa){
   if(sedangSinkron) return;
   // Kunci dipasang SEBELUM await apa pun: dua pemicu yang datang hampir bersamaan
@@ -2507,11 +2499,6 @@ async function sinkron(diam, paksa){
   _sinkronTerakhirProgres = Date.now();
   if(!navigator.onLine){ sedangSinkron = false; if(!diam) pesan('Tidak ada koneksi — foto tetap aman di antrian HP'); return; }
   if(typeof daftarkanAnggotaKeRoom === 'function') daftarkanAnggotaKeRoom();
-  if(!paksa && !bolehUploadSekarang()){
-    sedangSinkron = false;
-    if(!diam) pesan('Upload otomatis dibuka mulai pukul 16.00 WIB. Tekan Kirim Sekarang di menu Antrian untuk mengirim lebih awal.');
-    return;
-  }
 
   // Ceklis dikirim di latar belakang supaya unggahan foto tidak ikut menunggu.
   if(typeof dorongCeklistTertunda === 'function') dorongCeklistTertunda(paksa);
@@ -6066,7 +6053,7 @@ function renderCeklist(def, agg, info, mySelesai, prog){
     '</label>';
   }).join('');
 
-  // Perubahan ceklis yang belum terkirim ke cloud (sinkron otomatis pukul 16.00 WIB).
+  // Perubahan ceklis yang belum terkirim ke cloud (sinkron otomatis begitu online).
   // Satu perubahan pun dihitung walau hasil akhirnya berupa penghapusan centang.
   const tsSync = Number((prog && prog.tsSync) || 0);
   const belumTerkirim = ((prog && prog.selesai) || []).filter(s => (Number(s.ts) || 0) > tsSync).length;
@@ -6079,7 +6066,7 @@ function renderCeklist(def, agg, info, mySelesai, prog){
   ].filter(Boolean).join(' · ');
   const statusSinkron = perluSinkron
     ? '<span class="catatan-kecil" style="color:var(--oranye);margin:0;flex:1;min-width:160px">🕓 ' + rincianTertunda +
-      (!navigator.onLine ? ' — offline, ceklist tetap bisa diisi.' : ' — otomatis pukul 16.00 WIB.') + '</span>'
+      (!navigator.onLine ? ' — offline, ceklist tetap bisa diisi.' : ' — otomatis dikirim ke room.') + '</span>'
     : (!navigator.onLine
       ? '<span class="catatan-kecil" style="margin:0;flex:1;min-width:160px">Offline — ceklist lokal tetap aman.</span>'
       : '<span class="catatan-kecil" style="margin:0;flex:1;min-width:160px">Tersinkron dengan room.</span>');
@@ -6153,8 +6140,8 @@ window.toggleCeklistItem = async (no, checked) => {
   // Tampilkan perubahan seketika dari data lokal — tidak menunggu jaringan sama sekali.
   await muatCeklist({ tanpaCloud: true });
 
-  // Pengiriman mengikuti jadwal 16.00 WIB; sebelum itu cukup ditandai tertunda.
-  if (navigator.onLine && infoRoomSpasial().cloud && bolehUploadSekarang() && typeof dorongCeklistTertunda === 'function') {
+  // Pengiriman langsung berjalan saat online; bila offline ditandai tertunda.
+  if (navigator.onLine && infoRoomSpasial().cloud && typeof dorongCeklistTertunda === 'function') {
     dorongCeklistTertunda();
   }
 };
@@ -6183,10 +6170,10 @@ window.simpanDefCeklist = async () => {
   window._ceklistImport = null;
   const room = (S.room || 'LOKAL').trim().toUpperCase();
   const info = infoRoomSpasial();
-  // Simpan lokal lebih dulu; unggahan ke room ditandai perluSync bila belum waktunya/jaringan belum ada.
+  // Simpan lokal lebih dulu; unggahan ke room ditandai perluSync bila jaringan belum ada.
   await simpanCeklist({ id: idDefCeklist(), room, judul, items, diperbarui: Date.now(), perluSync: !!(info.host && info.cloud) });
   muatCeklist({ tanpaCloud: true });
-  if (info.host && info.cloud && bolehUploadSekarang() && navigator.onLine) {
+  if (info.host && info.cloud && navigator.onLine) {
     pesan('Menyimpan ceklist…');
     try {
       const r = await MegaEngine.unggahCeklistDef(S.room, { judul, items });
@@ -6195,7 +6182,7 @@ window.simpanDefCeklist = async () => {
       pesan('Ceklist dibagikan ke room (' + r.jumlah + ' lokasi)');
     } catch(e){ pesan('Tersimpan di HP; akan dibagikan ke room saat sinkron: ' + (e.message || e)); }
   } else if (info.host && info.cloud) {
-    pesan('Ceklist tersimpan di HP — dibagikan ke room otomatis pukul 16.00 WIB');
+    pesan('Ceklist tersimpan di HP — dibagikan ke room saat terhubung internet');
   } else { pesan('Ceklist tersimpan lokal'); }
 };
 
@@ -6229,12 +6216,11 @@ async function muatStatusCeklistPeta(){
 }
 
 // Kirim ceklist yang tertunda. paksa=true dari tombol Kirim Sekarang / Sinkron sekarang.
-// Selain itu menunggu jadwal 16.00 WIB supaya pemeriksaan lapangan tidak terganggu buffering.
+// Pengiriman otomatis juga langsung berjalan saat online.
 async function dorongCeklistTertunda(paksa){
   if (!navigator.onLine) return;
   const info = infoRoomSpasial();
   if (!info.cloud || typeof MegaEngine === 'undefined') return;
-  if (!paksa && !bolehUploadSekarang()) return;
   const room = (S.room || 'LOKAL').trim().toUpperCase();
   try {
     // 1) Definisi ceklist (host) bila belum terbagikan
@@ -6259,7 +6245,7 @@ async function dorongCeklistTertunda(paksa){
   } catch(e){ console.warn('dorongCeklistTertunda:', e); }
 }
 
-// Tombol di panel ceklist: kirim perubahan lokal sekarang tanpa menunggu pukul 16.00.
+// Tombol di panel ceklist: kirim perubahan lokal sekarang juga.
 window.sinkronCeklistSekarang = async () => {
   if (_sedangSinkronCeklist) return;
   const info = infoRoomSpasial();
@@ -7520,7 +7506,7 @@ async function muatAntrian(){
     ? '<span class="badge terkirim">Terhubung ke Cloud</span>'
     : '<span class="badge lokal">Penyimpanan Lokal HP</span>';
   $('anKeterangan').textContent = punyaCloud
-    ? 'Foto pada room ini otomatis diunggah ke Cloud MEGA mulai pukul 16.00 WIB saat perangkat terhubung internet. Tekan Kirim Sekarang untuk mengirim lebih awal.'
+    ? 'Foto dan video pada room ini langsung diunggah ke Cloud MEGA begitu tersimpan saat perangkat terhubung internet.'
     : 'Room aktif adalah Room Lokal (tanpa akun/undangan). Foto tersimpan aman di memori HP Anda.';
   $('anKoneksi').textContent=navigator.onLine?'Tersambung':'Terputus';
   $('anPending').textContent=antri.length+' foto';
@@ -8422,26 +8408,6 @@ $('btnSimpanSetting').onclick = ()=>{
   pesan('Setelan tersimpan');
 };
 
-/* ---------- Gaya tampilan (tema) pilihan pengguna ---------- */
-const TEMA_LABEL = {flash:'Kilau Flash', strava:'Strava', instagram:'Instagram', modern:'Modern'};
-function terapkanTema(nama, simpan){
-  if(!TEMA_LABEL[nama]) nama = 'flash';
-  document.body.setAttribute('data-tema', nama);
-  document.body.classList.toggle('tema-bukan-flash', nama !== 'flash');
-  document.querySelectorAll('.tema-pil').forEach(b=>{
-    const aktif = b.dataset.tema === nama;
-    b.classList.toggle('aktif', aktif);
-    b.setAttribute('aria-checked', aktif ? 'true' : 'false');
-  });
-  if(simpan){ try{ localStorage.setItem('dkpoint_tema', nama); }catch(_){} }
-}
-document.querySelectorAll('.tema-pil').forEach(b=>{
-  b.onclick = ()=>{
-    terapkanTema(b.dataset.tema, true);
-    pesan('Gaya tampilan: ' + (TEMA_LABEL[b.dataset.tema] || 'Kilau Flash'));
-  };
-});
-terapkanTema((()=>{ try{ return localStorage.getItem('dkpoint_tema') || 'flash'; }catch(_){ return 'flash'; } })(), false);
 $('btnEkspor').onclick = async ()=>{
   const data=(await ambilSemua()).map(({dataUrl,...sisa})=>sisa);
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
@@ -8755,14 +8721,14 @@ async function periksaPembaruan(manual){
 
 function konfirmasiMuatUlang(){
   dialog(
-    '<h3>Pembaruan PWA Tersedia</h3>'+
+    '<h3>Pembaruan Aplikasi Tersedia</h3>'+
     '<p>Versi baru aplikasi (v'+VERSI+') telah siap di perangkat ini. Muat ulang sekarang untuk menerapkan pembaruan?</p>'+
     '<button class="tombol" onclick="location.reload()">Muat Ulang Sekarang</button>'+
     '<button class="tombol abu" onclick="tutupDialog()">Nanti</button>'
   );
 }
 
-if('serviceWorker' in navigator){
+if('serviceWorker' in navigator && modeAplikasi() === 'apk'){
   addEventListener('load', async ()=>{
     try{
       regServiceWorker = await navigator.serviceWorker.register('sw.js');

@@ -37,7 +37,7 @@ function perbaruiInfoDurasiVideo(){
   const detik = vidMaksDetik();
   const native = !!(window.DokumentasiNative && window.DokumentasiNative.rekamVideo);
   if($('vidChip')) $('vidChip').textContent = (native ? 'Kamera HP' : '1080p') + ' · maks ' + detik + ' detik';
-  if($('vidNota')) $('vidNota').textContent = 'Klip maksimal ' + detik + ' detik (bisa diubah di Setelan). Tersimpan di Galeri → Video dan terkirim otomatis ke cloud room mulai pukul 16.00 WIB, sama seperti foto.';
+  if($('vidNota')) $('vidNota').textContent = 'Klip maksimal ' + detik + ' detik (bisa diubah di Setelan). Tersimpan di Galeri → Video dan langsung terkirim otomatis ke cloud room begitu tersimpan, sama seperti foto.';
   if($('vidTimer') && !(V.rec && V.rec.state === 'recording')) $('vidTimer').textContent = '00:00 / ' + durasiTeks(detik);
 }
 
@@ -97,6 +97,12 @@ async function simpanKlipVideo(blob, sumber, namaBerkas){
   perbaruiJumlahVideo();
   muatKlipTerbaru();
   pesan('Klip video tersimpan di Galeri → Video');
+  // Kirim ke MEGA room segera setelah klip tersimpan (tanpa menunggu jadwal).
+  try {
+    if (navigator.onLine && typeof MegaEngine !== 'undefined' && MegaEngine.bisaUpload(rec.room)) {
+      setTimeout(()=>{ if(typeof sinkronVideo === 'function') sinkronVideo(true, true); }, 250);
+    }
+  } catch(_) {}
   return rec;
 }
 
@@ -400,10 +406,6 @@ async function sinkronVideo(diam, paksa){
     return;
   }
   if(!navigator.onLine){ if(!diam) pesan('Tidak ada koneksi — klip tetap aman di HP'); return; }
-  if(!paksa && !bolehUploadSekarang()){
-    if(!diam) pesan('Upload otomatis dibuka mulai pukul 16.00 WIB. Klip akan dikirim sendiri saat waktunya tiba.');
-    return;
-  }
   const semua = await ambilSemuaVideo();
   const antri = semua.filter(v => v.status === 'lokal' || v.status === 'gagal' || !v.status);
   const siap = antri.filter(v => MegaEngine.bisaUpload((v.room && v.room!=='LOKAL') ? v.room : S.room));
