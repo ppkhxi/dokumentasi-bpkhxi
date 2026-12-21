@@ -57,20 +57,13 @@
             </intent-filter>
         </activity>
 
-        <!-- Menu peta native (uji coba). Ikon terpisah "Peta dkpoint" di launcher agar bisa diuji
-             tanpa mengubah aplikasi web; hapus intent-filter ini setelah peta dibuka dari menu dkpoint. -->
+        <!-- Menu peta native: dibuka dari kartu "Peta Offline" di beranda dkpoint (bukan aplikasi terpisah). -->
         <activity
             android:name=".peta.PetaActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
-            android:exported="true"
-            android:label="Peta dkpoint"
-            android:taskAffinity="id.bpkh.dokumentasi.peta"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:exported="false"
+            android:label="Peta Offline"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
 
         <service
             android:name=".OverlayService"

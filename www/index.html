@@ -17,9 +17,9 @@
 <script src="js/mega-engine.js"></script>
 <script src="js/qrcode.js"></script>
 <script src="peta.js"></script>
-<script src="js/ptt.js?v=4.11.0"></script>
+<script src="js/ptt.js?v=4.12.0"></script>
 <link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/baru.css?v=4.11.0">
+<link rel="stylesheet" href="css/baru.css?v=4.12.0">
 </head>
 <body data-layar="login">
 <script>/* Gaya tampilan dikunci ke modern (Material You); pilihan skin dihapus. */
@@ -129,7 +129,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
               Belum punya akun? <a href="https://mega.nz/register" target="_blank" rel="noopener">Daftar gratis di MEGA</a>
             </p>
           </details>
-          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.11.0</span></div>
+          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.12.0</span></div>
           </div>
         </div>
       </div>
@@ -250,6 +250,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
         <button class="menu-kartu" data-menu="tabel"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2.2"/><path d="M3.5 9.2h17M9.5 9.2V20M3.5 14.6h17"/></svg></span><b>Tabel Rekap</b><small>Unduh PDF / DOCX</small></button>
         <button class="menu-kartu" data-menu="room"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></span><b>Room</b><small>Pindah room kerja</small></button>
         <button class="menu-kartu" data-menu="peta"><span class="ic"><svg viewBox="0 0 24 24"><path d="M9 4.5 3.5 6.8v12.7L9 17.2l6 2.3 5.5-2.3V4.5L15 6.8Z"/><path d="M9 4.5v12.7M15 6.8v12.7"/></svg></span><b>Peta Sebaran</b><small>Lokasi foto + unduh KML</small></button>
+        <button class="menu-kartu" id="btnPetaOffline" style="display:none !important"><span class="ic"><svg viewBox="0 0 24 24"><path d="M9 4.5 3.5 6.8v12.7L9 17.2l6 2.3 5.5-2.3V4.5L15 6.8Z"/><circle cx="16.5" cy="15.5" r="3.2"/><path d="m18.8 17.8 2.2 2.2"/></svg></span><b>Peta Offline</b><small>Digitasi, label, GeoPDF</small></button>
         <button class="menu-kartu" data-menu="antrian"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span><b>Antrian Upload</b><small>Status kirim ke MEGA</small></button>
         <button class="menu-kartu" data-menu="pengaturan"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a1.9 1.9 0 1 1-2.69 2.69l-.06-.06A1.6 1.6 0 0 0 15 19.4a1.6 1.6 0 0 0-.97 1.47v.17a1.9 1.9 0 1 1-3.8 0v-.09A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.77.32l-.06.06a1.9 1.9 0 1 1-2.69-2.69l.06-.06A1.6 1.6 0 0 0 4.6 15a1.6 1.6 0 0 0-1.47-.97h-.17a1.9 1.9 0 1 1 0-3.8h.09A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.32-1.77l-.06-.06a1.9 1.9 0 1 1 2.69-2.69l.06.06A1.6 1.6 0 0 0 9 4.6h.08A1.6 1.6 0 0 0 10.05 3.13V3a1.9 1.9 0 1 1 3.8 0v.09A1.6 1.6 0 0 0 15 4.6a1.6 1.6 0 0 0 1.77-.32l.06-.06a1.9 1.9 0 1 1 2.69 2.69l-.06.06A1.6 1.6 0 0 0 19.4 9v.08a1.6 1.6 0 0 0 1.47.97h.17a1.9 1.9 0 1 1 0 3.8h-.09a1.6 1.6 0 0 0-1.47.97Z"/></svg></span><b>Pengaturan</b><small>Logo, kompresi, akun</small></button>
       </div>
@@ -1053,7 +1054,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
    PORTAL DOKUMENTASI
    PWA satu halaman — satu layar aktif dalam satu waktu.
    ======================================================================= */
-const VERSI = '4.11.0';
+const VERSI = '4.12.0';
 if(/DokumentasiApp/.test(navigator.userAgent)) document.documentElement.classList.add('app-native');
 
 /* Mode jalan: 'apk' (wrapper native), 'pwa' (terpasang ke layar utama), atau 'web'. */
@@ -2781,6 +2782,14 @@ async function cadangkanZip(){
 }
 $('btnCadangZip').onclick=cadangkanZip;
 document.querySelectorAll('.menu-kartu').forEach(b=> b.onclick=()=>ke(b.dataset.menu));
+/* Peta Offline (menu peta native di APK). Hanya muncul bila APK sudah berisi peta native;
+   APK lama dan PWA tetap memakai Peta Sebaran seperti biasa. */
+(function(){
+  const b=$('btnPetaOffline'), N=window.DokumentasiNative;
+  if(!b || !N || !N.bukaPetaNative) return;
+  b.style.removeProperty("display");
+  b.onclick=()=>{ try{ N.bukaPetaNative(S.room||'LOKAL', S.nama||'Petugas'); }catch(e){ pesan('Peta Offline gagal dibuka'); } };
+})();
 $('heroRoom').onclick = bukaDialogRoom;
 
 /* ---------- Galeri (Optimasi Anti-Lag: Pagination & Instant Toggle) ---------- */

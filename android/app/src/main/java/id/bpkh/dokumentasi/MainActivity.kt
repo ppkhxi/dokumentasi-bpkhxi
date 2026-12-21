@@ -263,6 +263,7 @@ class MainActivity : Activity() {
         /** Buka menu peta native. Dipanggil dari web: DokumentasiNative.bukaPetaNative(S.room, S.nama) */
         @JavascriptInterface
         fun bukaPetaNative(room: String, petugas: String) {
+            prefs.edit().putString("room_peta", room).putString("petugas_peta", petugas).apply()
             startActivity(Intent(this@MainActivity, id.bpkh.dokumentasi.peta.PetaActivity::class.java)
                 .putExtra(id.bpkh.dokumentasi.peta.PetaActivity.EXTRA_ROOM, room)
                 .putExtra(id.bpkh.dokumentasi.peta.PetaActivity.EXTRA_PETUGAS, petugas))
@@ -282,7 +283,8 @@ class MainActivity : Activity() {
                     web.postDelayed({
                         try {
                             startActivity(Intent(this@MainActivity, id.bpkh.dokumentasi.peta.PetaActivity::class.java)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                .putExtra(id.bpkh.dokumentasi.peta.PetaActivity.EXTRA_ROOM, prefs.getString("room_peta", null))
+                                .putExtra(id.bpkh.dokumentasi.peta.PetaActivity.EXTRA_PETUGAS, prefs.getString("petugas_peta", null)))
                         } catch (_: Exception) {}
                     }, 1500)
                 }

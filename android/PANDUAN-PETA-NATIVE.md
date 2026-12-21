@@ -4,8 +4,8 @@ Kode: `app/src/main/java/id/bpkh/dokumentasi/peta/PetaActivity.kt`.
 
 **Di branch `peta-native` langkah 1–6 di bawah SUDAH dipasang.** Font label ada di `app/src/peta/assets/glyphs`
 (bukan `src/main/assets`, karena workflow build menghapus folder itu dan mengisinya dari `www/`).
-Untuk uji coba, peta punya ikon sendiri **"Peta dkpoint"** di launcher HP. Build dari branch ini hanya diunggah
-sebagai artifact GitHub Actions dan tidak menimpa `www/dl/dkpoint.apk` yang dipakai petugas.
+Peta dibuka dari kartu **"Peta Offline"** di beranda dkpoint (tidak ada ikon/aplikasi terpisah).
+Kartu itu hanya muncul di APK yang berisi peta native; APK lama dan PWA tetap memakai Peta Sebaran.
 
 ## 1. Taruh file
 

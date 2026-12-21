@@ -2015,7 +2015,8 @@ class PetaActivity : Activity() {
         // layar utama. "kembali_peta_native" meminta MainActivity membuka peta ini lagi setelah foto tersimpan.
         try {
             startActivity(Intent().setClassName(this, "id.bpkh.dokumentasi.MainActivity")
-                .putExtra("aksi_widget", "foto").putExtra("kembali_peta_native", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                .putExtra("aksi_widget", "foto").putExtra("kembali_peta_native", true)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         } catch (e: Exception) { toast("Kamera dkpoint tidak ditemukan") }
     }
 
