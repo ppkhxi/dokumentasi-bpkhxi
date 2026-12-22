@@ -1,7 +1,7 @@
 {
   "name": "spacedkpoint-desktop",
   "productName": "spacedkpoint",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "spacedkpoint untuk desktop",
   "main": "main.js",
   "private": true,
