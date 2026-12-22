@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('dkpointDesktop', {
   versi: () => ipcRenderer.invoke('update:versi'),
   cek: () => ipcRenderer.invoke('update:cek'),
   pasang: () => ipcRenderer.invoke('update:pasang'),
+  terapkanWeb: () => ipcRenderer.invoke('update:web-terapkan'),
+  onWebSiap: (fn) => { ipcRenderer.on('update:web-siap', () => { try { fn(); } catch (_) {} }); },
   onProgres: (fn) => {
     const dengar = (_e, data) => { try { fn(data); } catch (_) {} };
     ipcRenderer.on('update:progres', dengar);
@@ -93,6 +95,8 @@ function pasangTombol() {
         tulis('Perbarui ke ' + h.versi);
         // Saat aplikasi dibuka: langsung tawarkan pembaruan (sekali per sesi), seperti APK.
         if (diam && !sudahDitawarkan) { sudahDitawarkan = true; setTimeout(() => tombol.click(), 400); }
+      } else if (h.web) {
+        tandaiWeb();
       } else if (!diam) {
         tulis('Sudah versi terbaru');
         reset('Perbarui', 4000);
@@ -107,8 +111,18 @@ function pasangTombol() {
     }
   }
 
+  // Tampilan baru (pembaruan kecil) sudah diunduh di latar: tawarkan muat ulang.
+  let webSiap = false;
+  const tandaiWeb = () => { if (tombol.dataset.ada === '1') return; webSiap = true; tombol.dataset.ada = '1'; tulis('Muat tampilan baru'); };
+  window.dkpointDesktop.onWebSiap(tandaiWeb);
+
   tombol.addEventListener('click', async () => {
     if (sibuk) return;
+    if (webSiap && !versiBaru) {
+      tulis('Memuat tampilan baru…');
+      try { await window.dkpointDesktop.terapkanWeb(); } catch (_) { tombol.dataset.galat = '1'; tulis('Gagal memuat'); reset('Perbarui', 5000); }
+      return;
+    }
     const sudahAda = tombol.dataset.ada === '1';
     if (!sudahAda) { await periksa(false); return; }
     sibuk = true;

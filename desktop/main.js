@@ -16,9 +16,13 @@ const { createServer } = require('./server');
 // Berkas kecil di repo publik: naikkan "versi" di sini setiap rilis desktop baru.
 const URL_VERSI = 'https://raw.githubusercontent.com/ppkhxi/dokumentasi-bpkhxi/main/desktop/versi-desktop.json';
 
-const AKAR_WEB = app.isPackaged
+// Tampilan bawaan exe. Pembaruan tampilan (space-web) diunduh ke userData/space-web/<versi>
+// dan dipakai bila lebih baru, sehingga perubahan spacedkpoint tidak perlu exe baru.
+const AKAR_BAWAAN = app.isPackaged
   ? path.join(process.resourcesPath, 'space')
   : path.join(__dirname, '..', 'space');
+let AKAR_WEB = AKAR_BAWAAN;
+let webSiap = null;          // folder tampilan baru yang sudah diunduh tapi belum dipakai
 
 const WARNA = '#F2F5FA';
 let jendela = null;
@@ -176,7 +180,78 @@ function tulisSkripUpdate(zip) {
   return skrip;
 }
 
+/* ---------------- pembaruan tampilan (space-web, kecil) ---------------- */
+const folderWeb = () => path.join(app.getPath('userData'), 'space-web');
+function versiWeb(folder) {
+  try { return Number(JSON.parse(fs.readFileSync(path.join(folder, 'versi-space.json'), 'utf8')).versi) || 0; } catch (_) { return 0; }
+}
+function pilihAkarWeb() {
+  let terbaik = AKAR_BAWAAN, vTerbaik = versiWeb(AKAR_BAWAAN);
+  try {
+    for (const nama of fs.readdirSync(folderWeb())) {
+      const f = path.join(folderWeb(), nama);
+      if (/\.tmp$/.test(nama) || !fs.existsSync(path.join(f, 'index.html'))) continue;
+      const v = versiWeb(f);
+      if (v > vTerbaik) { terbaik = f; vTerbaik = v; }
+    }
+  } catch (_) {}
+  return terbaik;
+}
+function bersihkanWebLama(simpan) {
+  try {
+    for (const nama of fs.readdirSync(folderWeb())) {
+      const f = path.join(folderWeb(), nama);
+      if (!simpan.includes(f)) fs.rmSync(f, { recursive: true, force: true });
+    }
+  } catch (_) {}
+}
+let sedangCekWeb = null;
+function cekWeb() {
+  if (!app.isPackaged) return Promise.resolve(null);
+  if (sedangCekWeb) return sedangCekWeb;
+  sedangCekWeb = (async () => {
+    const m = await muatManifest();
+    const s = m.space;
+    if (!s || !s.url || !s.sha256 || !(Number(s.versi) > versiWeb(webSiap || AKAR_WEB))) return null;
+    const res = await net.fetch(s.url, { redirect: 'follow' });
+    if (!res.ok) throw new Error('Gagal mengunduh tampilan baru (HTTP ' + res.status + ')');
+    const buf = Buffer.from(await res.arrayBuffer());
+    const sha = crypto.createHash('sha256').update(buf).digest('hex');
+    if (sha.toLowerCase() !== String(s.sha256).toLowerCase()) throw new Error('Berkas tampilan baru rusak (SHA-256 tidak cocok)');
+    const JSZip = require(path.join(AKAR_BAWAAN, 'js', 'jszip.min.js'));
+    const zip = await JSZip.loadAsync(buf);
+    const tujuan = path.join(folderWeb(), String(Number(s.versi)));
+    const sementara = tujuan + '.tmp';
+    fs.rmSync(sementara, { recursive: true, force: true });
+    for (const e of Object.values(zip.files)) {
+      const nama = e.name.replace(/\\/g, '/');
+      if (e.dir || nama.split('/').includes('..') || path.isAbsolute(nama)) continue;
+      const f = path.join(sementara, nama);
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, await e.async('nodebuffer'));
+    }
+    if (!fs.existsSync(path.join(sementara, 'index.html')) || versiWeb(sementara) !== Number(s.versi)) throw new Error('Isi tampilan baru tidak lengkap');
+    fs.rmSync(tujuan, { recursive: true, force: true });
+    fs.renameSync(sementara, tujuan);
+    return tujuan;
+  })().finally(() => { sedangCekWeb = null; });
+  return sedangCekWeb;
+}
+function pakaiWeb(folder) {
+  AKAR_WEB = folder;
+  webSiap = null;
+  bersihkanWebLama([folder]);
+}
+
 function pasangPembaruan() {
+  ipcMain.handle('update:web-terapkan', async () => {
+    if (!webSiap) return { ok: false };
+    pakaiWeb(webSiap);
+    await session.defaultSession.clearCache();
+    if (jendela) jendela.webContents.reloadIgnoringCache();
+    return { ok: true };
+  });
+
   ipcMain.handle('update:versi', () => app.getVersion());
 
   ipcMain.handle('update:cek', async () => {
@@ -188,7 +263,8 @@ function pasangPembaruan() {
         ada: bandingVersi(m.versi, sekarang) > 0,
         versi: m.versi,
         sekarang,
-        catatan: m.catatan || ''
+        catatan: m.catatan || '',
+        web: !!webSiap
       };
     } catch (e) {
       return { galat: e.message || String(e), sekarang };
@@ -273,15 +349,28 @@ app.whenReady().then(() => {
     app.quit();
     return;
   }
-  server = createServer(AKAR_WEB);
-  server.listen(0, '127.0.0.1', () => {
+  AKAR_WEB = pilihAkarWeb();
+  if (AKAR_WEB !== AKAR_BAWAAN) bersihkanWebLama([AKAR_WEB]);
+  server = createServer(() => AKAR_WEB);
+  // Pembaruan tampilan: tunggu paling lama 5 detik sebelum jendela dibuka; kalau lebih lama,
+  // lanjut di latar dan tombol Perbarui menawarkan "Muat tampilan baru".
+  const cek = cekWeb().catch(() => null);
+  let dibuka = false;
+  const tunggu = Promise.race([cek, new Promise(r => setTimeout(r, 5000))]);
+  cek.then(f => {
+    if (!f) return;
+    if (!dibuka) { pakaiWeb(f); return; }          // selesai sebelum jendela dibuka: langsung dipakai
+    webSiap = f;                                    // selesai belakangan: tawarkan lewat tombol
+    if (jendela) jendela.webContents.send('update:web-siap');
+  });
+  tunggu.then(() => { dibuka = true; }).then(() => server.listen(0, '127.0.0.1', () => {
     const port = server.address().port;
     pasangMenu();
     pantauUnduhan();
     pasangPembaruan();
     penjagaTidur = powerSaveBlocker.start('prevent-app-suspension');
     buatJendela('http://127.0.0.1:' + port + '/');
-  });
+  }));
 });
 
 app.on('window-all-closed', () => app.quit());

@@ -50,9 +50,24 @@ function kirim(res, kode, tipe, isi, tambahan) {
   res.end(isi);
 }
 
+// CSP diambil dari _headers folder aktif (bisa berubah lewat pembaruan tampilan), cadangan: CSP di atas.
+const cacheCsp = new Map();
+function cspDari(akar) {
+  if (cacheCsp.has(akar)) return cacheCsp.get(akar);
+  let csp = CSP;
+  try {
+    const baris = fs.readFileSync(path.join(akar, '_headers'), 'utf8').split(/\r?\n/).find(b => /^\s*Content-Security-Policy:/i.test(b));
+    if (baris) csp = baris.replace(/^\s*Content-Security-Policy:\s*/i, '').split(';').map(x => x.trim()).filter(x => x && !/^frame-ancestors/i.test(x)).join('; ');
+  } catch (_) {}
+  cacheCsp.set(akar, csp);
+  return csp;
+}
+
+// root: jalur folder, atau fungsi yang mengembalikan jalur folder aktif.
 function createServer(root) {
-  const akar = path.resolve(root);
   const server = http.createServer((req, res) => {
+    const akar = path.resolve(typeof root === 'function' ? root() : root);
+    const CSP = cspDari(akar);
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       kirim(res, 405, 'text/plain; charset=utf-8', 'Metode tidak didukung');
       return;
