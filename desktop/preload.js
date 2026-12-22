@@ -8,6 +8,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('dkpointDesktop', {
   versi: () => ipcRenderer.invoke('update:versi'),
+  info: () => ipcRenderer.invoke('update:info'),
   cek: () => ipcRenderer.invoke('update:cek'),
   pasang: () => ipcRenderer.invoke('update:pasang'),
   terapkanWeb: () => ipcRenderer.invoke('update:web-terapkan'),
@@ -36,6 +37,9 @@ function pasangTombol() {
     '#dkPerbarui[data-galat="1"]{border-color:#DC2626;color:#B91C1C;background:#FEF2F2}',
     '#dkPerbarui[data-galat="1"] .titik{background:#DC2626}',
     // Di header (sebelah Muat ulang): ukuran sama dengan tombol header lain.
+    '#dkVersi{font:600 11px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#6B7F96;white-space:nowrap;text-align:right;cursor:default}',
+    '#dkVersi b{color:#0B1F36;font-weight:700}',
+    '#dkVersi.di-pojok{position:fixed;right:18px;bottom:62px;z-index:2147483000;background:rgba(255,255,255,.9);padding:3px 8px;border-radius:8px}',
     '#dkPerbarui.di-header{position:static;padding:6px 11px;border-radius:10px;font-size:11.5px;box-shadow:none;backdrop-filter:none;background:#fff}'
   ].join('');
   document.head.appendChild(gaya);
@@ -49,13 +53,24 @@ function pasangTombol() {
   const label = document.createElement('span');
   label.textContent = 'Perbarui';
   tombol.append(titik, label);
+  // Keterangan versi: "Exe 1.1.2 · Tampilan 22 Des 11.09"
+  const versiEl = document.createElement('span');
+  versiEl.id = 'dkVersi';
+  const tglWeb = (detik) => detik ? new Date(detik * 1000).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '';
+  const isiVersi = () => window.dkpointDesktop.info().then(i => {
+    versiEl.innerHTML = '';
+    const b = document.createElement('b'); b.textContent = 'Exe ' + i.exe;
+    versiEl.append(b, document.createTextNode(i.web ? ' · Tampilan ' + tglWeb(i.web) : ''));
+    versiEl.title = 'spacedkpoint ' + i.exe + (i.web ? '\nTampilan: ' + tglWeb(i.web) + (i.webBawaan ? ' (bawaan exe)' : ' (pembaruan otomatis)') : '');
+  }).catch(() => {});
+  isiVersi();
   // Taruh di header, sebelah tombol Muat ulang; sebelum login (header tersembunyi) tetap di pojok kanan bawah.
   const muat = document.getElementById('btnMuat');
   const letakkan = () => {
     const app = document.getElementById('app');
     const diHeader = muat && app && !app.hidden;
-    if (diHeader && tombol.parentNode !== muat.parentNode) { muat.parentNode.insertBefore(tombol, muat); tombol.classList.add('di-header'); }
-    else if (!diHeader && tombol.parentNode !== document.body) { document.body.appendChild(tombol); tombol.classList.remove('di-header'); }
+    if (diHeader && tombol.parentNode !== muat.parentNode) { muat.parentNode.insertBefore(versiEl, muat); muat.parentNode.insertBefore(tombol, muat); tombol.classList.add('di-header'); versiEl.classList.remove('di-pojok'); }
+    else if (!diHeader && tombol.parentNode !== document.body) { document.body.append(versiEl, tombol); tombol.classList.remove('di-header'); versiEl.classList.add('di-pojok'); }
   };
   letakkan();
   const app = document.getElementById('app');

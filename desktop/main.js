@@ -253,6 +253,8 @@ function pasangPembaruan() {
   });
 
   ipcMain.handle('update:versi', () => app.getVersion());
+  // Versi exe dan versi tampilan yang sedang dipakai (ditampilkan di header).
+  ipcMain.handle('update:info', () => ({ exe: app.getVersion(), web: versiWeb(AKAR_WEB), webBawaan: AKAR_WEB === AKAR_BAWAAN }));
 
   ipcMain.handle('update:cek', async () => {
     const sekarang = app.getVersion();
