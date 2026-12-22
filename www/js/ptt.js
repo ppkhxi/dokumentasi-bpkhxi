@@ -160,7 +160,7 @@
         this.emit();
       } else {
         this.ensureAudio().then(() => {
-          if (this.gainOut) this.gainOut.gain.value = this.paused ? 0 : (this.loud ? 1.6 : 0.8);
+          if (this.gainOut) this.gainOut.gain.value = this.paused ? 0 : (this.loud ? 1.8 : 1.15);
         }).catch(() => {});
         this.emit();
         this.siapVox();
@@ -321,7 +321,7 @@
       }
       if (!this.gainOut) {
         this.gainOut = this.ctx.createGain();
-        this.gainOut.gain.value = this.paused ? 0 : (this.loud ? 1.6 : 0.8);
+        this.gainOut.gain.value = this.paused ? 0 : (this.loud ? 1.8 : 1.15);
         this.gainOut.connect(this.ctx.destination);
       }
       if (this.ctx.state !== 'running') {
@@ -426,9 +426,29 @@
       this.rpos -= n;
     }
 
+    // Penguat otomatis: suara pelan dari HP pengirim dinaikkan ke level yang sama,
+    // lalu dibatasi lembut agar tidak pecah.
+    agc(pcm) {
+      let jml = 0;
+      for (let i = 0; i < pcm.length; i++) jml += pcm[i] * pcm[i];
+      const rms = Math.sqrt(jml / pcm.length);
+      if (this.agcGain == null) this.agcGain = 2.5;
+      if (rms > 0.006) {
+        const mau = Math.min(8, Math.max(1, 0.2 / rms));
+        this.agcGain += (mau - this.agcGain) * (mau < this.agcGain ? 0.5 : 0.12);
+      }
+      const g = this.agcGain, out = new Float32Array(pcm.length);
+      for (let i = 0; i < pcm.length; i++) {
+        const y = pcm[i] * g, a = Math.abs(y);
+        out[i] = a <= 0.75 ? y : Math.sign(y) * Math.min(0.99, 0.75 + (a - 0.75) * 0.25);
+      }
+      return out;
+    }
+
     play(pcm) {
       if (this.paused) return;
       if (!this.ctx || this.ctx.state !== 'running') return;
+      pcm = this.agc(pcm);
       const fs = this.ctx.sampleRate, ratio = fs / SR, n = Math.round(FS * ratio);
       const b = this.ctx.createBuffer(1, n, fs), d = b.getChannelData(0);
       for (let j = 0; j < n; j++) {

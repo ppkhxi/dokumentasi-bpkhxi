@@ -846,6 +846,7 @@ class PttService : Service() {
                         Thread.sleep(120) // penyangga kecil untuk sinyal seluler
                         idle = false
                     }
+                    kuatkan(pcm)
                     track.write(pcm, 0, pcm.size)
                 }
             } catch (e: InterruptedException) {
@@ -855,6 +856,28 @@ class PttService : Service() {
                 track.release()
             }
         }, "ptt-play").also { it.start() }
+    }
+
+    // ---------- Penguat suara otomatis (AGC) ----------
+    // Level mikrofon tiap HP pengirim berbeda-beda; suara masuk dinaikkan ke level sasaran
+    // (maks. 8x), turun cepat bila keras, naik pelan bila pelan, dan dibatasi lembut agar tidak pecah.
+    private var agcGain = 2.5f
+
+    private fun kuatkan(pcm: ShortArray) {
+        var jml = 0.0
+        for (v in pcm) jml += v.toDouble() * v
+        val rms = kotlin.math.sqrt(jml / pcm.size).toFloat()
+        if (rms > 200f) { // abaikan hening/desis supaya bising tidak ikut dikuatkan
+            val mau = (6500f / rms).coerceIn(1f, 8f)
+            agcGain += (mau - agcGain) * (if (mau < agcGain) 0.5f else 0.12f)
+        }
+        val g = agcGain
+        for (i in pcm.indices) {
+            val y = pcm[i] * g
+            val a = kotlin.math.abs(y)
+            val out = if (a <= 24000f) y else kotlin.math.sign(y) * minOf(32600f, 24000f + (a - 24000f) * 0.25f)
+            pcm[i] = out.toInt().toShort()
+        }
     }
 
     private fun beep(tone: Int) {
