@@ -25,7 +25,8 @@
     cloud: null, muat: false, pilih: [], terpilih: null, backsound: null, voiceover: null,
     ff: null, memuatFF: null, log: [], renderJalan: false,
     pratinjau: null, lokal: [], autoIsi: false,
-    putar: false, pos: 0, idx: -1, geserIdx: null, temp: []
+    putar: false, pos: 0, idx: -1, geserIdx: null, temp: [],
+    stokFolder: null, stokIndeks: {}
   };
 
   /* ---------------- util ---------------- */
@@ -72,17 +73,96 @@
             id: 'c:' + room.name + '/' + p.name + '/' + n.name,
             room: room.name, petugas: p.name, nama: n.name, node: n, sumber: 'cloud',
             ukuran: Number(n.size || i.uk || 0), durasi: Number(i.d || 0),
-            ts: Number(i.ts || (n.timestamp ? n.timestamp * 1000 : 0))
+            ts: Number(i.ts || (n.timestamp ? n.timestamp * 1000 : 0)),
+            ket: bacaKetLokal()['c:' + room.name + '/' + p.name + '/' + n.name] || ''
           });
         });
       });
     }
+    await muatStok(c);
     ST.cloud.sort((a, b) => (b.ts || 0) - (a.ts || 0));
     ST.muat = true;
     renderDaftar();
     status(ST.cloud.length ? ST.cloud.length + ' klip video di cloud.' : 'Belum ada klip video di cloud. Rekam dari aplikasi HP lalu muat ulang.');
     // Timeline diisi sekali secara otomatis: semua klip tiap room, urut room lalu waktu.
     if (!ST.pilih.length) isiOtomatis();
+  }
+
+  /* ---------------- stok video (folder _STOK_VIDEO di MEGA, dipakai Generator) ---------------- */
+  const FOLDER_STOK = '_STOK_VIDEO', BERKAS_STOK = '_stok.json';
+  const kunciKetLokal = 'stv_ket_v1';
+  const ketDariNama = n => String(n || '').replace(/\.[^.]+$/, '').replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim();
+  function bacaKetLokal() { try { return JSON.parse(localStorage.getItem(kunciKetLokal) || '{}'); } catch (_) { return {}; } }
+  async function muatStok(c) {
+    ST.stokFolder = (c.master.children || []).find(n => n.directory && n.name === FOLDER_STOK) || null;
+    ST.stokIndeks = {};
+    if (!ST.stokFolder) return;
+    const ni = (ST.stokFolder.children || []).find(n => !n.directory && n.name === BERKAS_STOK);
+    if (ni) { try { ST.stokIndeks = JSON.parse(new TextDecoder().decode(await ni.downloadBuffer())).klip || {}; } catch (_) {} }
+    const tambah = (n, kategori, jalur) => {
+      const i = ST.stokIndeks[jalur] || {};
+      ST.cloud.push({
+        id: 's:' + jalur, room: 'STOK', petugas: kategori || 'Stok', nama: n.name, node: n, sumber: 'stok', jalurStok: jalur,
+        ukuran: Number(n.size || 0), durasi: Number(i.d || 0), ket: i.ket || ketDariNama(n.name),
+        ts: n.timestamp ? n.timestamp * 1000 : 0
+      });
+    };
+    const video = n => !n.directory && /\.(mp4|m4v|mov|webm)$/i.test(n.name);
+    (ST.stokFolder.children || []).filter(video).forEach(n => tambah(n, '', n.name));
+    (ST.stokFolder.children || []).filter(n => n.directory).forEach(d =>
+      (d.children || []).filter(video).forEach(n => tambah(n, d.name, d.name + '/' + n.name)));
+  }
+  let tundaStok = null;
+  function simpanIndeksStok() {
+    const c = ctx();
+    if (!ST.stokFolder || c.demo) return;
+    clearTimeout(tundaStok);
+    tundaStok = setTimeout(async () => {
+      try {
+        const bytes = new TextEncoder().encode(JSON.stringify({ v: 1, diperbarui: Date.now(), klip: ST.stokIndeks }));
+        const lama = (ST.stokFolder.children || []).find(n => !n.directory && n.name === BERKAS_STOK);
+        await c.unggahNode(ST.stokFolder, BERKAS_STOK, bytes);
+        if (lama) { try { await lama.delete(true); } catch (_) {} }
+      } catch (e) { status('Keterangan stok tidak tersimpan ke MEGA: ' + (e.message || e), true); }
+    }, 1200);
+  }
+  // Keterangan klip (isi video) dipakai agen untuk mencocokkan adegan cerita.
+  function simpanKet(id, ket) {
+    const k = semuaMediaEDL().find(x => x.id === id); if (!k) return;
+    k.ket = String(ket || '').trim().slice(0, 200);
+    if (k.sumber === 'stok') {
+      ST.stokIndeks[k.jalurStok] = Object.assign({}, ST.stokIndeks[k.jalurStok], { ket: k.ket, d: Number(k.durasi) || undefined });
+      simpanIndeksStok();
+    } else {
+      const m = bacaKetLokal(); m[k.sumber === 'lokal' ? k.nama + ':' + k.ukuran : k.id] = k.ket;
+      try { localStorage.setItem(kunciKetLokal, JSON.stringify(m)); } catch (_) {}
+    }
+  }
+  function catatDurasiStok(k) {
+    if (k && k.sumber === 'stok' && k.durasi && !(ST.stokIndeks[k.jalurStok] || {}).d) {
+      ST.stokIndeks[k.jalurStok] = Object.assign({}, ST.stokIndeks[k.jalurStok], { d: Math.round(k.durasi * 100) / 100 });
+      simpanIndeksStok();
+    }
+  }
+  // Klip lokal disalin ke folder stok di MEGA supaya bisa dipakai lagi dari komputer lain.
+  async function unggahKeStok(id, kategori) {
+    const c = ctx();
+    const k = (ST.lokal || []).find(x => x.id === id);
+    if (!k) throw new Error('Klip lokal tidak ditemukan.');
+    if (c.demo || !c.storage) throw new Error('Login MEGA dulu.');
+    if (!ST.stokFolder) ST.stokFolder = await c.storage.mkdir({ name: FOLDER_STOK, target: c.master });
+    let tujuan = ST.stokFolder;
+    const kat = String(kategori || '').trim().replace(/[\\/:*?"<>|]+/g, '_').slice(0, 40);
+    if (kat) tujuan = (ST.stokFolder.children || []).find(n => n.directory && n.name === kat) || await c.storage.mkdir({ name: kat, target: ST.stokFolder });
+    status('Mengunggah ' + k.nama + ' ke stok MEGA…');
+    const node = await c.unggahNode(tujuan, k.nama, new Uint8Array(await k.file.arrayBuffer()));
+    const jalur = (kat ? kat + '/' : '') + k.nama;
+    ST.stokIndeks[jalur] = { ket: k.ket || ketDariNama(k.nama), d: Number(k.durasi) || undefined };
+    simpanIndeksStok();
+    ST.cloud.push(Object.assign({}, k, { id: 's:' + jalur, room: 'STOK', petugas: kat || 'Stok', node, file: null, sumber: 'stok', jalurStok: jalur }));
+    ST.lokal = ST.lokal.filter(x => x !== k);
+    renderDaftar();
+    status(k.nama + ' tersimpan di stok MEGA.');
   }
 
   function perbaruiBarPratinjau() {
@@ -100,6 +180,7 @@
     const box = $('stDaftarKlip'); if (!box) return;
     const c = ctx();
     const lokal = ST.lokal || [];
+    if (window.GeneratorVideo) window.GeneratorVideo.segarkan();
     const jumlah = $('stJumlah');
     if (jumlah) jumlah.textContent = ((ST.cloud || []).length + lokal.length) ? ((ST.cloud || []).length + lokal.length) + ' media' : '';
     perbaruiBarPratinjau();
@@ -123,7 +204,7 @@
     const per = new Map();
     (ST.cloud || []).forEach(k => { if (!per.has(k.room)) per.set(k.room, []); per.get(k.room).push(k); });
     box.innerHTML = grupLokal + Array.from(per).map(([room, list]) =>
-      '<div class="stGrup">' + kepalaGrup(room, list.length, 'data-grup-room="' + esc(room) + '"') +
+      '<div class="stGrup">' + kepalaGrup(room === 'STOK' ? 'Stok video' : room, list.length, 'data-grup-room="' + esc(room) + '"') +
       list.map(k => '<button class="' + kelasklip(k) + '" data-id="' + esc(k.id) + '" title="' + esc(tglJam(k.ts)) + '">' +
           isiKlip(k, k.petugas + ' · ' + detik(k.durasi) + ' · ' + ukuranTeks(k.ukuran)) + '</button>').join('') + '</div>').join('');
     box.querySelectorAll('.stKlip[data-id]').forEach(b => b.onclick = () => {
@@ -152,7 +233,8 @@
       const k = {
         id: 'l:' + f.name + ':' + f.size + ':' + (f.lastModified || 0),
         room: 'LOKAL', petugas: 'Lokal', nama: f.name, file: f, sumber: 'lokal',
-        ukuran: f.size, durasi: 0, ts: f.lastModified || Date.now()
+        ukuran: f.size, durasi: 0, ts: f.lastModified || Date.now(),
+        ket: bacaKetLokal()[f.name + ':' + f.size] || ketDariNama(f.name)
       };
       Object.assign(k, BARU);
       const ada = ST.lokal.find(x => x.id === k.id);
@@ -190,7 +272,7 @@
       tampilTeksPratinjau(null);
       await v.play().catch(() => {});
       buatThumb(k).then(() => { if (ST.pratinjau === k) renderDaftar(); });
-      status('Pratinjau ' + k.nama + ' · ' + detik(k.durasi) + ' — tekan Tambah ke timeline untuk memakai klip ini.');
+      if (!$('gvGen') || $('gvGen').hidden) status('Pratinjau ' + k.nama + ' · ' + detik(k.durasi) + ' — tekan Tambah ke timeline untuk memakai klip ini.');
     } catch (e) {
       status('Pratinjau gagal: ' + (e.message || e), true);
     }
@@ -249,7 +331,7 @@
   async function isiOtomatis() {
     if (ST.autoIsi || ST.pilih.length) return;
     ST.autoIsi = true;
-    const rooms = Array.from(new Set((ST.cloud || []).map(k => k.room))).sort((a, b) => String(a).localeCompare(String(b)));
+    const rooms = Array.from(new Set((ST.cloud || []).filter(k => k.sumber !== 'stok').map(k => k.room))).sort((a, b) => String(a).localeCompare(String(b)));
     if (!rooms.length) return;
     const urut = [];
     rooms.forEach(r => urutWaktu((ST.cloud || []).filter(k => k.room === r)).forEach(k => urut.push(k)));
@@ -543,6 +625,7 @@
       k.durasi = isFinite(v.duration) && v.duration > 0 ? v.duration : 10;
     } catch (_) { k.durasi = 10; }
     if (!k.trimAkhir || k.trimAkhir > k.durasi) k.trimAkhir = k.durasi;
+    catatDurasiStok(k);
     return k.durasi;
   }
 
@@ -665,8 +748,9 @@
     const total = totalDurasi();
     const judul = $('stJudul').value.trim();
     const penutup = $('stPenutup').value.trim();
-    const volKlip = (Number($('stVolKlip').value) || 100) / 100;
-    const volMusik = (Number($('stVol').value) || 35) / 100;
+    const nilaiVol = (id, cadangan) => { const v = Number($(id).value); return (isFinite(v) ? v : cadangan) / 100; };
+    const volKlip = nilaiVol('stVolKlip', 100);
+    const volMusik = nilaiVol('stVol', 35);
     const args = ['-y'];
     const graf = [];
     let inputIdx = 0;
@@ -738,7 +822,7 @@
       ST.temp.push(vf);
       args.push('-i', vf);
       const vIdx = inputIdx++;
-      const volVo = (Number($('stVolVoiceover').value) || 100) / 100;
+      const volVo = nilaiVol('stVolVoiceover', 100);
       graf.push('[' + vIdx + ':a]volume=' + volVo.toFixed(2) + ',aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,atrim=0:' + total.toFixed(3) + '[voiceover]');
       fa.push('voiceover');
     }
@@ -1064,7 +1148,7 @@
     $('stRender').onclick = render;
     const tambahSemua = $('stTambahSemua');
     if (tambahSemua) tambahSemua.onclick = () => {
-      const rooms = Array.from(new Set((ST.cloud || []).map(k => k.room))).sort((a, b) => String(a).localeCompare(String(b)));
+      const rooms = Array.from(new Set((ST.cloud || []).filter(k => k.sumber !== 'stok').map(k => k.room))).sort((a, b) => String(a).localeCompare(String(b)));
       const urut = [];
       rooms.forEach(r => urutWaktu((ST.cloud || []).filter(k => k.room === r)).forEach(k => urut.push(k)));
       urutWaktu(ST.lokal || []).forEach(k => urut.push(k));
@@ -1110,7 +1194,9 @@
         durasi: Number(k.durasi) || 0,
         ukuran: Number(k.ukuran) || 0,
         ts: (k.ts === undefined ? null : k.ts),
-        sumber: k.sumber || (k.node ? 'cloud' : 'lokal')
+        sumber: k.sumber || (k.node ? 'cloud' : 'lokal'),
+        ket: k.ket || '',
+        kategori: k.sumber === 'stok' ? (k.petugas || '') : ''
       }))
     };
   }
@@ -1231,12 +1317,22 @@
     async tampilkan() {
       if (!ST.muat) await muatDaftar();
       renderDaftar(); renderPlaylist(); sinkronForm();
-      if (window.AgenStudio && typeof window.AgenStudio.perbarui === 'function') window.AgenStudio.perbarui();
+      if (window.GeneratorVideo) window.GeneratorVideo.segarkan();
       const { W, H } = ukuranRasio();
       $('stPratinjau').style.aspectRatio = W + ' / ' + H;
       perbaruiWaktu();
     },
     muatUlang: async () => { ST.muat = false; await muatDaftar(); },
+    // dipakai Generator Video
+    media: () => semuaMediaEDL(),
+    durasi: async id => { const k = semuaMediaEDL().find(x => x.id === id); return k ? pastikanDurasi(k) : 0; },
+    url: async id => { const k = semuaMediaEDL().find(x => x.id === id); if (!k) throw new Error('Klip tidak ditemukan'); return siapkanUrl(k); },
+    thumb: async id => { const k = semuaMediaEDL().find(x => x.id === id); if (!k) return ''; await buatThumb(k); return k.thumb || ''; },
+    simpanKet,
+    unggahKeStok,
+    adaStokMega: () => !!ST.stokFolder,
+    render: () => render(),
+    sedangRender: () => ST.renderJalan,
     edl: {
       versi: window.EDL ? window.EDL.VERSI : 'dkpoint-edl/1',
       skema: skemaEDL,

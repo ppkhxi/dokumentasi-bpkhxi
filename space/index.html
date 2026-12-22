@@ -8,7 +8,7 @@
 <title>spacedkpoint — DKPoint</title>
 <link rel="icon" href="favicon-96.png">
 <link rel="stylesheet" href="js/maplibre-gl.css">
-<link rel="stylesheet" href="app.css?v=peta2">
+<link rel="stylesheet" href="app.css?v=gen1">
 </head>
 <body>
 
@@ -159,12 +159,81 @@
             <span class="ccLogo"><img src="logo-dokumentasi.png" alt=""></span>
             <span class="ccMerekTeks"><b>Studio Video</b><span class="kecil">spacedkpoint</span></span>
           </div>
+          <div id="gvMode" class="gvMode" role="tablist">
+            <button type="button" data-mode="gen" class="aktif">Generator</button>
+            <button type="button" data-mode="edit">Editor timeline</button>
+          </div>
           <div class="ccAktif"><span class="ccLabel">KLIP AKTIF</span><b id="stNamaKlip">Belum ada klip terpilih</b></div>
           <div class="ccTopAksi">
             <span id="stTotal" class="ccTotal">0 klip</span>
             <button type="button" id="stBukaEkspor" class="ccTombol utama">Ekspor video</button>
           </div>
         </header>
+
+        <div id="gvGen" class="gvGen">
+          <section class="gvKolom">
+            <div class="gvKepala"><b><span class="gvNo">1</span>Stok video</b><span id="gvJumlah" class="kecil"></span></div>
+            <div class="gvAlat">
+              <label class="ccTombol utama gvImpor">Impor video<input id="gvFile" type="file" accept="video/mp4,video/webm,video/quicktime" multiple hidden></label>
+              <select id="gvFilter" title="Saring sumber klip">
+                <option value="semua">Semua sumber</option>
+                <option value="stok">Stok video</option>
+                <option value="room">Klip room</option>
+                <option value="lokal">Lokal (belum disimpan)</option>
+              </select>
+              <button type="button" id="gvMuatUlang" class="ccTombol hantu">Muat ulang</button>
+            </div>
+            <div class="gvPratinjau"><video id="gvVideo" playsinline muted controls preload="metadata"></video><span id="gvPratinjauNama" class="kecil">Klik nama klip untuk pratinjau</span></div>
+            <p class="gvPetunjuk">Isi keterangan tiap klip (apa yang tampak). Agen memakai keterangan ini untuk memilih klip yang cocok dengan cerita.</p>
+            <div id="gvDaftar" class="gvDaftar"></div>
+          </section>
+
+          <section class="gvKolom gvTengah">
+            <div class="gvKepala"><b><span class="gvNo">2</span>Cerita &amp; storyboard</b><span id="gvTotal" class="kecil"></span></div>
+            <label class="ccStack">Cerita video
+              <textarea id="gvCerita" rows="5" maxlength="2000" placeholder="Contoh: Tim tiba di lokasi pagi hari dan menyiapkan alat. Petugas menyusuri batas kawasan hutan. Patok diukur dan dicatat koordinatnya. Video ditutup dengan foto bersama tim."></textarea>
+            </label>
+            <div class="gvOpsi">
+              <label class="ccStack">Durasi<select id="gvTarget"><option value="15">15 dtk</option><option value="30" selected>30 dtk</option><option value="45">45 dtk</option><option value="60">60 dtk</option><option value="90">90 dtk</option></select></label>
+              <label class="ccStack">Tempo potongan<select id="gvTempo"><option value="cepat">Cepat</option><option value="sedang" selected>Sedang</option><option value="lambat">Lambat</option></select></label>
+              <label class="ccStack">Rasio<select id="gvRasio"><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option><option value="4:5">4:5</option></select></label>
+              <label class="gvCentang"><input id="gvCaption" type="checkbox" checked> Caption</label>
+            </div>
+            <div class="gvAlat">
+              <button type="button" id="gvSusunAi" class="ccTombol utama">Susun storyboard (agen AI)</button>
+              <button type="button" id="gvSusunLokal" class="ccTombol hantu" title="Susun dari kalimat cerita tanpa internet">Tanpa AI</button>
+            </div>
+            <p id="gvStatus" class="gvStatus" role="status"></p>
+            <div id="gvAdegan" class="gvDaftarAdegan"></div>
+            <div class="gvAlat">
+              <button type="button" id="gvTambahAdegan" class="ccTombol hantu">Tambah adegan</button>
+              <button type="button" id="gvKosongkan" class="ccTombol hantu">Kosongkan</button>
+            </div>
+            <p class="gvPetunjuk">Hanya teks cerita dan keterangan klip yang dikirim ke agen AI gratis (Pollinations), video tidak ikut terkirim. Jangan tulis data pribadi.</p>
+          </section>
+
+          <section class="gvKolom">
+            <div class="gvKepala"><b><span class="gvNo">3</span>Backsound &amp; video final</b></div>
+            <div class="gvAudio">
+              <label class="ccTombol hantu">Pilih backsound<input id="gvAudio" type="file" accept="audio/*" hidden></label>
+              <span id="gvNamaAudio" class="kecil">Belum ada backsound</span>
+              <button type="button" id="gvHapusAudio" class="ccTombol hantu" hidden>Hapus</button>
+            </div>
+            <label class="gvCentang"><input id="gvSelaras" type="checkbox" checked> Potong mengikuti ketukan musik</label>
+            <p id="gvKetukan" class="gvPetunjuk"></p>
+            <label class="ccStack">Volume backsound <b id="gvVolNilai">35%</b><input id="gvVol" type="range" min="0" max="100" value="35"></label>
+            <label class="ccStack">Volume suara asli klip <b id="gvVolKlipNilai">40%</b><input id="gvVolKlip" type="range" min="0" max="150" value="40"></label>
+            <label class="ccStack">Judul pembuka<input id="gvJudul" maxlength="80" placeholder="mis. Patroli Batas Kawasan"></label>
+            <label class="ccStack">Teks penutup<input id="gvPenutup" maxlength="80" placeholder="mis. BPKH Wilayah XI · 2026"></label>
+            <label class="gvCentang"><input id="gvSimpanCloud" type="checkbox" checked> Simpan juga ke VIDEO/HASIL di MEGA</label>
+            <div class="gvAlat gvAkhir">
+              <button type="button" id="gvKeEditor" class="ccTombol hantu" disabled>Rapikan di editor</button>
+              <button type="button" id="gvBuat" class="ccTombol utama" disabled>Buat video final</button>
+            </div>
+            <p id="gvProgres" class="gvProgres"></p>
+            <p class="gvPetunjuk">Render berjalan di peramban (ffmpeg.wasm, sekitar 32 MB diunduh sekali). Jangan tutup halaman selama render.</p>
+          </section>
+        </div>
 
         <div class="ccBody">
           <aside class="ccPanel ccMedia">
@@ -211,26 +280,6 @@
             <p class="ccShortcut"><b>Space</b> putar/jeda · <b>S</b> pecah · <b>Del</b> keluarkan · <b>←/→</b> satu frame</p>
           </section>
 
-          <aside class="ccPanel ccInspector">
-            <div class="ccPanelHead">
-              <b>Agen AI</b>
-              <span id="stAiKoneksi" class="kecil">Gratis, best effort</span>
-            </div>
-            <div class="ccAi">
-              <p class="kecil ccHint">Ceritakan kegiatan; agen memilih klip lalu memotongnya ke timeline mengikuti alur cerita. Hanya teks yang dikirim ke layanan publik.</p>
-              <label class="ccStack">Deskripsi kegiatan
-                <textarea id="stAiDeskripsi" rows="5" maxlength="1500" placeholder="Contoh: Survei patok 012 di Desa Ciasih. Tim tiba pagi, menyiapkan alat, lalu mengukur dan memasang patok. Tutup dengan suasana tim."></textarea>
-              </label>
-              <button type="button" id="stAiBuat" class="ccTombol ai-buat">Susun video</button>
-              <p id="stAiStatus" class="kecil ai-status-teks" role="status"></p>
-              <div id="stAiHasil" class="ai-hasil"></div>
-              <div id="stAiAksi" class="ai-aksi" hidden>
-                <button type="button" id="stAiTerapkan" class="ccTombol utama">Terapkan ke timeline</button>
-                <button type="button" id="stAiUlang" class="ccTombol hantu">Buat ulang</button>
-              </div>
-              <p class="kecil ai-privasi">Layanan gratis anonim: satu permintaan per 30 detik. Jangan tulis data pribadi sensitif.</p>
-            </div>
-          </aside>
         </div>
 
         <footer class="ccTimeline">
@@ -313,7 +362,7 @@
 <script src="peta-space.js?v=peta2"></script>
 <script src="app.js?v=peta2"></script>
 <script src="edl.js?v=edl1"></script>
-<script src="studio-video.js?v=ruang1"></script>
-<script src="ai-agen.js?v=ruang1"></script>
+<script src="studio-video.js?v=gen1"></script>
+<script src="generator-video.js?v=gen1"></script>
 </body>
 </html>
