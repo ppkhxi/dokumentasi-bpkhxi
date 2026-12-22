@@ -1,6 +1,11 @@
 {
-  "versi": "1.1.1",
+  "versi": "1.1.2",
   "url": "https://github.com/ppkhxi/dokumentasi-bpkhxi/releases/latest/download/spacedkpoint-win64.zip",
-  "sha256": "ec27e53129205976183af641294893921eb909d61a526f9124c9b54c2b48fc91",
-  "catatan": "desktop: tombol Perbarui di header dan build exe otomatis"
+  "sha256": "9408167ae68a4000240dcb6f56a2a178ac5e2f71f47e7166ae8e0dfd5f73461e",
+  "catatan": "desktop: exe ikut terbarui saat spacedkpoint berubah",
+  "space": {
+    "versi": 1797912595,
+    "url": "https://github.com/ppkhxi/dokumentasi-bpkhxi/releases/download/space-web/space-web-1797912595.zip",
+    "sha256": "63c10f5631c29cda376f961ae8d7a878aae9e6d0a44c691eb585d3dfe719a540"
+  }
 }
