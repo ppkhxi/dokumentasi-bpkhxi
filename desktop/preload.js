@@ -32,7 +32,9 @@ function pasangTombol() {
     '#dkPerbarui[data-ada="1"] .titik{background:#0A84FF;box-shadow:0 0 0 3px rgba(10,132,255,.18)}',
     '#dkPerbarui[data-sibuk="1"]{cursor:progress}',
     '#dkPerbarui[data-galat="1"]{border-color:#DC2626;color:#B91C1C;background:#FEF2F2}',
-    '#dkPerbarui[data-galat="1"] .titik{background:#DC2626}'
+    '#dkPerbarui[data-galat="1"] .titik{background:#DC2626}',
+    // Di header (sebelah Muat ulang): ukuran sama dengan tombol header lain.
+    '#dkPerbarui.di-header{position:static;padding:6px 11px;border-radius:10px;font-size:11.5px;box-shadow:none;backdrop-filter:none;background:#fff}'
   ].join('');
   document.head.appendChild(gaya);
 
@@ -45,11 +47,22 @@ function pasangTombol() {
   const label = document.createElement('span');
   label.textContent = 'Perbarui';
   tombol.append(titik, label);
-  document.body.appendChild(tombol);
+  // Taruh di header, sebelah tombol Muat ulang; sebelum login (header tersembunyi) tetap di pojok kanan bawah.
+  const muat = document.getElementById('btnMuat');
+  const letakkan = () => {
+    const app = document.getElementById('app');
+    const diHeader = muat && app && !app.hidden;
+    if (diHeader && tombol.parentNode !== muat.parentNode) { muat.parentNode.insertBefore(tombol, muat); tombol.classList.add('di-header'); }
+    else if (!diHeader && tombol.parentNode !== document.body) { document.body.appendChild(tombol); tombol.classList.remove('di-header'); }
+  };
+  letakkan();
+  const app = document.getElementById('app');
+  if (app) new MutationObserver(letakkan).observe(app, { attributes: true, attributeFilter: ['hidden'] });
 
   let sibuk = false;
   let timer = null;
   let versiBaru = '';
+  let sudahDitawarkan = false;
   const tulis = (teks) => { label.textContent = teks; };
   const reset = (teks, jeda) => {
     clearTimeout(timer);
@@ -78,6 +91,8 @@ function pasangTombol() {
         tombol.dataset.ada = '1';
         versiBaru = h.versi;
         tulis('Perbarui ke ' + h.versi);
+        // Saat aplikasi dibuka: langsung tawarkan pembaruan (sekali per sesi), seperti APK.
+        if (diam && !sudahDitawarkan) { sudahDitawarkan = true; setTimeout(() => tombol.click(), 400); }
       } else if (!diam) {
         tulis('Sudah versi terbaru');
         reset('Perbarui', 4000);

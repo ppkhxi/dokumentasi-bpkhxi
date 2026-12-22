@@ -1,0 +1,119 @@
+name: Build EXE spacedkpoint
+
+# Setiap perubahan spacedkpoint (space/) atau aplikasi desktop di main:
+# versi exe dinaikkan, exe Windows dibangun, diunggah ke GitHub Releases,
+# lalu desktop/versi-desktop.json diperbarui sehingga tombol "Perbarui"
+# di exe yang sudah terpasang langsung menawarkan versi baru.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "space/**"
+      - "desktop/**"
+      - "!desktop/versi-desktop.json"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+    inputs:
+      versi:
+        description: "Versi baru (kosongkan untuk menaikkan angka terakhir, mis. 1.1.0 -> 1.1.1)"
+        required: false
+      catatan:
+        description: "Catatan pembaruan (tampil di dialog Perbarui)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-exe
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Tentukan versi
+        id: v
+        env:
+          VERSI_INPUT: ${{ github.event.inputs.versi }}
+          CATATAN_INPUT: ${{ github.event.inputs.catatan }}
+          PESAN: ${{ github.event.head_commit.message }}
+        run: |
+          LAMA=$(node -p "require('./desktop/versi-desktop.json').versi")
+          if [ -n "$VERSI_INPUT" ]; then BARU="$VERSI_INPUT"; else
+            BARU=$(node -e "const p='$LAMA'.split('.').map(Number);p[2]=(p[2]||0)+1;console.log(p.join('.'))"); fi
+          if [ -n "$CATATAN_INPUT" ]; then CATATAN="$CATATAN_INPUT"; else CATATAN=$(printf '%s' "$PESAN" | head -n1); fi
+          [ -n "$CATATAN" ] || CATATAN="Pembaruan spacedkpoint."
+          echo "lama=$LAMA" >> "$GITHUB_OUTPUT"
+          echo "baru=$BARU" >> "$GITHUB_OUTPUT"
+          { echo "catatan<<EOF_CATATAN"; echo "$CATATAN"; echo "EOF_CATATAN"; } >> "$GITHUB_OUTPUT"
+          echo "Versi $LAMA -> $BARU"
+
+      - name: Pasang dependensi
+        working-directory: desktop
+        run: |
+          npm ci
+          npm version "${{ steps.v.outputs.baru }}" --no-git-tag-version --allow-same-version
+
+      - name: Bangun exe
+        working-directory: desktop
+        run: |
+          V="${{ steps.v.outputs.baru }}"
+          npx electron-packager . spacedkpoint --platform=win32 --arch=x64 --out=dist --overwrite --asar \
+            --extra-resource=../space --icon=build/icon.ico \
+            --app-version="$V" --build-version="$V" --app-copyright=spacedkpoint \
+            --win32metadata.CompanyName=spacedkpoint --win32metadata.FileDescription=spacedkpoint \
+            --win32metadata.ProductName=spacedkpoint --win32metadata.InternalName=spacedkpoint \
+            --ignore="^/(dist|versi-desktop\.json)"
+          cp "Pasang spacedkpoint.bat" dist/spacedkpoint-win32-x64/
+          cd dist/spacedkpoint-win32-x64
+          7z a -tzip -mx=7 ../../spacedkpoint-win64.zip . > /dev/null
+          cd ../..
+          ls -la spacedkpoint-win64.zip
+
+      - name: Terbitkan release
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CATATAN: ${{ steps.v.outputs.catatan }}
+        run: |
+          V="${{ steps.v.outputs.baru }}"
+          gh release create "desktop-v$V" spacedkpoint-win64.zip --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "spacedkpoint $V" --latest \
+            --notes "$CATATAN
+
+          Unduh spacedkpoint-win64.zip, ekstrak, lalu jalankan \"Pasang spacedkpoint.bat\". Exe yang sudah terpasang cukup menekan tombol Perbarui."
+
+      - name: Perbarui manifest versi
+        working-directory: desktop
+        env:
+          CATATAN: ${{ steps.v.outputs.catatan }}
+        run: |
+          V="${{ steps.v.outputs.baru }}"
+          SHA=$(sha256sum spacedkpoint-win64.zip | cut -d' ' -f1)
+          node -e "
+            const fs=require('fs');
+            const m={versi:process.argv[1],url:'https://github.com/'+process.env.GITHUB_REPOSITORY+'/releases/latest/download/spacedkpoint-win64.zip',sha256:process.argv[2],catatan:process.env.CATATAN};
+            fs.writeFileSync('versi-desktop.json',JSON.stringify(m,null,2)+'\n');
+          " "$V" "$SHA"
+          cat versi-desktop.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add versi-desktop.json package.json package-lock.json
+          git commit -m "exe: spacedkpoint $V"
+          for i in 1 2 3 4; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
