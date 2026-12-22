@@ -14,15 +14,16 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://server.arcgisonline.com https://*.arcgisonline.com",
+  "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://server.arcgisonline.com https://*.arcgisonline.com https://mt0.google.com https://mt1.google.com https://mt2.google.com https://mt3.google.com",
   "media-src 'self' blob:",
-  "connect-src 'self' https://text.pollinations.ai https://cdn.jsdelivr.net https://*.mega.nz https://*.mega.co.nz https://*.mega.io https://*.userstorage.mega.co.nz https://*.userstorage.mega.nz https://g.api.mega.co.nz https://*.api.mega.co.nz",
+  "connect-src 'self' https://tile.openstreetmap.org https://mt0.google.com https://mt1.google.com https://mt2.google.com https://mt3.google.com https://text.pollinations.ai https://cdn.jsdelivr.net https://*.mega.nz https://*.mega.co.nz https://*.mega.io https://*.userstorage.mega.co.nz https://*.userstorage.mega.nz https://g.api.mega.co.nz https://*.api.mega.co.nz",
   "worker-src 'self' blob:"
 ].join('; ');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.pbf': 'application/x-protobuf',
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',

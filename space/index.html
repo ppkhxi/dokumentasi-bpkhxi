@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#0F2A44">
 <title>spacedkpoint — DKPoint</title>
 <link rel="icon" href="favicon-96.png">
-<link rel="stylesheet" href="js/leaflet.css">
-<link rel="stylesheet" href="app.css?v=ruang1">
+<link rel="stylesheet" href="js/maplibre-gl.css">
+<link rel="stylesheet" href="app.css?v=peta2">
 </head>
 <body>
 
@@ -136,31 +136,7 @@
       <div id="grid" class="grid"></div>
     </section>
 
-    <section id="vPeta" class="view" hidden>
-      <div class="petaWadah">
-        <div class="petaKolom">
-          <div id="peta"></div>
-        </div>
-        <aside class="lapisan">
-          <div class="lapisan-kepala">
-            <span class="vk-eyebrow">Peta sebaran</span>
-            <h3>Lapisan peta</h3>
-          </div>
-          <div class="dasar">
-            <label><input type="radio" name="dasar" value="osm" checked> Peta jalan</label>
-            <label><input type="radio" name="dasar" value="sat"> Satelit</label>
-          </div>
-          <div class="lapisan-sub">Lapisan aktif</div>
-          <ul id="daftarLapisan"></ul>
-          <div class="lapisan-tambah">
-            <label class="tambah">+ Tambah KML <input id="fileKml" type="file" accept=".kml,application/vnd.google-earth.kml+xml" hidden></label>
-            <label class="tambah">+ Tambah Shapefile (.zip, atau .shp + .dbf + .prj) <input id="fileShp" type="file" accept=".zip,.shp,.dbf,.prj,.cpg" multiple hidden></label>
-            <label class="tambah">+ Tambah Raster (JPG / PNG / PDF) <input id="fileRaster" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden></label>
-          </div>
-          <p class="kecil lapisan-catatan">KML, shapefile (disimpan sebagai GeoJSON), dan raster disimpan di folder <code>_peta</code> pada MEGA. Sinkron otomatis ke HP menyusul.</p>
-        </aside>
-      </div>
-    </section>
+    <section id="vPeta" class="view" hidden></section>
 
     <section id="vCeklist" class="view" hidden>
       <div class="ckWadah">
@@ -327,13 +303,15 @@
 </div>
 
 <script src="js/megajs.umd.js"></script>
-<script src="js/leaflet.js"></script>
+<script src="js/maplibre-gl.js"></script>
+<script src="js/pmtiles.js"></script>
+<script src="js/jszip.min.js"></script>
 <script src="js/shp.min.js"></script>
 <script src="js/exif-gps.js"></script>
-<script src="js/peta.js"></script>
 <script src="raster-impor.js"></script>
 <script src="js/ekspor.js?v=1"></script>
-<script src="app.js?v=ruang1"></script>
+<script src="peta-space.js?v=peta2"></script>
+<script src="app.js?v=peta2"></script>
 <script src="edl.js?v=edl1"></script>
 <script src="studio-video.js?v=ruang1"></script>
 <script src="ai-agen.js?v=ruang1"></script>
