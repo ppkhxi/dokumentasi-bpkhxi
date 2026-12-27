@@ -1167,13 +1167,29 @@
     // BERKAS JSON ROOM UMUM (dipakai Titik Rencana: _tr_rencana.json, _tr_keputusan.json,
     // _tr_progres_<ID>.json). Satu berkas ditimpa utuh; berkas lama dihapus setelah unggah sukses.
     // -------------------------------------------------------------
-    async _folderRoomJson(namaRoom, buat) {
+    // Daftar berkas MEGA di HP bisa basi (koneksi pembaruan putus saat aplikasi di latar).
+    // Muat ulang dari server, paling sering sekali per 15 detik per akun.
+    async _segarkanStorage(storage) {
+      if (!storage || typeof storage.reload !== 'function') return false;
+      const t = storage.__tsSegar || 0;
+      if (Date.now() - t < 15000) return false;
+      storage.__tsSegar = Date.now();
+      try { await withTimeout(new Promise((res, rej) => storage.reload(true, e => e ? rej(e) : res())), 45000, 'Muat ulang daftar berkas MEGA timeout'); return true; }
+      catch (e) { console.warn('Segarkan storage:', e); return false; }
+    },
+
+    async _folderRoomJson(namaRoom, buat, segarkan) {
       const room = (namaRoom || '').trim().toUpperCase();
       if (!room) return null;
       const { storage } = await this._storageRoom(room);
       if (!storage) return null;
+      if (segarkan) await this._segarkanStorage(storage);
       const master = await this.dapatkanFolderMaster(storage);
       let fr = master.find(room);
+      if (!fr && !buat && !segarkan && await this._segarkanStorage(storage)) {
+        const m2 = await this.dapatkanFolderMaster(storage);
+        fr = m2.find(room);
+      }
       if (!fr && buat) fr = await storage.mkdir({ name: room, target: master });
       return fr || null;
     },
@@ -1190,16 +1206,33 @@
       return { ok: true };
     },
 
-    async tarikJsonRoom(namaRoom, namaBerkas) {
-      const fr = await this._folderRoomJson(namaRoom, false);
+    async tarikJsonRoom(namaRoom, namaBerkas, segarkan) {
+      let fr = await this._folderRoomJson(namaRoom, false, segarkan);
       if (!fr || !fr.children) return null;
-      const f = fr.children.find(x => !x.directory && x.name === namaBerkas);
+      let f = fr.children.find(x => !x.directory && x.name === namaBerkas);
+      if (!f && !segarkan) {   // berkas baru dari admin belum terlihat: muat ulang sekali
+        fr = await this._folderRoomJson(namaRoom, false, true);
+        f = fr && fr.children && fr.children.find(x => !x.directory && x.name === namaBerkas);
+      }
       if (!f) return null;
       try { return JSON.parse(new TextDecoder().decode(await withTimeout(f.downloadBuffer(), 30000, 'Tarik ' + namaBerkas + ' timeout'))); }
       catch (e) { console.warn('tarikJsonRoom:', namaBerkas, e); return null; }
     },
 
     // Seperti tarikJsonRoom, tetapi galat unduh dilempar (null hanya bila berkas memang tidak ada).
+    // Keterangan untuk layar SUDESKA saat rencana tidak ditemukan.
+    async diagnosaRoom(namaRoom) {
+      const room = (namaRoom || '').trim().toUpperCase();
+      const { storage, roomAktif } = await this._storageRoom(room);
+      if (!storage) return 'HP ini belum terhubung ke akun MEGA pemilik room (gabung lewat undangan).';
+      const master = await this.dapatkanFolderMaster(storage);
+      const fr = master.find(room);
+      const akun = (roomAktif && roomAktif.hostEmail) || this.getEmail() || 'akun ini';
+      if (!fr) return 'Folder room ' + room + ' tidak ditemukan di MEGA ' + akun + '.';
+      const ada = (fr.children || []).filter(x => !x.directory && /^_tr_/.test(x.name)).map(x => x.name);
+      return ada.length ? 'Berkas di room: ' + ada.join(', ') + '.' : 'Folder room ada di MEGA ' + akun + ', tetapi rencana SUDESKA belum diterbitkan ke room ini.';
+    },
+
     async tarikJsonRoomKetat(namaRoom, namaBerkas) {
       const fr = await this._folderRoomJson(namaRoom, false);
       if (!fr || !fr.children) throw new Error('Folder room tidak terbaca');

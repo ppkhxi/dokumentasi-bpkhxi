@@ -135,6 +135,15 @@ const cek = (ok, teks) => { console.log((ok ? 'ok   ' : 'GAGAL') + ' ' + teks); 
       tarikJsonRoomPola: async (r, pola) => [...c.keys()].filter(k => k.startsWith(r + '/') && pola.test(k.slice(r.length + 1))).map(k => ({ nama: k, isi: c.get(k) }))
     });
   }, [LAT0]);
+  // Room tanpa rencana di Cloud: layar menampilkan penyebabnya setelah Sinkron
+  const diag = await p.evaluate(async () => {
+    MegaEngine.diagnosaRoom = async r => 'Folder room ' + r + ' tidak ditemukan di MEGA host@contoh.id.';
+    S.room = 'KOSONG'; ke('titik'); await new Promise(r => setTimeout(r, 400));
+    document.getElementById('trSinkronKosong').click();
+    for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 200)); if (document.querySelector('.tr-diag')) break; }
+    return (document.querySelector('.tr-diag') || {}).textContent || '';
+  });
+  cek(/tidak ditemukan di MEGA host@contoh\.id/.test(diag), 'rencana tidak ada: penyebab tampil di layar (' + diag + ')');
   // HP baru bergabung ke room yang sudah punya rencana: rencana ditarik otomatis tanpa tombol Sinkron
   const otomatis = await p.evaluate(async () => {
     __cloud.set('BARU/_tr_rencana.json', { v: 1, versi: 5, project: { nama: 'Blok Baru' }, buffer_m: 15, titik: [{ pal: 'X1', lat: -7, lon: 110, ket: '' }, { pal: 'X2', lat: -7.001, lon: 110, ket: '' }] });

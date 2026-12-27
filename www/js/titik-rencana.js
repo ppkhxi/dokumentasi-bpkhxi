@@ -193,10 +193,11 @@
     if (!TR.rencana || !TR.rencana.titik.length) {
       root.innerHTML = '<div class="tr-kosong"><b>Belum ada rencana untuk room ini</b>' +
         '<p>Rencana titik dikirim BPKH lewat room ' + esc(room()) + '. Tekan Sinkron saat ada sinyal untuk mengambilnya.</p>' +
+        (TR.diagnosa ? '<p class="tr-diag">' + esc(TR.diagnosa) + '</p>' : '') +
         '<button class="tombol" id="trSinkronKosong">Sinkron</button>' +
         '<button class="tr-link" id="trImpor">Impor rencana uji (CSV)</button></div>';
       el('trImpor').onclick = pilihCsv;
-      el('trSinkronKosong').onclick = () => sinkron(true);
+      el('trSinkronKosong').onclick = async () => { await sinkron(true); if (!TR.rencana) gambarSemua(); };
       return;
     }
     const kel = kelompokSaya();
@@ -758,7 +759,10 @@
     if (tampilkan) pesan('Sinkron SUDESKA…');
     const R = room();
     try {
-      const rc = await MegaEngine.tarikJsonRoom(R, '_tr_rencana.json');
+      const rc = await MegaEngine.tarikJsonRoom(R, '_tr_rencana.json', !!tampilkan);
+      if (!(rc && Array.isArray(rc.titik) && rc.titik.length) && !(await simpan.ambilRencana(R)) && MegaEngine.diagnosaRoom) {
+        try { TR.diagnosa = await MegaEngine.diagnosaRoom(R); } catch (e) { TR.diagnosa = ''; }
+      } else TR.diagnosa = '';
       if (rc && Array.isArray(rc.titik) && rc.titik.length) {
         const lokal = await simpan.ambilRencana(R);
         if (!lokal || lokal.versi !== rc.versi || JSON.stringify(lokal.terkunci || null) !== JSON.stringify(rc.terkunci || null)) await simpan.simpanRencana(R, rc);
@@ -801,7 +805,9 @@
       return true;
     } catch (e) {
       console.warn('Sinkron Titik Rencana:', e);
+      TR.diagnosa = 'Sinkron gagal: ' + (e.message || e);
       if (tampilkan) pesan('Sinkron gagal: ' + (e.message || e) + '. Data tetap tersimpan di HP.');
+      if (window.LAYAR_NAMA === 'titik' && !TR.rencana) gambarSemua();
       return false;
     } finally { TR.sedangSinkron = false; }
   }

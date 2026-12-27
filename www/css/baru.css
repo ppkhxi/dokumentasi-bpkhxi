@@ -1154,3 +1154,4 @@ body.ui-baru.tema-sudeska .tr-kunci{background:#8E1B12}
 body.ui-baru.tema-sudeska .tema-sudeska-pita{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;border-radius:12px;
   background:#FFE08A;color:#7A1A10;font-size:12px;font-weight:700;letter-spacing:.2px}
 body.ui-baru.tema-sudeska .tema-sudeska-pita i{width:10px;height:10px;border-radius:2px;background:#C62828;flex:0 0 10px}
+.tr-diag{font-size:12px;color:#8E1B12;background:#FFF3C4;border-radius:8px;padding:8px 10px;margin:4px 0 10px}
