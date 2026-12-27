@@ -51,6 +51,10 @@ jobs:
           esac
           echo "nama=$v" >> "$GITHUB_OUTPUT"
 
+      - name: APK uji Titik Rencana memuat tampilan web dari pratinjau branch
+        if: github.ref == 'refs/heads/titik-rencana'
+        run: sed -i 's#const val URL_APP = "https://dkpoint.pages.dev/"#const val URL_APP = "https://titik-rencana.dkpoint.pages.dev/"#' android/app/src/main/java/id/bpkh/dokumentasi/MainActivity.kt && grep -n "URL_APP =" android/app/src/main/java/id/bpkh/dokumentasi/MainActivity.kt
+
       - name: Uji logika Titik Rencana
         run: if [ -d tests/titik-rencana ]; then node --test tests/titik-rencana/*.test.js; fi
 

@@ -35,6 +35,8 @@ const BERKAS = [
   './js/leaflet-maplibre-gl.js',
   './js/megajs.umd.js',
   './js/mega-engine.js',
+  './js/titik-rencana-logika.js',
+  './js/titik-rencana.js',
   './js/ptt.js?v=4.25.0',
   './js/pdf.js',
   './js/jspdf.umd.min.js',

@@ -210,3 +210,9 @@ t.test('PAL ganda memberi galat', () => {
 - [ ] **Step 3: Implementasi.**
 - [ ] **Step 4: Jalankan uji asap + `node --test tests/titik-rencana/`, pastikan lulus.**
 - [ ] **Step 5: Commit, push, build** — `git commit -m "titik rencana: capture dari titik"`; push; `gh run watch` → APK `x.y.z-titik` sukses. Laporkan tautan unduhan APK uji ke pemilik.
+
+## Catatan pelaksanaan
+
+- Task 5: rencana dan progres disimpan di store IndexedDB `ceklist` yang sudah ada (kunci `tr_rencana_<ROOM>`, `tr_progres_<ROOM>`), bukan store baru versi 5. Store itu hanya dibaca per id, jadi tidak perlu migrasi database di HP petugas. Uji memakai adapter memori, tanpa `fake-indexeddb`.
+- APK memuat tampilan web dari alamat server, bukan dari aset. Build uji branch `titik-rencana` mengganti `URL_APP` ke pratinjau Cloudflare `https://titik-rencana.dkpoint.pages.dev/` supaya layar baru terlihat tanpa menyentuh `main`.
+- Beranda: kartu menu dibuat satu baris agar Beranda tetap satu layar.

@@ -1056,3 +1056,67 @@ body.ui-baru .tabel-rekap .tr-koord{font-variant-numeric:tabular-nums!important;
 body.ui-baru .tabel-rekap-kaki{font-size:10.5px!important;color:#64748B!important;text-align:right!important;margin:8px 2px 0!important}
 body.ui-baru .tabel-rekap .tr-waktu{font-variant-numeric:tabular-nums!important}
 body.ui-baru .tabel-rekap .tr-waktu{white-space:nowrap!important;font-size:10.5px!important;overflow-wrap:normal!important;word-break:normal!important}
+
+/* ---------- Titik Rencana ---------- */
+#scTitik{padding-bottom:110px}
+.tr-kosong{background:#fff;border:1px solid var(--b-line);border-radius:16px;padding:18px;text-align:center}
+.tr-kosong b{display:block;font-size:16px;margin-bottom:6px}
+.tr-kosong p{color:var(--b-muted);font-size:13px;margin:0 0 14px}
+.tr-kepala{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:4px 0 8px}
+.tr-kepala b{display:block;font-size:16px}
+.tr-kepala span{font-size:12px;color:var(--b-muted)}
+.tr-angka{font-size:13px;color:var(--b-muted);white-space:nowrap}
+.tr-angka b{display:inline;font-size:20px;color:var(--b-ink)}
+.tr-bar{height:6px;border-radius:3px;background:var(--b-line);overflow:hidden}
+.tr-bar i{display:block;height:100%;background:var(--b-green)}
+.tr-sinkron{font-size:12px;color:var(--b-muted);margin:6px 0 12px}
+.tr-zona{display:flex;align-items:center;gap:12px;border-radius:16px;padding:14px;margin-bottom:14px;border:1px solid var(--b-line);background:#fff}
+.tr-zona.hijau{background:#E7F6EF;border-color:#9ED7BD}
+.tr-zona.hijau .tr-zona-teks>small:first-child{color:var(--b-green);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.tr-zona.abu{background:#F3F6FA}
+.tr-zona-teks{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tr-zona-teks b{font-size:17px}
+.tr-zona-teks b.tr-besar{font-size:30px;line-height:1.1}
+.tr-zona-teks small{font-size:12px;color:var(--b-muted)}
+.tr-zona .tombol{width:auto;flex:0 0 auto;padding:0 16px;min-height:48px}
+.tr-mini{width:96px;height:96px;flex:0 0 96px;background:#fff;border-radius:12px;border:1px solid var(--b-line)}
+.tr-kode{align-self:flex-start;margin-top:4px;font-size:11px;font-weight:600;color:#92400E;background:#FEF3C7;border-radius:6px;padding:2px 6px}
+.tr-tab{display:flex;justify-content:space-between;align-items:center;margin:4px 0 8px;font-weight:600}
+.tr-seg{display:flex;background:var(--b-line);border-radius:10px;padding:3px}
+.tr-seg button{border:0;background:transparent;padding:6px 14px;border-radius:8px;font:inherit;font-size:13px;color:var(--b-ink);min-height:36px}
+.tr-seg button.aktif{background:#fff;box-shadow:0 1px 3px rgba(13,31,53,.12)}
+.tr-daftar{background:#fff;border:1px solid var(--b-line);border-radius:16px;overflow:hidden}
+.tr-baris{display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid var(--b-line);background:transparent;padding:12px 14px;text-align:left;font:inherit;color:var(--b-ink);min-height:56px}
+.tr-baris:last-child{border-bottom:0}
+.tr-cek{width:22px;height:22px;flex:0 0 22px;border-radius:6px;border:2px solid #C3CCD8}
+.tr-cek.terfoto{background:var(--b-green);border-color:var(--b-green);position:relative}
+.tr-cek.terfoto::after{content:"";position:absolute;left:6px;top:2px;width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.tr-cek.beralasan{border-color:var(--b-blue);background:var(--b-soft)}
+.tr-nama{flex:1;min-width:0;display:flex;flex-direction:column}
+.tr-nama small{color:var(--b-muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr-chip{font-size:11px;font-weight:600;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.tr-chip.ok{background:#E7F6EF;color:var(--b-green)}
+.tr-chip.kode{background:#FEF3C7;color:#92400E}
+.tr-chip.alasan{background:var(--b-soft);color:var(--b-blue)}
+.tr-chip.belum{background:#F1F4F8;color:var(--b-muted)}
+.tr-peta{position:relative;background:#fff;border:1px solid var(--b-line);border-radius:16px;aspect-ratio:340/260;overflow:hidden}
+.tr-peta svg{position:absolute;inset:0;width:100%;height:100%}
+.tr-titik-peta{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border:0;background:transparent;border-radius:50%}
+.tr-legenda{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--b-muted);margin:8px 2px}
+.tr-legenda span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:#8794A8}
+.tr-legenda .ok::before{background:var(--b-green)}.tr-legenda .kode::before{background:#D97706}.tr-legenda .alasan::before{background:var(--b-blue)}
+.tr-link{display:block;margin:14px auto 0;border:0;background:transparent;color:var(--b-blue);font:inherit;font-size:13px;min-height:40px}
+.tr-aksi{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.tr-foto-list{margin:10px 0 0;padding-left:18px;font-size:13px;color:var(--b-muted)}
+.tr-alasan{display:flex;flex-direction:column;gap:2px;margin:8px 0}
+.tr-alasan label{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px}
+#trAlasanKet{width:100%;box-sizing:border-box;border:1px solid var(--b-line);border-radius:10px;padding:8px;font:inherit}
+.tr-pita{position:fixed;left:12px;right:12px;bottom:calc(84px + var(--safe-b, 0px));z-index:9000;background:#FEF3C7;border:1px solid #F59E0B;border-radius:16px;padding:12px 14px;box-shadow:0 8px 24px rgba(13,31,53,.18)}
+.tr-pita p{margin:0 0 10px;font-size:14px;color:#78350F}
+.tr-pita>div{display:flex;gap:8px;align-items:center}
+.tr-pita .tombol{flex:1;min-height:48px}
+.tr-pita-kecil{border:0;background:transparent;color:#92400E;font:inherit;font-size:13px;font-weight:600;min-height:44px;padding:0 8px}
+/* Beranda satu layar: semua kartu menu yang tampil dalam satu baris (5 di APK, 6 di web). */
+body.ui-baru #scBeranda .grid-menu{grid-template-columns:none!important;grid-auto-flow:column!important;grid-auto-columns:minmax(0,1fr)!important}
+body.ui-baru #scBeranda .menu-kartu{grid-column:auto!important}
+body.ui-baru #scBeranda .menu-kartu small{display:none!important}

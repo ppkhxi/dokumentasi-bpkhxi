@@ -23,6 +23,8 @@
 <script src="js/qrcode.js"></script>
 <script src="peta.js"></script>
 <script src="js/ptt.js?v=4.25.0"></script>
+<script src="js/titik-rencana-logika.js"></script>
+<script src="js/titik-rencana.js"></script>
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/baru.css?v=4.25.0">
 </head>
@@ -268,6 +270,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
         <button class="menu-kartu" data-menu="room"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></span><b>Room</b><small>Pindah room kerja</small></button>
         <button class="menu-kartu" data-menu="peta"><span class="ic"><svg viewBox="0 0 24 24"><path d="M9 4.5 3.5 6.8v12.7L9 17.2l6 2.3 5.5-2.3V4.5L15 6.8Z"/><path d="M9 4.5v12.7M15 6.8v12.7"/></svg></span><b>Peta Sebaran</b><small>Lokasi foto + unduh KML</small></button>
         <button class="menu-kartu" id="btnPetaOffline" style="display:none !important"><span class="ic"><svg viewBox="0 0 24 24"><path d="M9 4.5 3.5 6.8v12.7L9 17.2l6 2.3 5.5-2.3V4.5L15 6.8Z"/><circle cx="16.5" cy="15.5" r="3.2"/><path d="m18.8 17.8 2.2 2.2"/></svg></span><b>Peta Offline</b><small>Digitasi, label, GeoPDF</small></button>
+        <button class="menu-kartu" data-menu="titik" id="btnTitikRencana"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><path d="m9.5 19.5 1.5 1.5 3-3"/></svg></span><b>Titik Rencana</b><small>Ceklist titik, zona, foto</small></button>
         <button class="menu-kartu" data-menu="antrian"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span><b>Antrian Upload</b><small>Status kirim ke MEGA</small></button>
         <button class="menu-kartu" data-menu="pengaturan"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a1.9 1.9 0 1 1-2.69 2.69l-.06-.06A1.6 1.6 0 0 0 15 19.4a1.6 1.6 0 0 0-.97 1.47v.17a1.9 1.9 0 1 1-3.8 0v-.09A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.77.32l-.06.06a1.9 1.9 0 1 1-2.69-2.69l.06-.06A1.6 1.6 0 0 0 4.6 15a1.6 1.6 0 0 0-1.47-.97h-.17a1.9 1.9 0 1 1 0-3.8h.09A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.32-1.77l-.06-.06a1.9 1.9 0 1 1 2.69-2.69l.06.06A1.6 1.6 0 0 0 9 4.6h.08A1.6 1.6 0 0 0 10.05 3.13V3a1.9 1.9 0 1 1 3.8 0v.09A1.6 1.6 0 0 0 15 4.6a1.6 1.6 0 0 0 1.77-.32l.06-.06a1.9 1.9 0 1 1 2.69 2.69l-.06.06A1.6 1.6 0 0 0 19.4 9v.08a1.6 1.6 0 0 0 1.47.97h.17a1.9 1.9 0 1 1 0 3.8h-.09a1.6 1.6 0 0 0-1.47.97Z"/></svg></span><b>Pengaturan</b><small>Logo, kompresi, akun</small></button>
       </div>
@@ -823,6 +826,8 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
     </section>
 
     <!-- ANTRIAN -->
+    <section class="screen" id="scTitik"><div id="trIsi"></div></section>
+
     <section class="screen" id="scAntrian">
       <div class="kartu">
         <div class="kartu-judul">Status Koneksi</div>
@@ -1168,10 +1173,10 @@ const S = {
 const JUDUL = {login:'Dokumentasi',beranda:'Dokumentasi',kamera:'Ambil Foto',
   ganda:'Kamera Ganda', video:'Video Kegiatan',
   galeri:'Galeri',detail:'Detail Foto',tabel:'Tabel Rekap',peta:'Peta Sebaran',
-  antrian:'Antrian Upload',pengaturan:'Pengaturan',ptt:'Walkie-Talkie'};
+  antrian:'Antrian Upload',pengaturan:'Pengaturan',ptt:'Walkie-Talkie',titik:'Titik Rencana'};
 const SCREEN = {login:'scLogin',beranda:'scBeranda',kamera:'scKamera',ganda:'scGanda',galeri:'scGaleri',
   detail:'scDetail',tabel:'scTabel',peta:'scPeta',antrian:'scAntrian',pengaturan:'scPengaturan',
-  video:'scVideo'};
+  video:'scVideo',titik:'scTitik'};
 const TOP_LEVEL = ['beranda','galeri','tabel','pengaturan'];
 /* Layar tempat aplikasi berdiri setelah login. Kamera dipilih supaya petugas
    bisa langsung memotret begitu membuka aplikasi, tanpa satu ketukan pun. */
@@ -1354,6 +1359,7 @@ function ke(nama, dorong=true){
   window.scrollTo(0, 0);
   $('judulBar').textContent = JUDUL[nama];
   window.LAYAR_NAMA = nama;
+  if(window.TR && TR.saatPindahLayar){ try{ TR.saatPindahLayar(nama); }catch(e){ console.error(e); } }
   document.body.dataset.layar = nama;
   perbaruiBubbleCapture(nama);
 
@@ -2311,6 +2317,13 @@ function gambarWatermark(ctx, W, H, rot = 0){
     }
   }
 
+  // Foto dari Titik Rencana: nama titik dan status zona masuk baris catatan watermark.
+  if (window.TR && TR.aktif) {
+    const k = TR.keadaan, zona = k && k.diZona && k.pal === TR.aktif.pal ? 'Di zona' : 'Di luar zona';
+    const tl = 'Titik ' + TR.aktif.pal + ' · ' + zona;
+    if (!catatanWm) jumlahBaris++;
+    catatanWm = catatanWm ? (tl + ' · ' + catatanWm).slice(0, 70) : tl;
+  }
   const tinggiContent = fBesar + lineH * jumlahBaris + pad * 0.8;
   const sisiLogo = Math.max(Math.round(tinggiContent * 0.72), 34);
 
@@ -2546,12 +2559,15 @@ async function simpanLangsung(hasil){
   }
   const namaBerkas = `${kodeRoom}_${idUser}_${noUrutStr}${koordStr}.jpg`;
 
+  let recFoto = null;
   try{
-    await simpanFoto({id:'F'+ts, ts, nama:S.nama || 'Petugas', userId:idUser, noUrut, room:namaRoom, catatan,
+    recFoto = {id:'F'+ts, ts, nama:S.nama || 'Petugas', userId:idUser, noUrut, room:namaRoom, catatan,
       lat:latValid, lon:lonValid, akurasi:akurasiValid,
       namaBerkas,
-      dataUrl:hasil.dataUrl, thumb:hasil.thumb || '', ukuran:hasil.ukuran, status:statusAwal,
-      salinanHp:salinKeGaleriHp(namaBerkas, hasil.dataUrl)});
+      dataUrl:hasil.dataUrl, thumb:hasil.thumb || '', ukuran:hasil.ukuran, status:statusAwal};
+    if(window.TR && TR.aktif) await TR.lengkapiRekaman(recFoto);
+    recFoto.salinanHp = salinKeGaleriHp(namaBerkas, hasil.dataUrl);
+    await simpanFoto(recFoto);
   }catch(err){
     const penuh = /quota|storage|space/i.test(err.name+' '+err.message);
     dialog('<h3>Foto gagal disimpan</h3><p>'+
@@ -2572,6 +2588,12 @@ async function simpanLangsung(hasil){
   }
   $('inCatatanKamera').value='';                     // siap untuk foto berikutnya
   $('inCatatanKamera').blur();
+
+  if(recFoto && recFoto.titik && window.TR){
+    if(punyaAksesCloud && navigator.onLine) setTimeout(()=>sinkron(false), 200);
+    try{ await TR.setelahFoto(recFoto); }catch(e){ console.error(e); pesan('Foto tersimpan, tetapi ceklist titik gagal diperbarui'); }
+    return;
+  }
 
   if(S.kembaliKePeta){
     S.kembaliKePeta = false;
@@ -2690,7 +2712,7 @@ async function sinkron(diam, paksa){
         if(hasil.ukuran) f.ukuran=hasil.ukuran;
         f.pesanGagal='';
         if(hasil.dilewati) dilewati++; else sukses++;
-        if(S.hapusSetelahKirim){ await hapusFoto(f.id); continue; }
+        if(S.hapusSetelahKirim && !f.trPertahankan){ await hapusFoto(f.id); continue; }
       }catch(err){
         f.status='gagal';
         f.percobaan=(f.percobaan||0)+1;
