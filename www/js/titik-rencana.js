@@ -1,7 +1,8 @@
-/* Titik Rencana (tahap 1, sisi petugas, offline).
+/* Titik Rencana (sisi petugas).
    Layar ceklist titik rencana + kartu zona + foto dari titik memakai kamera geotag dkpoint.
-   Logika murni ada di js/titik-rencana-logika.js (TRLogika). Rencana diimpor lokal dari CSV
-   untuk uji; sinkron dari room menyusul di tahap 2. */
+   Logika murni ada di js/titik-rencana-logika.js (TRLogika).
+   Berkas di folder room MEGA: _tr_rencana.json (admin), _tr_keputusan.json (admin),
+   _tr_progres_<ID HP>.json (tiap HP). Semua bekerja offline; sinkron saat ada sinyal. */
 (function () {
   'use strict';
   const L = window.TRLogika;
@@ -15,6 +16,9 @@
     aktif: null,            // {pal} selama kamera dibuka dari Titik Rencana
     keadaan: null,          // keadaan terakhir pelacak zona
     rencana: null, progres: null, pelacak: null,
+    gabungan: null,         // progres HP ini + HP lain sekelompok (hasil sinkron terakhir)
+    lain: null,             // {hp:[progres HP lain], keputusan, tsTarik}
+    sedangSinkron: false,
     tampilan: 'daftar',
     gagalBeruntun: {},      // pal -> jumlah foto berkode P01/P02 berturut
     _pindah: {},            // id foto -> data titik setelah dipindah (dipakai sinkron agar tidak tertimpa)
@@ -27,14 +31,30 @@
     TR.keadaan = null; TR._fix = null; TR._waktuTerakhir = 0; TR._posTerakhir = null;
     TR.rencana = await simpan.ambilRencana(room());
     TR.progres = await simpan.ambilProgres(room());
+    TR.lain = (await simpan.ambilData('tr_lain_' + room())) || { id: 'tr_lain_' + room(), hp: [], keputusan: null, tsTarik: 0, titipan: [] };
+    hitungGabungan();
     const B = (TR.rencana && TR.rencana.buffer_m) || 15;
-    TR.pelacak = new L.PelacakZona(TR.rencana ? TR.rencana.titik : [], { buffer: B });
+    TR.pelacak = new L.PelacakZona(TR.rencana ? titikAktif() : [], { buffer: B });
     TR.pelacak.aturSelesai(selesaiSet());
   }
+  function hitungGabungan() {
+    const saya = Object.assign({}, TR.progres, { id: uid(), nama: S.nama || uid() });
+    TR.gabungan = L.gabungProgres([saya].concat((TR.lain && TR.lain.hp || []).filter(h => h.id !== uid())));
+  }
+  function uid() { return String(S.userId || S.nama || 'USER').trim().replace(/\s+/g, '_').replace(/[^\w-]/g, '').toUpperCase() || 'USER'; }
+  const kunciKelompok = () => 'tr_kelompok_' + room();
+  function kelompokSaya() {
+    const daftar = (TR.rencana && TR.rencana.kelompok) || [];
+    if (!daftar.length) return null;
+    const id = localStorage.getItem(kunciKelompok());
+    return daftar.find(k => k.id === id) || null;
+  }
+  function titikAktif() { const k = kelompokSaya(); return L.titikKelompok(TR.rencana, k ? k.id : ''); }
+  const terkunci = () => !!(TR.rencana && TR.rencana.terkunci);
   const buffer = () => (TR.rencana && TR.rencana.buffer_m) || 15;
   function selesaiSet() {
     const s = new Set();
-    if (TR.rencana) TR.rencana.titik.forEach(t => { if (L.statusTitik(TR.progres, t.pal).status !== 'belum') s.add(t.pal); });
+    if (TR.rencana) titikAktif().forEach(t => { if (L.statusTitik(TR.gabungan, t.pal).status !== 'belum') s.add(t.pal); });
     return s;
   }
   async function jumlahMenunggu() {
@@ -81,9 +101,19 @@
     TR._waktuTerakhir = f.waktu;
     TR._fix = f;
     TR.keadaan = TR.pelacak.masukkan(f);
+    catatJejak(f);
     if (TR.keadaan.diZona && TR._diZonaSebelum !== TR.keadaan.pal && navigator.vibrate) { try { navigator.vibrate(35); } catch (e) {} }
     TR._diZonaSebelum = TR.keadaan.diZona ? TR.keadaan.pal : null;
     gambarZona();
+  }
+
+  // Jejak hari ini: satu titik per menit, disimpan bersama progres (ikut sinkron ke admin).
+  async function catatJejak(f) {
+    if (!TR.progres) return;
+    const j = L.tambahJejak(TR.progres.jejak, f);
+    if (j.length === (TR.progres.jejak || []).length) return;
+    TR.progres.jejak = j;
+    try { await simpan.simpanProgres(TR.progres); } catch (e) {}
   }
 
   /* ---------- Layar ---------- */
@@ -93,6 +123,8 @@
     await muat();
     gambarSemua();
     if (TR.rencana) mulaiPantau();
+    if (TR.rencana && (TR.rencana.kelompok || []).length && !kelompokSaya()) { pilihKelompok(); return; }
+    sinkronLatar(2 * 60 * 1000);
     // Keterangan wajib yang belum diisi (dialog tertutup lewat tombol kembali) diminta lagi.
     if (TR.rencana && !document.getElementById('dialog').classList.contains('tampil')) {
       for (const t of TR.rencana.titik) {
@@ -107,31 +139,47 @@
     if (!root) return;
     if (!TR.rencana || !TR.rencana.titik.length) {
       root.innerHTML = '<div class="tr-kosong"><b>Belum ada rencana untuk room ini</b>' +
-        '<p>Rencana titik dikirim BPKH lewat room. Untuk uji coba, impor daftar titik dari CSV (kolom PAL, X/Y atau lat/lon, keterangan).</p>' +
-        '<button class="tombol" id="trImpor">Impor rencana uji (CSV)</button></div>';
+        '<p>Rencana titik dikirim BPKH lewat room ' + esc(room()) + '. Tekan Sinkron saat ada sinyal untuk mengambilnya.</p>' +
+        '<button class="tombol" id="trSinkronKosong">Sinkron</button>' +
+        '<button class="tr-link" id="trImpor">Impor rencana uji (CSV)</button></div>';
       el('trImpor').onclick = pilihCsv;
+      el('trSinkronKosong').onclick = () => sinkron(true);
       return;
     }
-    const r = L.ringkasProgres(TR.rencana, TR.progres);
+    const kel = kelompokSaya();
+    const r = L.ringkasProgres({ titik: titikAktif() }, TR.gabungan);
+    const target = kel && kel.target ? Math.min(kel.target, r.total) : r.total;
     root.innerHTML =
-      '<div class="tr-kepala"><div><b>' + esc(TR.rencana.project.nama || 'Titik Rencana') + '</b><span>' + esc(room()) + '</span></div>' +
-      '<div class="tr-angka"><b>' + r.selesai + '</b> dari ' + r.total + ' titik</div></div>' +
-      '<div class="tr-bar"><i style="width:' + r.persen + '%"></i></div>' +
-      '<div class="tr-sinkron" id="trSinkron"></div>' +
+      (terkunci() ? '<div class="tr-kunci">Rencana dikunci untuk BA' + (TR.rencana.terkunci.catatan ? ': ' + esc(TR.rencana.terkunci.catatan) : '') + '. Foto titik tidak bisa ditambah.</div>' : '') +
+      '<div class="tr-kepala"><div><b>' + esc(TR.rencana.project.nama || 'Titik Rencana') + '</b><span>' + esc(kel ? kel.nama : room()) +
+      ((TR.rencana.kelompok || []).length ? ' · <button class="tr-link-kecil" id="trGantiKel">ganti</button>' : '') + '</span></div>' +
+      '<div class="tr-angka"><b>' + r.selesai + '</b> dari ' + target + ' titik</div></div>' +
+      '<div class="tr-bar"><i style="width:' + Math.min(100, target ? Math.round(r.selesai * 100 / target) : 0) + '%"></i></div>' +
+      '<div class="tr-sinkron"><span id="trSinkron"></span><button class="tr-link-kecil" id="trBukaSinkron">Sinkron</button></div>' +
       '<div id="trZona" class="tr-zona"></div>' +
       '<div class="tr-tab"><span>Ceklist titik</span><div class="tr-seg">' +
       '<button data-v="daftar" class="' + (TR.tampilan === 'daftar' ? 'aktif' : '') + '">Daftar</button>' +
       '<button data-v="peta" class="' + (TR.tampilan === 'peta' ? 'aktif' : '') + '">Peta</button></div></div>' +
       '<div id="trDaftar"></div>' +
-      '<button class="tr-link" id="trGanti">Ganti rencana uji (CSV)</button>';
+      (TR.rencana.versi === 'lokal' ? '<button class="tr-link" id="trGanti">Ganti rencana uji (CSV)</button>' : '');
     root.querySelectorAll('.tr-seg button').forEach(b => b.onclick = () => { TR.tampilan = b.dataset.v; gambarSemua(); });
-    el('trGanti').onclick = pilihCsv;
-    jumlahMenunggu().then(n => { const s = el('trSinkron'); if (s) s.textContent = n ? n + ' foto menunggu sinkron' : 'Semua foto titik sudah terkirim atau belum ada foto'; });
+    if (el('trGanti')) el('trGanti').onclick = pilihCsv;
+    if (el('trGantiKel')) el('trGantiKel').onclick = pilihKelompok;
+    el('trBukaSinkron').onclick = layarSinkron;
+    jumlahMenunggu().then(n => {
+      const s = el('trSinkron'); if (!s) return;
+      const ts = TR.progres.tsSync;
+      s.textContent = (n ? n + ' foto menunggu sinkron · ' : '') + (ts ? 'Sinkron terakhir ' + kapanLalu(ts) : 'Belum pernah sinkron');
+    });
     gambarDaftar();
     gambarZona();
   }
 
-  function chip(st) {
+  function chip(st, pal) {
+    const d = pal && L.keputusanAktif(TR.lain && TR.lain.keputusan, TR.gabungan, pal);
+    if (d && d.status === 'minta_ulang') return '<span class="tr-chip ulang">Foto ulang diminta</span>';
+    if (d && d.status === 'diterima') return '<span class="tr-chip ok">Alasan diterima</span>';
+    if (d && d.status === 'wajar') return '<span class="tr-chip ok">Terfoto · wajar</span>';
     if (st.status === 'terfoto') return '<span class="tr-chip ' + (st.kode.length ? 'kode' : 'ok') + '">Terfoto' + (st.kode.length ? ' · ' + st.kode.join(', ') : '') + '</span>';
     if (st.status === 'beralasan') return '<span class="tr-chip alasan">Beralasan</span>';
     return '<span class="tr-chip belum">Belum</span>';
@@ -141,17 +189,19 @@
     const box = el('trDaftar');
     if (!box) return;
     if (TR.tampilan === 'peta') { box.innerHTML = petaSkema(); box.querySelectorAll('[data-pal]').forEach(b => b.onclick = () => detail(b.dataset.pal)); return; }
-    box.innerHTML = '<div class="tr-daftar">' + TR.rencana.titik.map(t => {
-      const st = L.statusTitik(TR.progres, t.pal);
+    box.innerHTML = '<div class="tr-daftar">' + titikAktif().map(t => {
+      const st = L.statusTitik(TR.gabungan, t.pal);
+      const foto = ((TR.gabungan.kunjungan[t.pal] || {}).foto || []);
+      const lainHp = foto.length && foto.every(f => f.hp !== uid()) ? ' · difoto ' + foto[0].oleh : '';
       return '<button class="tr-baris" data-pal="' + esc(t.pal) + '"><span class="tr-cek ' + st.status + '"></span>' +
-        '<span class="tr-nama"><b>' + esc(t.pal) + '</b><small>' + esc(t.ket || '') + (st.jmlFoto > 1 ? ' · ' + st.jmlFoto + ' foto' : '') + '</small></span>' + chip(st) + '</button>';
+        '<span class="tr-nama"><b>' + esc(t.pal) + '</b><small>' + esc((t.ket || '') + (st.jmlFoto > 1 ? ' · ' + st.jmlFoto + ' foto' : '') + lainHp) + '</small></span>' + chip(st, t.pal) + '</button>';
     }).join('') + '</div>';
     box.querySelectorAll('[data-pal]').forEach(b => b.onclick = () => detail(b.dataset.pal));
   }
 
   // Skema titik tanpa peta dasar: proyeksi sederhana ke kotak 340x260.
   function petaSkema() {
-    const t = TR.rencana.titik, h = TR.keadaan && TR.keadaan.halus;
+    const t = titikAktif(), h = TR.keadaan && TR.keadaan.halus;
     const semua = t.map(p => [p.lon, p.lat]).concat(h ? [[h.lon, h.lat]] : []);
     const xs = semua.map(a => a[0]), ys = semua.map(a => a[1]);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
@@ -163,7 +213,7 @@
     const rz = Math.max(6, buffer() * sk);
     let s = '<div class="tr-peta"><svg viewBox="0 0 340 260">';
     t.forEach(p => {
-      const st = L.statusTitik(TR.progres, p.pal), [x, y] = xy(p.lon, p.lat);
+      const st = L.statusTitik(TR.gabungan, p.pal), [x, y] = xy(p.lon, p.lat);
       const warna = st.status === 'terfoto' ? (st.kode.length ? '#D97706' : '#1A8A5F') : st.status === 'beralasan' ? '#1F66EE' : '#8794A8';
       const diSini = TR.keadaan && TR.keadaan.diZona && TR.keadaan.pal === p.pal;
       s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + rz.toFixed(1) + '" fill="' + warna + '22" stroke="' + warna + '" stroke-width="' + (diSini ? 3 : 1.2) + '"' + (st.status === 'belum' ? ' stroke-dasharray="4 3"' : '') + '/>' +
@@ -173,12 +223,19 @@
     if (h) { const [x, y] = xy(h.lon, h.lat); s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="6" fill="#1F66EE" stroke="#fff" stroke-width="2"/>'; }
     s += '</svg>';
     t.forEach(p => { const [x, y] = xy(p.lon, p.lat); s += '<button class="tr-titik-peta" data-pal="' + esc(p.pal) + '" style="left:' + (x / 3.4).toFixed(2) + '%;top:' + (y / 2.6).toFixed(2) + '%" aria-label="' + esc(p.pal) + '"></button>'; });
-    return s + '</div><div class="tr-legenda"><span class="ok">Terfoto</span><span class="kode">Ada kode</span><span class="alasan">Beralasan</span><span class="belum">Belum</span></div>';
+    const jejak = (TR.progres.jejak || []).filter(j => j[0] > Date.now() - 18 * 3600e3);
+    if (jejak.length > 1) s = s.replace('</svg>', '<polyline fill="none" stroke="#1F66EE" stroke-width="2" stroke-dasharray="5 4" points="' +
+      jejak.map(j => xy(j[2], j[1]).map(v => v.toFixed(1)).join(',')).join(' ') + '"/></svg>');
+    const N0 = N();
+    const tombolOffline = N0 && N0.bukaPetaNative ? '<button class="tombol sekunder" id="trPetaOffline">Buka di Peta Offline</button>' : '';
+    setTimeout(() => { const b = el('trPetaOffline'); if (b) b.onclick = bukaPetaOffline; }, 0);
+    return s + '</div>' + tombolOffline + '<div class="tr-legenda"><span class="ok">Terfoto</span><span class="kode">Ada kode</span><span class="alasan">Beralasan</span><span class="belum">Belum</span></div>';
   }
 
   function miniZona(k) {
     // Skema 120x120: titik tujuan di tengah, lingkaran zona, posisi petugas pada arah sebenarnya.
     const t = TR.rencana.titik.find(x => x.pal === k.menuju.pal), h = k.halus;
+    if (!t || !h) return '';
     const d = Math.max(1, k.menuju.jarak), skala = 46 / Math.max(d, buffer() * 1.5);
     const dx = (h.lon - t.lon) * 111320 * Math.cos(t.lat * Math.PI / 180), dy = (h.lat - t.lat) * 110574;
     const px = 60 + dx * skala, py = 60 - dy * skala;
@@ -202,8 +259,8 @@
       z.className = 'tr-zona hijau';
       z.innerHTML = '<div class="tr-zona-teks"><small>Anda di zona</small><b>Anda di zona ' + esc(k.pal) + '</b>' +
         '<small>' + Math.round(k.jarak) + ' m dari titik · zona ' + B + ' m · GPS ±' + acc + ' m</small>' + p02 + '</div>' +
-        '<button class="tombol" id="trFotoZona">Foto ' + esc(k.pal) + '</button>';
-      el('trFotoZona').onclick = () => fotoTitik(k.pal);
+        (terkunci() ? '' : '<button class="tombol" id="trFotoZona">Foto ' + esc(k.pal) + '</button>');
+      if (el('trFotoZona')) el('trFotoZona').onclick = () => fotoTitik(k.pal);
     } else {
       z.className = 'tr-zona abu';
       z.innerHTML = miniZona(k) + '<div class="tr-zona-teks"><small>Menuju ' + esc(k.menuju.pal) + '</small>' +
@@ -216,12 +273,15 @@
   /* ---------- Lembar detail titik ---------- */
   function detail(pal) {
     const t = TR.rencana.titik.find(x => x.pal === pal);
-    const st = L.statusTitik(TR.progres, pal);
-    const k = TR.progres.kunjungan[pal] || { foto: [] };
+    const st = L.statusTitik(TR.gabungan, pal);
+    const k = TR.gabungan.kunjungan[pal] || { foto: [] };
+    const d = L.keputusanAktif(TR.lain && TR.lain.keputusan, TR.gabungan, pal);
     const daftarFoto = (k.foto || []).slice().sort((a, b) => a.waktu - b.waktu).map(f =>
-      '<li>' + esc(fmtWaktu(f.waktu)) + (f.kode && f.kode.length ? ' · ' + esc(f.kode.join(', ')) : '') +
+      '<li>' + esc(fmtWaktu(f.waktu)) + (f.hp !== uid() ? ' · ' + esc(f.oleh) : '') + (f.kode && f.kode.length ? ' · ' + esc(f.kode.join(', ')) : '') +
       (f.jarak != null ? ' · ' + Math.round(f.jarak) + ' m' : '') + (f.ket ? ' · ' + esc(f.ket) : '') + '</li>').join('');
-    dialog('<h3>' + esc(pal) + '</h3><p>' + esc(t.ket || '') + '</p>' + chip(st) +
+    const kotakKep = d ? '<div class="tr-keputusan">' + (d.status === 'minta_ulang' ? '<b>Admin meminta foto ulang</b>' : d.status === 'diterima' ? '<b>Alasan diterima admin</b>' : '<b>Ditandai wajar oleh admin</b>') +
+      (d.catatan ? '<p>' + esc(d.catatan) + '</p>' : '') + (d.tenggat ? '<small>Tenggat ' + esc(d.tenggat) + '</small>' : '') + '</div>' : '';
+    dialog('<h3>' + esc(pal) + '</h3><p>' + esc(t.ket || '') + '</p>' + chip(st, pal) + kotakKep +
       (st.alasan ? '<p>Alasan: ' + esc(st.alasan) + (k.alasanKet ? ' (' + esc(k.alasanKet) + ')' : '') + '</p>' : '') +
       (daftarFoto ? '<ul class="tr-foto-list">' + daftarFoto + '</ul>' : '') +
       '<div class="tr-aksi"><button class="tombol" id="trDetFoto">' + (st.jmlFoto ? 'Tambah foto' : 'Foto') + '</button>' +
@@ -229,6 +289,7 @@
       '<button class="tombol sekunder" onclick="tutupDialog()">Tutup</button></div>');
     el('trDetFoto').onclick = () => { tutupDialog(); fotoTitik(pal); };
     el('trDetAlasan').onclick = () => { tutupDialog(); layarAlasan(pal, 'tidak'); };
+    if (terkunci()) { el('trDetFoto').disabled = true; el('trDetAlasan').disabled = true; }
   }
 
   /* ---------- Alasan / keterangan ---------- */
@@ -258,6 +319,7 @@
 
   /* ---------- Foto dari titik ---------- */
   async function fotoTitik(pal) {
+    if (terkunci()) { pesan('Rencana sudah dikunci untuk BA'); return; }
     TR.aktif = { pal };
     const k = TR.keadaan;
     if (!k || k.nBacaan < 5) await kunciPosisi();
@@ -310,6 +372,7 @@
     const foto = { id: rec.id, waktu: rec.ts, kode: rec.trKode.slice(), jarak: rec.trJarak, akurasi: rec.trAkurasi, ket: '',
       lat: rec.trLat, lon: rec.trLon, lebihDekat: rec.trLebihDekat || null, ketWajib: !!rec.trWajibKet };
     TR.progres = await simpan.catatFoto(room(), pal, foto);
+    hitungGabungan();
     if (TR.pelacak) TR.pelacak.aturSelesai(selesaiSet());
     const luar = foto.kode.includes('P01') || foto.kode.includes('P02');
     TR.gagalBeruntun[pal] = luar ? (TR.gagalBeruntun[pal] || 0) + 1 : 0;
@@ -339,6 +402,7 @@
         const semua = await ambilSemua(), r = semua.find(x => x.id === foto.id);
         if (r) { Object.assign(r, TR._pindah[foto.id]); await simpanFoto(r); }
       } catch (e) {}
+      hitungGabungan();
       if (TR.pelacak) TR.pelacak.aturSelesai(selesaiSet());
       kembaliKeLayar('Foto dipindah ke ' + lain.pal);
     };
@@ -365,6 +429,7 @@
   }
 
   function kembaliKeLayar(teks) {
+    hitungGabungan();
     if (window.LAYAR_NAMA !== 'titik') ke('titik'); else gambarSemua();
     if (teks) pesan(teks);
   }
@@ -405,14 +470,184 @@
   /* ---------- Perpindahan layar ---------- */
   function saatPindahLayar(nama) {
     if (nama === 'titik') { saatMasuk(); return; }
+    if (nama === 'beranda') { perbaruiKartu(); sinkronLatar(10 * 60 * 1000).then(perbaruiKartu); }
     if (nama === 'kamera') return;                       // GPS tetap jalan saat memotret titik
     if (TR.aktif && !TR._lewatiBersihkan) TR.aktif = null; // kamera ditutup tanpa memotret
     hentikanPantau();
+  }
+
+  /* ---------- Kelompok ---------- */
+  function pilihKelompok() {
+    const daftar = (TR.rencana && TR.rencana.kelompok) || [];
+    if (!daftar.length) return;
+    const kini = localStorage.getItem(kunciKelompok());
+    dialog('<h3>Pilih kelompok Anda</h3><p>Progres dan target dihitung per kelompok. Pilih sesuai penugasan BPKH.</p><div class="tr-alasan">' +
+      daftar.map((k, i) => '<label><input type="radio" name="trKel" value="' + esc(k.id) + '"' + ((kini ? k.id === kini : i === 0) ? ' checked' : '') + '> ' +
+        esc(k.nama) + ' <small>(' + L.titikKelompok(TR.rencana, k.id).length + ' titik)</small></label>').join('') +
+      '</div><div class="tr-aksi"><button class="tombol" id="trKelOk">Pakai</button></div>');
+    el('trKelOk').onclick = async () => {
+      const v = (document.querySelector('input[name=trKel]:checked') || {}).value;
+      if (!v) return;
+      localStorage.setItem(kunciKelompok(), v);
+      tutupDialog();
+      await saatMasuk();
+      sinkron(false);   // kirim ulang progres dengan kelompok yang baru dipilih
+    };
+  }
+  // Tautan undangan dari BPKH bisa membawa ?kelompok=<id>; disimpan untuk room yang sedang dibuka.
+  (function () {
+    try {
+      const q = new URLSearchParams(location.search), k = q.get('kelompok');
+      if (k) localStorage.setItem('tr_kelompok_tertunda', k.slice(0, 40));
+    } catch (e) {}
+  })();
+  function terapkanKelompokTertunda() {
+    const k = localStorage.getItem('tr_kelompok_tertunda');
+    if (!k || !TR.rencana || !(TR.rencana.kelompok || []).some(x => x.id === k)) return;
+    localStorage.setItem(kunciKelompok(), k);
+    localStorage.removeItem('tr_kelompok_tertunda');
+  }
+
+  /* ---------- Sinkron ---------- */
+  function kapanLalu(ts) {
+    const m = Math.round((Date.now() - ts) / 60000);
+    if (m < 1) return 'baru saja';
+    if (m < 60) return m + ' menit lalu';
+    const j = Math.round(m / 60);
+    if (j < 24) return j + ' jam lalu';
+    return Math.round(j / 24) + ' hari lalu';
+  }
+  const adaCloud = () => typeof MegaEngine !== 'undefined' && MegaEngine.unggahJsonRoom && MegaEngine.bisaUpload && MegaEngine.bisaUpload(S.room || '');
+
+  async function sinkronLatar(jeda) {
+    if (!navigator.onLine || !adaCloud() || TR.sedangSinkron) return false;
+    const terakhir = +(localStorage.getItem('tr_sinkron_coba_' + room()) || 0);
+    if (Date.now() - terakhir < jeda) return false;
+    return sinkron(false);
+  }
+
+  // Ambil rencana + keputusan + progres HP lain, kirim progres HP ini dan titipan.
+  async function sinkron(tampilkan) {
+    if (TR.sedangSinkron) return false;
+    if (!adaCloud()) { if (tampilkan) pesan('Belum terhubung ke Cloud room ini'); return false; }
+    if (!navigator.onLine) { if (tampilkan) pesan('Tidak ada sinyal. Data tetap tersimpan di HP.'); return false; }
+    TR.sedangSinkron = true;
+    localStorage.setItem('tr_sinkron_coba_' + room(), String(Date.now()));
+    if (tampilkan) pesan('Sinkron Titik Rencana…');
+    const R = room();
+    try {
+      const rc = await MegaEngine.tarikJsonRoom(R, '_tr_rencana.json');
+      if (rc && Array.isArray(rc.titik) && rc.titik.length) {
+        const lokal = await simpan.ambilRencana(R);
+        if (!lokal || lokal.versi !== rc.versi || JSON.stringify(lokal.terkunci || null) !== JSON.stringify(rc.terkunci || null)) await simpan.simpanRencana(R, rc);
+      }
+      TR.rencana = await simpan.ambilRencana(R);
+      terapkanKelompokTertunda();
+      const kel = kelompokSaya();
+      const p = await simpan.ambilProgres(R);
+      const ts = Date.now();
+      const kirim = { v: 1, id: uid(), nama: S.nama || uid(), kelompok: kel ? kel.id : '', room: R, tsSync: ts,
+        versiRencana: TR.rencana ? TR.rencana.versi : null, versiApp: (typeof VERSI !== 'undefined' ? VERSI : ''), kunjungan: p.kunjungan, log: p.log || [], jejak: p.jejak || [] };
+      await MegaEngine.unggahJsonRoom(R, '_tr_progres_' + uid() + '.json', kirim);
+      p.perluSync = false; p.tsSync = ts;
+      await simpan.simpanProgres(p);
+      const semua = await MegaEngine.tarikJsonRoomPola(R, /^_tr_progres_.+\.json$/);
+      const lain = (await simpan.ambilData('tr_lain_' + R)) || { id: 'tr_lain_' + R, hp: [], titipan: [] };
+      lain.hp = semua.map(x => x.isi).filter(x => x && x.id && x.id !== uid());
+      // Titipan dari HP lain: unggah atas nama HP aslinya bila lebih baru dari yang ada di Cloud.
+      const sisa = [];
+      for (const t of (lain.titipan || [])) {
+        const diCloud = lain.hp.find(h => h.id === t.id);
+        if (diCloud && (diCloud.tsSync || 0) >= (t.tsSync || 0)) continue;
+        try { await MegaEngine.unggahJsonRoom(R, '_tr_progres_' + t.id + '.json', t); lain.hp = lain.hp.filter(h => h.id !== t.id).concat([t]); }
+        catch (e) { sisa.push(t); }
+      }
+      lain.titipan = sisa;
+      lain.keputusan = await MegaEngine.tarikJsonRoom(R, '_tr_keputusan.json');
+      lain.tsTarik = Date.now();
+      await simpan.simpanData(lain);
+      if (window.LAYAR_NAMA === 'titik') await saatMasuk();
+      if (tampilkan) pesan('Sinkron Titik Rencana selesai');
+      return true;
+    } catch (e) {
+      console.warn('Sinkron Titik Rencana:', e);
+      if (tampilkan) pesan('Sinkron gagal: ' + (e.message || e) + '. Data tetap tersimpan di HP.');
+      return false;
+    } finally { TR.sedangSinkron = false; }
+  }
+
+  async function layarSinkron() {
+    const n = await jumlahMenunggu();
+    const ts = TR.progres && TR.progres.tsSync;
+    const hp = (TR.lain && TR.lain.hp || []).filter(h => !kelompokSaya() || h.kelompok === kelompokSaya().id);
+    dialog('<h3>Sinkron Titik Rencana</h3>' +
+      '<p>' + (ts ? 'Sinkron terakhir ' + esc(kapanLalu(ts)) : 'Belum pernah sinkron') + (n ? ' · ' + n + ' foto menunggu' : '') + '</p>' +
+      (hp.length ? '<p class="tr-kecil">HP lain di kelompok: ' + hp.map(h => esc(h.nama) + ' (' + esc(h.tsSync ? kapanLalu(h.tsSync) : '-') + ')').join(', ') + '</p>' : '') +
+      ((TR.lain && TR.lain.titipan || []).length ? '<p class="tr-kecil">' + TR.lain.titipan.length + ' titipan menunggu dikirim</p>' : '') +
+      '<div class="tr-aksi"><button class="tombol" id="trKirim">Kirim sekarang</button>' +
+      '<button class="tombol sekunder" id="trTitip">Titipkan ke HP lain yang bersinyal</button>' +
+      '<button class="tombol sekunder" id="trTerima">Terima titipan dari HP lain</button>' +
+      '<button class="tombol sekunder" onclick="tutupDialog()">Tutup</button></div>');
+    el('trKirim').onclick = async () => { tutupDialog(); await sinkron(true); };
+    el('trTitip').onclick = () => { tutupDialog(); titipkan(); };
+    el('trTerima').onclick = () => { tutupDialog(); terimaTitipan(); };
+  }
+
+  // Paket titipan = isi berkas progres HP ini (ID tetap), dibawa HP lain yang punya sinyal.
+  async function titipkan() {
+    const p = await simpan.ambilProgres(room()), kel = kelompokSaya();
+    const isi = { v: 1, id: uid(), nama: S.nama || uid(), kelompok: kel ? kel.id : '', room: room(), tsSync: Date.now(), titipan: true,
+      versiRencana: TR.rencana ? TR.rencana.versi : null, kunjungan: p.kunjungan, log: p.log || [], jejak: p.jejak || [] };
+    const nama = 'titipan_' + room() + '_' + uid() + '.json';
+    const berkas = new File([JSON.stringify(isi)], nama, { type: 'application/json' });
+    const ok = typeof bagikanBerkas === 'function' && await bagikanBerkas([berkas], 'Titipan Titik Rencana');
+    if (!ok) { const a = document.createElement('a'); a.href = URL.createObjectURL(berkas); a.download = nama; document.body.appendChild(a); a.click(); a.remove(); }
+    pesan('Paket titipan dibuat. Kirim ke HP lain (Bluetooth/WhatsApp), lalu di HP itu pilih Terima titipan.');
+  }
+  function terimaTitipan() {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = async () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      let isi; try { isi = JSON.parse(await f.text()); } catch (e) { pesan('Berkas titipan tidak terbaca'); return; }
+      if (!isi || !isi.id || !isi.kunjungan || L.kunciRoom(isi.room) !== room()) { pesan('Titipan bukan untuk room ' + room()); return; }
+      if (isi.id === uid()) { pesan('Ini titipan dari HP Anda sendiri'); return; }
+      const lain = (await simpan.ambilData('tr_lain_' + room())) || { id: 'tr_lain_' + room(), hp: [], titipan: [] };
+      lain.titipan = (lain.titipan || []).filter(t => t.id !== isi.id).concat([isi]);
+      lain.hp = (lain.hp || []).filter(h => h.id !== isi.id || (h.tsSync || 0) > (isi.tsSync || 0));
+      if (!lain.hp.some(h => h.id === isi.id)) lain.hp.push(isi);
+      await simpan.simpanData(lain);
+      await saatMasuk();
+      pesan('Titipan dari ' + (isi.nama || isi.id) + ' diterima. Terkirim saat sinkron berikutnya.');
+      sinkron(false);
+    };
+    inp.click();
+  }
+
+  /* ---------- Kartu Beranda: tampil bila room punya rencana ---------- */
+  async function perbaruiKartu() {
+    const b = el('btnTitikRencana'); if (!b) return;
+    let ada = false;
+    try { ada = !!(await simpan.ambilRencana(room())); } catch (e) {}
+    if (ada || localStorage.getItem('tr_uji') === '1') b.style.removeProperty('display');
+    else b.style.setProperty('display', 'none', 'important');
+  }
+
+  /* ---------- Peta Offline: lapisan titik rencana ---------- */
+  function bukaPetaOffline() {
+    const n = N(); if (!n || !n.bukaPetaNative) return;
+    const fitur = titikAktif().map(t => {
+      const st = L.statusTitik(TR.gabungan, t.pal);
+      return { pal: t.pal, lat: t.lat, lon: t.lon, status: st.status === 'terfoto' && st.kode.length ? 'kode' : st.status };
+    });
+    const isi = { room: room(), buffer: buffer(), titik: fitur, jejak: (TR.progres.jejak || []).filter(j => j[0] > Date.now() - 18 * 3600e3) };
+    try { if (n.trSetLapisan) n.trSetLapisan(JSON.stringify(isi)); } catch (e) {}
+    try { n.bukaPetaNative(S.room || 'LOKAL', S.nama || 'Petugas'); } catch (e) { pesan('Peta Offline gagal dibuka'); }
   }
 
   async function dataTitikTerbaru(id) {
     return TR._pindah[id] || {};
   }
 
-  Object.assign(TR, { dataTitikTerbaru, bukaLayar, mulaiPantau, hentikanPantau, fotoTitik, lengkapiRekaman, setelahFoto, saatPindahLayar, gambarSemua });
+  Object.assign(TR, { sinkron, sinkronLatar, perbaruiKartu, pilihKelompok, dataTitikTerbaru, bukaLayar, mulaiPantau, hentikanPantau, fotoTitik, lengkapiRekaman, setelahFoto, saatPindahLayar, gambarSemua });
 })();

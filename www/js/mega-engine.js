@@ -1138,6 +1138,53 @@
       return hasil;
     },
 
+    // -------------------------------------------------------------
+    // BERKAS JSON ROOM UMUM (dipakai Titik Rencana: _tr_rencana.json, _tr_keputusan.json,
+    // _tr_progres_<ID>.json). Satu berkas ditimpa utuh; berkas lama dihapus setelah unggah sukses.
+    // -------------------------------------------------------------
+    async _folderRoomJson(namaRoom, buat) {
+      const room = (namaRoom || '').trim().toUpperCase();
+      if (!room) return null;
+      const { storage } = await this._storageRoom(room);
+      if (!storage) return null;
+      const master = await this.dapatkanFolderMaster(storage);
+      let fr = master.find(room);
+      if (!fr && buat) fr = await storage.mkdir({ name: room, target: master });
+      return fr || null;
+    },
+
+    async unggahJsonRoom(namaRoom, namaBerkas, obj) {
+      if (!/^_[\w.-]+\.json$/.test(namaBerkas)) throw new Error('Nama berkas tidak sah');
+      const fr = await this._folderRoomJson(namaRoom, true);
+      if (!fr) throw new Error('Belum terhubung ke Cloud.');
+      const bytes = new TextEncoder().encode(JSON.stringify(obj));
+      const lama = (fr.children || []).find(x => !x.directory && x.name === namaBerkas);
+      const aksi = fr.upload({ name: namaBerkas, size: bytes.byteLength }, bytes);
+      await withTimeout(new Promise((res, rej) => { aksi.on('error', rej); aksi.complete.then(res).catch(rej); }), 60000, 'Unggah ' + namaBerkas + ' timeout');
+      if (lama) { try { await lama.delete(true); } catch (e) {} }
+      return { ok: true };
+    },
+
+    async tarikJsonRoom(namaRoom, namaBerkas) {
+      const fr = await this._folderRoomJson(namaRoom, false);
+      if (!fr || !fr.children) return null;
+      const f = fr.children.find(x => !x.directory && x.name === namaBerkas);
+      if (!f) return null;
+      try { return JSON.parse(new TextDecoder().decode(await withTimeout(f.downloadBuffer(), 30000, 'Tarik ' + namaBerkas + ' timeout'))); }
+      catch (e) { console.warn('tarikJsonRoom:', namaBerkas, e); return null; }
+    },
+
+    async tarikJsonRoomPola(namaRoom, pola) {
+      const fr = await this._folderRoomJson(namaRoom, false);
+      if (!fr || !fr.children) return [];
+      const hasil = [];
+      for (const f of fr.children.filter(x => !x.directory && pola.test(x.name))) {
+        try { hasil.push({ nama: f.name, isi: JSON.parse(new TextDecoder().decode(await withTimeout(f.downloadBuffer(), 30000, 'Tarik ' + f.name + ' timeout'))) }); }
+        catch (e) { /* lewati berkas rusak */ }
+      }
+      return hasil;
+    },
+
     // Registrasi anggota: ditulis saat login/sync agar admin melihat yang sudah
     // GABUNG room (via QR/kode) walau belum mengunggah foto. Berkas: _anggota_<UID>.json
     async daftarkanAnggota(namaRoom, userId, nama) {

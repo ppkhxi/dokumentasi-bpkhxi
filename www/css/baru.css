@@ -1120,3 +1120,11 @@ body.ui-baru .tabel-rekap .tr-waktu{white-space:nowrap!important;font-size:10.5p
 body.ui-baru #scBeranda .grid-menu{grid-template-columns:none!important;grid-auto-flow:column!important;grid-auto-columns:minmax(0,1fr)!important}
 body.ui-baru #scBeranda .menu-kartu{grid-column:auto!important}
 body.ui-baru #scBeranda .menu-kartu small{display:none!important}
+.tr-sinkron{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tr-link-kecil{border:0;background:transparent;color:var(--b-blue);font:inherit;font-size:12px;font-weight:600;padding:4px 2px;min-height:32px}
+.tr-kunci{background:#0D1F38;color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:10px}
+.tr-chip.ulang{background:#FDE8E8;color:#B42318}
+.tr-keputusan{background:#F3F6FA;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px}
+.tr-keputusan p{margin:4px 0 0}.tr-keputusan small{color:var(--b-muted)}
+.tr-kecil{font-size:12px;color:var(--b-muted)}
+#trPetaOffline{margin-top:8px;width:100%}

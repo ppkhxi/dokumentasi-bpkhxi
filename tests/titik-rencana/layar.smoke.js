@@ -25,7 +25,7 @@ const cek = (ok, teks) => { console.log((ok ? 'ok   ' : 'GAGAL') + ' ' + teks); 
   p.on('pageerror', e => galat.push(e.message));
   p.on('dialog', d => d.accept());
   await p.addInitScript(([lat0]) => {
-    localStorage.setItem('bpkh_nama', 'Dewi'); localStorage.setItem('bpkh_room', 'UJI');
+    localStorage.setItem('bpkh_nama', 'Dewi'); localStorage.setItem('bpkh_room', 'UJI'); localStorage.setItem('tr_uji', '1');
     let t = 0;
     window.__gps = { lat: lat0, lon: 110.2, akurasi: 4 };
     window.DokumentasiNative = {
@@ -50,7 +50,7 @@ const cek = (ok, teks) => { console.log((ok ? 'ok   ' : 'GAGAL') + ' ' + teks); 
   await p.waitForTimeout(4500);
   let t = await teks();
   cek(t.includes('Anda di zona RB.1'), 'kartu zona: Anda di zona RB.1');
-  cek((t.match(/Belum/g) || []).length === 3, 'ceklist: 3 titik Belum');
+  cek(await p.evaluate(() => document.querySelectorAll('#scTitik .tr-chip.belum').length) === 3, 'ceklist: 3 titik Belum');
   await foto(p, 'tr-zona');
 
   // Foto di zona RB.1
@@ -118,6 +118,35 @@ const cek = (ok, teks) => { console.log((ok ? 'ok   ' : 'GAGAL') + ' ' + teks); 
   await p.evaluate(() => { S.room = 'LAIN'; ke('titik'); });
   await p.waitForTimeout(600);
   cek((await teks()).includes('Belum ada rencana'), 'room lain: rencana tidak tercampur');
+
+  // Sinkron dengan Cloud tiruan: rencana admin + kelompok, HP lain, keputusan admin
+  await p.evaluate(([lat0]) => {
+    const c = window.__cloud = new Map();
+    const titik = ['RB.1', 'RB.2', 'RB.3', 'RB.4'].map((pal, i) => ({ pal, lat: lat0 + i * 50 / 111194.93, lon: 110.2, ket: '' }));
+    c.set('UJI/_tr_rencana.json', { v: 1, versi: 777, project: { nama: 'Patroli Uji' }, buffer_m: 15, titik,
+      kelompok: [{ id: 'K1', nama: 'KTH Wana', titik: ['RB.1', 'RB.2', 'RB.3'], target: 3 }, { id: 'K2', nama: 'LMDH Sari', titik: ['RB.4'] }] });
+    c.set('UJI/_tr_progres_BUDI.json', { v: 1, id: 'BUDI', nama: 'Budi', kelompok: 'K1', tsSync: Date.now(), kunjungan: { 'RB.3': { foto: [{ id: 'xb', waktu: 5, kode: [] }] } } });
+    c.set('UJI/_tr_keputusan.json', { titik: { 'RB.2': { status: 'minta_ulang', ts: Date.now() + 1, catatan: 'Patok tidak terlihat', tenggat: '2026-12-30' } } });
+    Object.assign(MegaEngine, {
+      bisaUpload: () => true,
+      unggahJsonRoom: async (r, n, o) => { c.set(r + '/' + n, JSON.parse(JSON.stringify(o))); return { ok: true }; },
+      tarikJsonRoom: async (r, n) => c.has(r + '/' + n) ? JSON.parse(JSON.stringify(c.get(r + '/' + n))) : null,
+      tarikJsonRoomPola: async (r, pola) => [...c.keys()].filter(k => k.startsWith(r + '/') && pola.test(k.slice(r.length + 1))).map(k => ({ nama: k, isi: c.get(k) }))
+    });
+  }, [LAT0]);
+  await p.evaluate(async () => { S.room = 'UJI'; ke('titik'); await new Promise(r => setTimeout(r, 500)); await TR.sinkron(true); });
+  await p.waitForTimeout(800);
+  cek((await p.evaluate(() => document.getElementById('dialogIsi').innerText)).includes('Pilih kelompok'), 'rencana admin berkelompok: petugas diminta memilih kelompok');
+  await p.click('#trKelOk');
+  await p.waitForTimeout(2000);
+  t = await teks();
+  cek(t.includes('Patroli Uji') && t.includes('KTH Wana'), 'header memakai rencana admin dan nama kelompok');
+  cek(!t.includes('RB.4'), 'hanya titik kelompok sendiri yang tampil');
+  cek(await p.evaluate(() => TR.gabungan.kunjungan['RB.3'].foto.some(f => f.oleh === 'Budi')), 'foto HP lain ikut di gabungan');
+  cek(/RB\.2[\s\S]*?Foto ulang diminta/.test(t), 'keputusan admin minta foto ulang tampil');
+  const naik = await p.evaluate(() => __cloud.get('UJI/_tr_progres_DEWI.json'));
+  cek(naik && naik.kelompok === 'K1' && Object.keys(naik.kunjungan).length >= 2, 'progres HP ini terkirim ke Cloud dengan kelompok');
+  await foto(p, 'tr-sinkron');
 
   await p.evaluate(() => { S.room = 'UJI'; TR.tampilan = 'peta'; ke('titik'); });
   await p.waitForTimeout(1500);

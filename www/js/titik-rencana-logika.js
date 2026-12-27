@@ -186,6 +186,69 @@
     return { selesai, total: daftar.length, persen: daftar.length ? Math.round(selesai * 100 / daftar.length) : 0 };
   }
 
+  /* ---------- Gabungan banyak HP, kelompok, keputusan admin, jejak ---------- */
+  // daftar: berkas progres tiap HP {id, nama, kelompok, tsSync, kunjungan}. Foto dengan id sama dihitung sekali.
+  function gabungProgres(daftar) {
+    const kunjungan = {}, lihat = new Set();
+    (daftar || []).forEach(hp => {
+      Object.keys((hp && hp.kunjungan) || {}).forEach(pal => {
+        const k = hp.kunjungan[pal], g = (kunjungan[pal] = kunjungan[pal] || { foto: [] });
+        (k.foto || []).forEach(f => {
+          if (lihat.has(f.id)) return;
+          lihat.add(f.id);
+          g.foto.push(Object.assign({}, f, { oleh: hp.nama || hp.id, hp: hp.id }));
+        });
+        if (k.alasan && (!g.alasan || (k.alasanWaktu || 0) > (g.alasanWaktu || 0))) {
+          g.alasan = k.alasan; g.alasanKet = k.alasanKet || ''; g.alasanWaktu = k.alasanWaktu || 0; g.alasanOleh = hp.nama || hp.id;
+        }
+      });
+    });
+    return { kunjungan };
+  }
+
+  function titikKelompok(rencana, idKelompok) {
+    const semua = (rencana && rencana.titik) || [];
+    const k = idKelompok && (rencana.kelompok || []).find(x => x.id === idKelompok);
+    if (!k || !k.titik || !k.titik.length) return semua;
+    const set = new Set(k.titik);
+    return semua.filter(t => set.has(t.pal));
+  }
+
+  function ringkasKelompok(rencana, gabungan, daftarHp) {
+    return ((rencana && rencana.kelompok) || []).map(k => {
+      const titik = titikKelompok(rencana, k.id);
+      let selesai = 0, beralasan = 0, berkode = 0;
+      titik.forEach(t => {
+        const s = statusTitik(gabungan, t.pal);
+        if (s.status === 'terfoto') { selesai++; if (s.kode.length) berkode++; }
+        else if (s.status === 'beralasan') beralasan++;
+      });
+      const hp = (daftarHp || []).filter(h => h.kelompok === k.id).map(h => ({ id: h.id, nama: h.nama || h.id, tsSync: h.tsSync || null }));
+      const ts = hp.map(h => h.tsSync).filter(Boolean);
+      return { id: k.id, nama: k.nama, jenis: k.jenis || '', ketua: k.ketua || '', total: titik.length,
+        target: k.target || titik.length, selesai, beralasan, berkode, hp, sinkronTerakhir: ts.length ? Math.max.apply(null, ts) : null };
+    });
+  }
+
+  // Keputusan admin untuk satu titik; "minta_ulang" berakhir begitu ada foto lebih baru dari keputusannya.
+  function keputusanAktif(keputusan, gabungan, pal) {
+    const d = keputusan && keputusan.titik && keputusan.titik[pal];
+    if (!d) return null;
+    if (d.status === 'minta_ulang') {
+      const foto = (gabungan && gabungan.kunjungan && gabungan.kunjungan[pal] && gabungan.kunjungan[pal].foto) || [];
+      if (foto.some(f => f.waktu > d.ts)) return null;
+    }
+    return d;
+  }
+
+  // Jejak ringkas: satu titik per menit, maks 1500 titik (sekitar satu hari kerja).
+  function tambahJejak(jejak, f) {
+    const j = (jejak || []).slice(), akhir = j[j.length - 1];
+    if (akhir && f.waktu - akhir[0] < 60000) return j;
+    j.push([f.waktu, Math.round(f.lat * 1e6) / 1e6, Math.round(f.lon * 1e6) / 1e6]);
+    return j.length > 1500 ? j.slice(j.length - 1500) : j;
+  }
+
   /* ---------- Penyimpanan (adapter: {ambil(id), simpan(rec)}; di HP = store IndexedDB 'ceklist') ---------- */
   const kunciRoom = room => String(room || '').trim().toUpperCase() || 'LOKAL';
 
@@ -207,6 +270,9 @@
       ambilRencana: async room => { const r = await gudang.ambil(idR(room)); return r ? r.rencana : null; },
       simpanRencana: (room, rencana) => gudang.simpan({ id: idR(room), room: kunciRoom(room), rencana, disimpan: Date.now() }),
       ambilProgres,
+      simpanProgres: p => gudang.simpan(p),
+      ambilData: id => gudang.ambil(id),
+      simpanData: rec => gudang.simpan(rec),
       catatFoto: (room, pal, foto) => ubah(room, p => { kunj(p, pal).foto.push(foto); }),
       perbaruiFoto: (room, pal, idFoto, data) => ubah(room, p => {
         const f = kunj(p, pal).foto.find(x => x.id === idFoto); if (f) Object.assign(f, data);
@@ -222,5 +288,6 @@
     };
   }
 
-  return { jarak, utmKeWgs, bacaCsvRencana, PelacakZona, nilaiFoto, statusTitik, ringkasProgres, buatPenyimpanan, kunciRoom };
+  return { jarak, utmKeWgs, bacaCsvRencana, PelacakZona, nilaiFoto, statusTitik, ringkasProgres, buatPenyimpanan, kunciRoom,
+    gabungProgres, titikKelompok, ringkasKelompok, keputusanAktif, tambahJejak };
 });
