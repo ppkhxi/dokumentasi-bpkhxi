@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import id.bpkh.dokumentasi.ptt.PttConfig
 import id.bpkh.dokumentasi.ptt.PttService
+import id.bpkh.dokumentasi.titik.GpsTitik
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -33,6 +34,8 @@ class MainActivity : Activity() {
 
     private lateinit var web: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private val gpsTitik by lazy { GpsTitik(this) }
+    private var gpsTitikDiminta = false
     private val prefs: SharedPreferences by lazy { getSharedPreferences("dokumentasi", MODE_PRIVATE) }
 
     companion object {
@@ -172,6 +175,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         OverlayService.kirimPerintah(this, "SEMBUNYI")
+        if (gpsTitikDiminta && punyaIzin(Manifest.permission.ACCESS_FINE_LOCATION)) gpsTitik.mulai()
         cekPembaruanWajib()
     }
 
@@ -241,6 +245,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        gpsTitik.berhenti()
         OverlayService.kirimPerintah(this, "TAMPIL")
     }
 
@@ -644,6 +649,27 @@ class MainActivity : Activity() {
             if (!punyaIzin(Manifest.permission.ACCESS_FINE_LOCATION)) return false
             TrackingService.kirim(this@MainActivity, TrackingService.AKSI_MULAI)
             return true
+        }
+
+        /** GPS Titik Rencana: bacaan satelit tiap 1 detik selama layar titik terbuka. */
+        @JavascriptInterface
+        fun trGpsMulai(): Boolean {
+            if (!punyaIzin(Manifest.permission.ACCESS_FINE_LOCATION)) return false
+            gpsTitikDiminta = true
+            var ok = false
+            val kunci = Object()
+            runOnUiThread { ok = gpsTitik.mulai(); synchronized(kunci) { kunci.notifyAll() } }
+            synchronized(kunci) { try { kunci.wait(1500) } catch (_: InterruptedException) {} }
+            return ok
+        }
+
+        @JavascriptInterface
+        fun trGpsBaca(): String = gpsTitik.terakhir()
+
+        @JavascriptInterface
+        fun trGpsBerhenti() {
+            gpsTitikDiminta = false
+            runOnUiThread { gpsTitik.berhenti() }
         }
 
         @JavascriptInterface
