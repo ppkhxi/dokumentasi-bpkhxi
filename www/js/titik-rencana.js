@@ -17,12 +17,14 @@
     rencana: null, progres: null, pelacak: null,
     tampilan: 'daftar',
     gagalBeruntun: {},      // pal -> jumlah foto berkode P01/P02 berturut
+    _pindah: {},            // id foto -> data titik setelah dipindah (dipakai sinkron agar tidak tertimpa)
     _poll: null, _gpsNative: false, _waktuTerakhir: 0, _diZonaSebelum: null, _lewatiBersihkan: false
   };
   Object.assign(TR, simpan);
 
   /* ---------- Data ---------- */
   async function muat() {
+    TR.keadaan = null; TR._fix = null; TR._waktuTerakhir = 0; TR._posTerakhir = null;
     TR.rencana = await simpan.ambilRencana(room());
     TR.progres = await simpan.ambilProgres(room());
     const B = (TR.rencana && TR.rencana.buffer_m) || 15;
@@ -60,17 +62,22 @@
     if (TR._gpsNative && n && n.trGpsBaca) {
       let s = ''; try { s = n.trGpsBaca(); } catch (e) {}
       if (!s) return null;
-      try { return JSON.parse(s); } catch (e) { return null; }
+      let f; try { f = JSON.parse(s); } catch (e) { return null; }
+      return Date.now() - f.waktu > BASI_MS ? null : f;   // fix lama (kanopi, GPS hilang) = tidak ada fix
     }
+    // Tanpa jembatan native (PWA/iOS): satu objek S.posisi = satu bacaan; jangan dihitung berulang.
     const p = S.posisi;
-    if (!p || p.lat == null) return null;
-    return { lat: p.lat, lon: p.lon, akurasi: p.akurasi || 99, kecepatan: 0, waktu: Date.now(), waktuGps: null, mock: false };
+    if (!p || p.lat == null || p.tersimpan) return null;
+    if (p !== TR._posTerakhir) { TR._posTerakhir = p; TR._posWaktu = Date.now(); }
+    if (Date.now() - TR._posWaktu > BASI_MS) return null;
+    return { lat: p.lat, lon: p.lon, akurasi: p.akurasi || 99, kecepatan: 0, waktu: TR._posWaktu, waktuGps: null, mock: false };
   }
+  const BASI_MS = 5000;
   function bacaGps() {
     if (!TR.pelacak) return;
     const f = bacaFix();
-    if (!f) { TR.keadaan = null; gambarZona(); return; }
-    if (TR._gpsNative && f.waktu === TR._waktuTerakhir) return;
+    if (!f) { TR.keadaan = null; TR._fix = null; gambarZona(); return; }
+    if (f.waktu === TR._waktuTerakhir) return;
     TR._waktuTerakhir = f.waktu;
     TR._fix = f;
     TR.keadaan = TR.pelacak.masukkan(f);
@@ -86,6 +93,13 @@
     await muat();
     gambarSemua();
     if (TR.rencana) mulaiPantau();
+    // Keterangan wajib yang belum diisi (dialog tertutup lewat tombol kembali) diminta lagi.
+    if (TR.rencana && !document.getElementById('dialog').classList.contains('tampil')) {
+      for (const t of TR.rencana.titik) {
+        const f = ((TR.progres.kunjungan[t.pal] || {}).foto || []).find(x => x.ketWajib && !x.ket);
+        if (f) { layarAlasan(t.pal, 'wajib', f); break; }
+      }
+    }
   }
 
   function gambarSemua() {
@@ -182,8 +196,8 @@
       z.innerHTML = '<b>Mencari GPS…</b><small>Pastikan lokasi HP menyala dan berada di tempat terbuka.</small>';
       return;
     }
-    const acc = Math.round(k.halus ? k.halus.akurasi : k.akurasi || 0);
-    const p02 = (k.halus ? k.halus.akurasi : 99) > B ? '<span class="tr-kode">P02 GPS lemah</span>' : '';
+    const acc = Math.round(k.akurasi || 0);
+    const p02 = (k.akurasi || 99) > B ? '<span class="tr-kode">P02 GPS lemah</span>' : '';
     if (k.diZona) {
       z.className = 'tr-zona hijau';
       z.innerHTML = '<div class="tr-zona-teks"><small>Anda di zona</small><b>Anda di zona ' + esc(k.pal) + '</b>' +
@@ -236,8 +250,9 @@
       if (a === 'Lainnya' && !ket) { pesan('Tulis keterangan untuk alasan Lainnya'); return; }
       tutupDialog();
       if (mode === 'tidak') TR.progres = await simpan.catatAlasan(room(), pal, a, ket);
-      else TR.progres = await simpan.perbaruiFoto(room(), pal, foto.id, { ket: a + (ket ? ': ' + ket : '') });
+      else TR.progres = await simpan.perbaruiFoto(room(), pal, foto.id, { ket: a + (ket ? ': ' + ket : ''), ketWajib: false });
       kembaliKeLayar(mode === 'tidak' ? pal + ': alasan tersimpan' : 'Keterangan tersimpan');
+      if (mode === 'wajib' && foto.kode.includes('P04') && foto.lebihDekat && !foto.dipindah) lembarP04(pal, foto, foto.lebihDekat);
     };
   }
 
@@ -273,10 +288,11 @@
   // Dipanggil simpanLangsung() sebelum simpanFoto: menambah data titik ke rekaman foto biasa.
   async function lengkapiRekaman(rec) {
     if (!TR.aktif || !TR.rencana) return rec;
-    const k = TR.keadaan, h = k && k.halus;
-    const pos = h ? { lat: h.lat, lon: h.lon, akurasi: h.akurasi } : null;
+    const k = TR.keadaan, h = k && k.halus, f = TR._fix;
+    // Posisi dihaluskan, tetapi akurasi untuk P02 dan jarak efektif memakai bacaan mentah terakhir.
+    const segar = f && Date.now() - f.waktu <= BASI_MS;
+    const pos = h && segar ? { lat: h.lat, lon: h.lon, akurasi: f.akurasi } : null;
     const n = L.nilaiFoto({ pos, palDipilih: TR.aktif.pal, titik: TR.rencana.titik, buffer: buffer() });
-    const f = TR._fix;
     Object.assign(rec, {
       titik: TR.aktif.pal, trKode: n.kode, trJarak: n.jarak, trAkurasi: n.akurasi, trWajibKet: n.wajibKet,
       trLebihDekat: n.lebihDekat, trLat: pos ? pos.lat : null, trLon: pos ? pos.lon : null,
@@ -291,14 +307,15 @@
   async function setelahFoto(rec) {
     const pal = rec.titik;
     TR.aktif = null;
-    const foto = { id: rec.id, waktu: rec.ts, kode: rec.trKode.slice(), jarak: rec.trJarak, akurasi: rec.trAkurasi, ket: '' };
+    const foto = { id: rec.id, waktu: rec.ts, kode: rec.trKode.slice(), jarak: rec.trJarak, akurasi: rec.trAkurasi, ket: '',
+      lat: rec.trLat, lon: rec.trLon, lebihDekat: rec.trLebihDekat || null, ketWajib: !!rec.trWajibKet };
     TR.progres = await simpan.catatFoto(room(), pal, foto);
     if (TR.pelacak) TR.pelacak.aturSelesai(selesaiSet());
     const luar = foto.kode.includes('P01') || foto.kode.includes('P02');
     TR.gagalBeruntun[pal] = luar ? (TR.gagalBeruntun[pal] || 0) + 1 : 0;
 
     if (rec.trWajibKet) { ke('titik'); layarAlasan(pal, 'wajib', foto); return; }
-    if (foto.kode.includes('P04')) { ke('titik'); lembarP04(pal, foto, rec.trLebihDekat); return; }
+    if (foto.kode.includes('P04')) { ke('titik'); lembarP04(pal, foto, foto.lebihDekat); return; }
     ke('titik');
     if (luar) pitaKuning(pal, foto);
     else pesan(pal + ' tercentang. Menunggu sinkron.');
@@ -312,11 +329,15 @@
     el('trPindah').onclick = async () => {
       tutupDialog();
       TR.progres = await simpan.pindahFoto(room(), foto.id, pal, lain.pal);
-      const kode = foto.kode.filter(c => c !== 'P04' && c !== 'P01');
-      TR.progres = await simpan.perbaruiFoto(room(), lain.pal, foto.id, { kode, jarak: lain.jarak, dipindah: pal });
+      // Nilai ulang terhadap titik baru (P01/P02/P04 bisa tetap berlaku).
+      const n = foto.lat != null
+        ? L.nilaiFoto({ pos: { lat: foto.lat, lon: foto.lon, akurasi: foto.akurasi }, palDipilih: lain.pal, titik: TR.rencana.titik, buffer: buffer() })
+        : { kode: foto.kode.filter(c => c !== 'P04'), jarak: lain.jarak, wajibKet: false };
+      TR.progres = await simpan.perbaruiFoto(room(), lain.pal, foto.id, { kode: n.kode, jarak: n.jarak, dipindah: pal, lebihDekat: n.lebihDekat || null });
+      TR._pindah[foto.id] = { titik: lain.pal, trKode: n.kode, trJarak: n.jarak, trDipindahDari: pal };
       try {
         const semua = await ambilSemua(), r = semua.find(x => x.id === foto.id);
-        if (r) { r.titik = lain.pal; r.trKode = kode; r.trJarak = lain.jarak; r.trDipindahDari = pal; await simpanFoto(r); }
+        if (r) { Object.assign(r, TR._pindah[foto.id]); await simpanFoto(r); }
       } catch (e) {}
       if (TR.pelacak) TR.pelacak.aturSelesai(selesaiSet());
       kembaliKeLayar('Foto dipindah ke ' + lain.pal);
@@ -389,5 +410,9 @@
     hentikanPantau();
   }
 
-  Object.assign(TR, { bukaLayar, mulaiPantau, hentikanPantau, fotoTitik, lengkapiRekaman, setelahFoto, saatPindahLayar, gambarSemua });
+  async function dataTitikTerbaru(id) {
+    return TR._pindah[id] || {};
+  }
+
+  Object.assign(TR, { dataTitikTerbaru, bukaLayar, mulaiPantau, hentikanPantau, fotoTitik, lengkapiRekaman, setelahFoto, saatPindahLayar, gambarSemua });
 })();

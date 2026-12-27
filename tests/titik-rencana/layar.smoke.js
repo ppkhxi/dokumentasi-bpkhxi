@@ -30,7 +30,7 @@ const cek = (ok, teks) => { console.log((ok ? 'ok   ' : 'GAGAL') + ' ' + teks); 
     window.__gps = { lat: lat0, lon: 110.2, akurasi: 4 };
     window.DokumentasiNative = {
       trGpsMulai: () => true, trGpsBerhenti: () => {},
-      trGpsBaca: () => JSON.stringify(Object.assign({ kecepatan: 1.5, waktu: (t += 1000), waktuGps: t, mock: false }, window.__gps))
+      trGpsBaca: () => JSON.stringify(Object.assign({ kecepatan: 1.5, waktu: (t = Math.max(t + 1, Date.now())), waktuGps: t, mock: false }, window.__gps))
     };
   }, [LAT0]);
   await p.goto('http://127.0.0.1:8791/index.html');
@@ -88,6 +88,21 @@ const cek = (ok, teks) => { console.log((ok ? 'ok   ' : 'GAGAL') + ' ' + teks); 
   await p.waitForTimeout(600);
   const ket = await p.evaluate(async () => (await TR.ambilProgres('UJI')).kunjungan['RB.3'].foto[0].ket);
   cek(!!ket, 'keterangan tersimpan: ' + ket);
+
+  // Keterangan wajib lalu P04: 42 m dari RB.1, 8 m dari RB.2
+  await setGps(42); await p.waitForTimeout(3500);
+  await p.evaluate(() => TR.fotoTitik('RB.1'));
+  await p.waitForTimeout(800);
+  await p.evaluate(() => fotoSimulasi());
+  await p.waitForTimeout(1500);
+  cek((await p.evaluate(() => document.getElementById('dialogIsi').innerText)).includes('Keterangan wajib untuk RB.1'), 'P04 + wajib: keterangan diminta dulu');
+  await p.click('#trAlasanSimpan');
+  await p.waitForTimeout(600);
+  cek((await p.evaluate(() => document.getElementById('dialogIsi').innerText)).includes('lebih dekat ke RB.2'), 'lalu lembar P04 muncul');
+  await p.click('#trPindah');
+  await p.waitForTimeout(800);
+  const pin = await p.evaluate(async () => { const g = await TR.ambilProgres('UJI'); const f = g.kunjungan['RB.2'].foto.find(x => x.dipindah === 'RB.1'); return f ? f.kode.join(',') : null; });
+  cek(pin === '', 'foto pindah ke RB.2 dan dinilai ulang tanpa kode: ' + pin);
 
   // Kamera dibuka dari titik lalu ditutup tanpa foto: foto biasa berikutnya tidak bertanda titik
   await p.evaluate(() => TR.fotoTitik('RB.2'));

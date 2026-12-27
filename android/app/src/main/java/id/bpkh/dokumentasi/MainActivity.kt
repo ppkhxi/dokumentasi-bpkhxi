@@ -656,11 +656,12 @@ class MainActivity : Activity() {
         fun trGpsMulai(): Boolean {
             if (!punyaIzin(Manifest.permission.ACCESS_FINE_LOCATION)) return false
             gpsTitikDiminta = true
-            var ok = false
-            val kunci = Object()
-            runOnUiThread { ok = gpsTitik.mulai(); synchronized(kunci) { kunci.notifyAll() } }
-            synchronized(kunci) { try { kunci.wait(1500) } catch (_: InterruptedException) {} }
-            return ok
+            val ok = java.util.concurrent.atomic.AtomicBoolean(false)
+            val selesai = java.util.concurrent.CountDownLatch(1)
+            runOnUiThread { ok.set(gpsTitik.mulai()); selesai.countDown() }
+            try { selesai.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: InterruptedException) {}
+            // Bila UI sibuk lebih dari 1,5 detik, GPS tetap dinyalakan; JS membaca hasilnya lewat trGpsBaca.
+            return ok.get() || selesai.count > 0
         }
 
         @JavascriptInterface

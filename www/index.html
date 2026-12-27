@@ -2725,6 +2725,8 @@ async function sinkron(diam, paksa){
       }
       // Simpan status walau penyimpanan menipis: kalau ini gagal, foto akan dianggap
       // belum terkirim dan diunggah lagi (sumber duplikat), jadi kegagalannya dicatat.
+      // Foto Titik Rencana bisa dipindah titik (P04) selama unggahan berjalan: ambil data titik terbaru.
+      if(f.titik && window.TR && TR.dataTitikTerbaru){ try{ Object.assign(f, await TR.dataTitikTerbaru(f.id)); }catch(_){} }
       try{ await simpanFoto(f); }
       catch(e){ console.warn('Status foto gagal disimpan (penyimpanan HP penuh?):', e); }
       segarkanLayar();
