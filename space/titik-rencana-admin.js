@@ -68,9 +68,15 @@
     const w = $('isiTitik'); if (!w) return;
     const ctx = C();
     if (!ctx.storage && !ctx.demo) { w.innerHTML = '<p class="kecil">Login MEGA dulu.</p>'; return; }
-    if (!ctx.roomDipilih()) { w.innerHTML = '<p class="kecil">Pilih <b>Room</b> dulu di dropdown atas. Satu room = satu project titik rencana.</p>'; return; }
+    if (!ctx.roomDipilih() && !A.baru) {
+      w.innerHTML = '<div class="trA-kartu trA-awal"><h3>Project SUDESKA</h3><p>Setiap project baru dibuat sebagai <b>room SUDESKA baru</b> dengan tautan undangannya sendiri. Untuk memantau project yang sudah ada, pilih room-nya di dropdown atas.</p>' +
+        '<button class="tombol utama" id="trABaru">Buat project baru</button></div>';
+      $('trABaru').onclick = projectBaru;
+      return;
+    }
+    if (A.baru) { gambar(); return; }
     // Pindah room: buang draf setup room sebelumnya supaya tidak terbit ke room yang salah.
-    if (A.roomMuat !== ctx.roomDipilih()) { A.roomMuat = ctx.roomDipilih(); A.draf = null; A.pilih = null; A.mode = 'pantau'; A.langkah = 1; }
+    if (A.roomMuat !== ctx.roomDipilih()) { A.roomMuat = ctx.roomDipilih(); A.draf = null; A.pilih = null; A.mode = 'pantau'; A.langkah = 1; A.saring = 'semua'; }
     w.innerHTML = '<p class="kecil">Memuat titik rencana…</p>';
     if (ctx.demo && !A.demo.size) isiDemo();
     A.rencana = await baca('_tr_rencana.json');
@@ -78,7 +84,13 @@
     if (!A.keputusan.titik || typeof A.keputusan.titik !== 'object') A.keputusan.titik = {};
     A.hp = (await bacaPola(/^_tr_progres_.+\.json$/)).filter(h => h && h.id);
     hitungGabungan();
-    if (!A.rencana && A.mode === 'pantau') A.mode = 'setup';
+    if (!A.rencana) {
+      // Room tanpa rencana: tampilkan ajakan membuat project baru (room baru), bukan menerbitkan ke room ini.
+      w.innerHTML = '<div class="trA-kartu trA-awal"><h3>Room ' + esc(ctx.roomDipilih()) + ' belum punya rencana SUDESKA</h3><p>Project SUDESKA dibuat sebagai room baru beserta tautan undangannya sendiri.</p>' +
+        '<button class="tombol utama" id="trABaru">Buat project baru</button></div>';
+      $('trABaru').onclick = projectBaru;
+      return;
+    }
     gambar();
   }
 
@@ -95,15 +107,32 @@
     return n;
   }
 
+  // Project baru selalu menjadi room SUDESKA baru (dibuat saat Terbitkan), bukan ditulis ke room yang sedang dipilih.
+  function projectBaru() {
+    A.baru = true; A.mode = 'setup'; A.draf = null; A.rencana = null; A.pilih = null; A.langkah = 1;
+    A.keputusan = { v: 1, titik: {} }; A.hp = []; hitungGabungan();
+    gambar();
+  }
   function gambar() {
     const w = $('isiTitik'); if (!w) return;
     const room = C().roomDipilih();
+    if (A.baru) {
+      w.innerHTML = '<div class="trA-kepala"><div class="trA-seg"><button class="pilih">Project baru</button></div>' +
+        '<span class="kecil">Room SUDESKA baru dibuat saat diterbitkan</span>' +
+        '<button class="tombol hantu kecil" id="trABatalBaru">Batal</button></div><div id="trAIsi"></div>';
+      $('trABatalBaru').onclick = () => { A.baru = false; A.draf = null; A.roomMuat = null; muat(); };
+      gambarSetup();
+      return;
+    }
+    if (!A.rencana && A.mode === 'setup' && !A.draf) { projectBaru(); return; }
     w.innerHTML = '<div class="trA-kepala"><div class="trA-seg">' +
       '<button data-m="pantau" class="' + (A.mode === 'pantau' ? 'pilih' : '') + '"' + (A.rencana ? '' : ' disabled') + '>Pemantauan</button>' +
-      '<button data-m="setup" class="' + (A.mode === 'setup' ? 'pilih' : '') + '">Setup project</button></div>' +
-      '<span class="kecil">Room ' + esc(room) + (A.rencana ? ' · versi rencana ' + esc(tgl(A.rencana.versi)) : ' · belum ada rencana') + '</span></div>' +
+      '<button data-m="setup" class="' + (A.mode === 'setup' ? 'pilih' : '') + '">Ubah rencana</button></div>' +
+      '<span class="kecil">Room ' + esc(room) + (A.rencana ? ' · versi rencana ' + esc(tgl(A.rencana.versi)) : ' · belum ada rencana') + '</span>' +
+      '<button class="tombol hantu kecil" id="trAProjectBaru">+ Project baru</button></div>' +
       '<div id="trAIsi"></div>';
     w.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { A.mode = b.dataset.m; if (A.mode === 'setup') A.draf = null; gambar(); });
+    $('trAProjectBaru').onclick = projectBaru;
     if (A.mode === 'setup') gambarSetup(); else gambarPantau();
   }
   const tgl = ts => ts ? new Date(+ts).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) : '-';
@@ -111,7 +140,7 @@
   /* =================== SETUP =================== */
   function drafAwal() {
     if (A.draf) return A.draf;
-    const r = A.rencana;
+    const r = A.baru ? null : A.rencana;
     A.draf = r ? JSON.parse(JSON.stringify(r)) : {
       v: 1, project: { nama: '', surat: '', lokasi: '', zonaUtm: 49, mulai: '', tenggat: '' }, buffer_m: 15,
       kodeAktif: ['P01', 'P02', 'P03', 'P04', 'P08'], kelonggaranArah: 15, alasan: ALASAN.slice(), kelompok: [], titik: []
@@ -303,8 +332,25 @@
     const masalah = [];
     if (!d.project.nama) masalah.push('Nama project kosong (langkah 1).');
     if (!d.titik.length) masalah.push('Belum ada titik (langkah 2).');
-    const r = A.rencana;
-    w.innerHTML = '<h3>Terbitkan ke room</h3>' +
+    const r = A.rencana, ctx = C();
+    if (A.baru) {
+      if (!d.namaRoom) d.namaRoom = window.BuatRoom ? window.BuatRoom.normal(d.project.nama) : (d.project.nama || '').toUpperCase();
+      w.innerHTML = '<h3>Terbitkan sebagai room SUDESKA baru</h3>' +
+        '<table class="trA-ringkas"><tr><td>Project</td><td>' + esc(d.project.nama || '-') + '</td></tr><tr><td>Titik</td><td>' + d.titik.length + '</td></tr>' +
+        '<tr><td>Poligon batas</td><td>' + (Array.isArray(d.poligon) ? d.poligon.length : 'dari urutan titik') + '</td></tr><tr><td>Buffer</td><td>' + d.buffer_m + ' m</td></tr></table>' +
+        '<div class="trA-form">' + isian('Nama room baru', 'trANamaRoom', d.namaRoom, 'mis. SUDESKA BLOK A') +
+        isian('Email akun MEGA', 'trAEmail', ctx.emailLogin, '', 'email') +
+        '<label>Kata sandi MEGA<input id="trASandi" type="password" autocomplete="current-password" placeholder="untuk menyegel tautan undangan"></label></div>' +
+        '<p class="kecil">Room dibuat di akun MEGA ini, rencana langsung tersimpan di dalamnya, lalu tautan undangan + kode 5 huruf dibuat untuk dibagikan ke petugas. Kata sandi tidak disimpan.</p>' +
+        (masalah.length ? '<div class="trA-peringatan">' + masalah.map(esc).join('<br>') + '</div>' : '') +
+        '<p class="trA-merah kecil" id="trAGalatTerbit"></p>' +
+        '<button class="tombol utama" id="trATerbit"' + (masalah.length ? ' disabled' : '') + '>Buat room &amp; terbitkan</button>';
+      simpanForm = () => { d.namaRoom = nilai('trANamaRoom'); };
+      $('trANamaRoom').onchange = simpanForm;
+      $('trATerbit').onclick = terbitkanBaru;
+      return;
+    }
+    w.innerHTML = '<h3>Terbitkan versi baru di room ini</h3>' +
       '<table class="trA-ringkas"><tr><td>Project</td><td>' + esc(d.project.nama || '-') + '</td></tr><tr><td>Titik</td><td>' + d.titik.length + '</td></tr>' +
       '<tr><td>Poligon batas</td><td>' + (Array.isArray(d.poligon) ? d.poligon.length : 'dari urutan titik') + '</td></tr><tr><td>Penugasan</td><td>semua titik untuk semua HP di room</td></tr>' +
       '<tr><td>Buffer</td><td>' + d.buffer_m + ' m</td></tr><tr><td>Versi</td><td>' + (r ? 'baru (sebelumnya ' + esc(tgl(r.versi)) + ')' : 'pertama') + '</td></tr></table>' +
@@ -317,11 +363,42 @@
     simpanForm = () => {};
   }
 
+  function rencanaTerbit(d, r) {
+    const versi = Date.now();
+    const riwayat = ((r && r.riwayat) || []).concat([{ versi, ts: versi, oleh: oleh(), titik: d.titik.length, buffer: d.buffer_m }]);
+    const x = Object.assign({}, d, { v: 1, versi, terbit: versi, oleh: oleh(), riwayat, terkunci: null, kelompok: [] });
+    delete x.namaRoom;
+    return x;
+  }
+  async function terbitkanBaru() {
+    const d = A.draf, ctx = C(), galat = $('trAGalatTerbit'), b = $('trATerbit');
+    d.namaRoom = nilai('trANamaRoom');
+    const email = nilai('trAEmail'), sandi = $('trASandi').value;
+    galat.textContent = '';
+    if (!window.BuatRoom) { galat.textContent = 'Modul Buat room tidak termuat.'; return; }
+    if (!sandi && !confirm('Kata sandi kosong: room dan rencana dibuat tanpa tautan undangan. Lanjutkan?')) return;
+    const baru = rencanaTerbit(d, null);
+    b.disabled = true; b.textContent = 'Membuat room…';
+    try {
+      const h = await window.BuatRoom.buat({ nama: d.namaRoom, sudeska: true, email, sandi, harusBaru: true,
+        isi: async folder => {
+          if (ctx.demo) { A.demo.clear(); A.demo.set('_tr_rencana.json', JSON.stringify(baru)); return; }
+          await ctx.tulisJson(folder, '_tr_rencana.json', baru);
+        } });
+      $('trASandi').value = '';
+      A.baru = false; A.draf = null; A.mode = 'pantau'; A.roomMuat = null; A.saring = 'semua';
+      if (!ctx.demo) await ctx.muatData(true);
+      ctx.pilihRoom(h.nama);
+      window.BuatRoom.hasil(h.nama, true, h.undangan, 'Rencana ' + (baru.project.nama || '') + ' (' + baru.titik.length + ' titik) terbit di room SUDESKA baru ini. Bagikan tautan dan kode ke petugas; HP mengambil rencana saat sinkron.');
+      await muat();
+    } catch (e) {
+      galat.textContent = 'Gagal: ' + window.BuatRoom.pesanGalat(e);
+      b.disabled = false; b.innerHTML = 'Buat room &amp; terbitkan';
+    }
+  }
   async function terbitkan() {
     const d = A.draf, r = A.rencana;
-    const versi = Date.now();
-    const riwayat = ((r && r.riwayat) || []).concat([{ versi, ts: versi, oleh: oleh(), titik: d.titik.length, kelompok: d.kelompok.length, buffer: d.buffer_m }]);
-    const baru = Object.assign({}, d, { v: 1, versi, terbit: versi, oleh: oleh(), riwayat, terkunci: null });
+    const baru = rencanaTerbit(d, r);
     C().status('Menerbitkan rencana ke MEGA…');
     try {
       await tulis('_tr_rencana.json', baru);
@@ -424,12 +501,12 @@
   }
 
   function gambarTampil() {
-    const w = $('trATampil'), daftar = A.rencana.titik.filter(lolos);
+    const w = $('trATampil'), daftar = A.rencana.titik.filter(lolos), adaKelT = (A.rencana.kelompok || []).length > 0;
     if (A.tampil === 'tabel') {
-      w.innerHTML = '<div class="trA-gulir"><table class="trA-tabel"><thead><tr><th>PAL</th><th>Kelompok</th><th>Status</th><th>Kode</th><th>Jarak foto</th><th>Nomor PAL</th><th>Foto</th><th>Oleh</th><th>Keputusan</th></tr></thead><tbody>' +
+      w.innerHTML = '<div class="trA-gulir"><table class="trA-tabel"><thead><tr><th>PAL</th>' + (adaKelT ? '<th>Kelompok</th>' : '') + '<th>Status</th><th>Kode</th><th>Jarak foto</th><th>Nomor PAL</th><th>Foto</th><th>Oleh</th><th>Keputusan</th></tr></thead><tbody>' +
         daftar.map(t => {
           const s = statusTitik(t.pal), k = kelOf(t.pal), f0 = s.foto.find(f => f.id === s.fotoUtama), fa = arahFoto(s);
-          return '<tr data-pal="' + esc(t.pal) + '" class="' + (A.pilih === t.pal ? 'pilih' : '') + '"><td><b>' + esc(t.pal) + '</b></td><td>' + esc(k ? k.nama : '-') + '</td><td>' + chip(s) + '</td>' +
+          return '<tr data-pal="' + esc(t.pal) + '" class="' + (A.pilih === t.pal ? 'pilih' : '') + '"><td><b>' + esc(t.pal) + '</b></td>' + (adaKelT ? '<td>' + esc(k ? k.nama : '-') + '</td>' : '') + '<td>' + chip(s) + '</td>' +
             '<td>' + esc(s.kode.concat(s.kodeAdmin).join(', ') || '-') + '</td><td>' + (f0 && f0.jarak != null ? Math.round(f0.jarak) + ' m' : '-') + '</td>' +
             '<td class="' + (fa ? (fa.arahSesuai ? 'trA-ok' : 'trA-merah') : '') + '">' + esc(teksNomor(fa)) + '</td><td>' + s.jmlFoto + '</td>' +
             '<td>' + esc([...new Set(s.foto.map(f => f.oleh))].join(', ') || s.alasan && (A.gabungan.kunjungan[t.pal] || {}).alasanOleh || '-') + '</td><td>' + esc(teksKeputusan(s.keputusan)) + '</td></tr>';

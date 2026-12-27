@@ -725,3 +725,4 @@ dialog.brD::backdrop{background:rgba(10,14,20,.5)}
 .trA-legenda .arah::before{width:14px;height:2px;border-radius:0;background:#C62828;vertical-align:3px}
 .trA-tabel td.trA-ok{color:#15803D;font-weight:650}.trA-tabel td.trA-merah{color:#C62828;font-weight:650}
 small.trA-ok{color:#15803D}
+.trA-awal{max-width:640px}.trA-awal p{margin:6px 0 14px}

@@ -38,6 +38,33 @@
     try { st.close && st.close(); } catch (_) {}
   }
 
+  // Buat folder room (+ _tipe.json untuk SUDESKA) dan, bila sandi diisi, undangan berkunci.
+  // isi(folder) opsional untuk menulis berkas tambahan (mis. rencana SUDESKA) ke room baru.
+  async function buat({ nama, sudeska, email, sandi, isi, harusBaru }) {
+    const ctx = C();
+    nama = normal(nama);
+    if (!nama) throw new Error('Nama room wajib diisi.');
+    if (sandi && !email) throw new Error('Isi email akun MEGA untuk membuat undangan.');
+    const master = ctx.demo ? null : await ctx.pastikanMaster();
+    const ada = master && (master.children || []).find(n => n.directory && n.name === nama);
+    if (harusBaru && (ada || (ctx.demo && namaDemo.has(nama)))) throw new Error('Room ' + nama + ' sudah ada. Pakai nama lain.');
+    let undangan = null;
+    if (sandi) {
+      if (!ctx.demo) await periksaSandi(email, sandi);
+      undangan = await buatUndangan(nama, email, sandi, sudeska);
+    }
+    let folder = ada || null;
+    if (!ctx.demo) {
+      if (!folder) folder = await ctx.storage.mkdir({ name: nama, target: master });
+      if (sudeska) await ctx.tulisJson(folder, '_tipe.json', { tipe: 'sudeska', dibuat: Date.now(), oleh: email || ctx.emailLogin || '' });
+    } else namaDemo.add(nama);
+    if (isi) await isi(folder);
+    if (undangan && sudeska) { try { sessionStorage.setItem('trA_link', undangan.link); } catch (_) {} }
+    return { nama, undangan };
+  }
+  const namaDemo = new Set();
+  const pesanGalat = err => { const m = String((err && err.message) || err); return /EBLOCKED|ENOENT|-9\b|password|credentials|EEXPIRED|-16\b/i.test(m) ? 'Email atau kata sandi MEGA salah. Room belum dibuat.' : m; };
+
   function dialogEl() {
     let d = $('dialogRoom');
     if (d) return d;
@@ -69,35 +96,18 @@
     $('brNama').oninput = cekNama; cekNama();
     $('brForm').onsubmit = async e => {
       e.preventDefault();
-      const nama = normal($('brNama').value), sudeska = d.querySelector('input[name=brJenis]:checked').value === 'sudeska';
-      const email = $('brEmail').value.trim(), sandi = $('brSandi').value;
+      const sudeska = d.querySelector('input[name=brJenis]:checked').value === 'sudeska';
       const galat = $('brGalat'); galat.textContent = '';
-      if (!nama) { galat.textContent = 'Nama room wajib diisi.'; return; }
-      if (sandi && !email) { galat.textContent = 'Isi email akun MEGA untuk membuat undangan.'; return; }
-      const ok = $('brOk'); ok.disabled = true;
+      const ok = $('brOk'); ok.disabled = true; ok.textContent = 'Membuat room…';
       try {
-        let undangan = null;
-        if (sandi) {
-          ok.textContent = 'Memeriksa kata sandi…';
-          if (!ctx.demo) await periksaSandi(email, sandi);
-          undangan = await buatUndangan(nama, email, sandi, sudeska);
-        }
-        ok.textContent = 'Membuat room…';
-        if (!ctx.demo) {
-          const master = await ctx.pastikanMaster();
-          let folder = (master.children || []).find(n => n.directory && n.name === nama);
-          if (!folder) folder = await ctx.storage.mkdir({ name: nama, target: master });
-          if (sudeska) await ctx.tulisJson(folder, '_tipe.json', { tipe: 'sudeska', dibuat: Date.now(), oleh: email || ctx.emailLogin || '' });
-        }
+        const h = await buat({ nama: $('brNama').value, sudeska, email: $('brEmail').value.trim(), sandi: $('brSandi').value });
         $('brSandi').value = '';
-        if (undangan && sudeska) { try { sessionStorage.setItem('trA_link', undangan.link); } catch (_) {} }
-        hasil(nama, sudeska, undangan);
+        hasil(h.nama, sudeska, h.undangan);
         if (!ctx.demo) await ctx.muatData(true);
-        ctx.pilihRoom(nama);
+        ctx.pilihRoom(h.nama);
         if (sudeska) ctx.bukaTab('titik');
       } catch (err) {
-        const m = String((err && err.message) || err);
-        galat.textContent = /EBLOCKED|ENOENT|-9|password|sandi|credentials|EEXPIRED|-16/i.test(m) ? 'Email atau kata sandi MEGA salah. Room belum dibuat.' : 'Gagal: ' + m;
+        galat.textContent = 'Gagal: ' + pesanGalat(err);
         ok.disabled = false; cekNama();
       }
     };
@@ -105,11 +115,11 @@
     $('brNama').focus();
   }
 
-  function hasil(nama, sudeska, u) {
+  function hasil(nama, sudeska, u, teks) {
     const d = dialogEl();
     const wa = u ? 'https://wa.me/?text=' + encodeURIComponent('Undangan room ' + nama + (sudeska ? ' (SUDESKA)' : '') + ' di aplikasi DKPoint:\n' + u.link + '\n\nKode 5 huruf dikirim terpisah.') : '';
     d.innerHTML = '<div class="brIsi"><div class="brKepala"><b>Room ' + esc(nama) + ' siap</b><button type="button" class="brTutup" aria-label="Tutup">×</button></div>' +
-      '<p>' + (sudeska ? 'Room SUDESKA dibuat. Lanjutkan di tab SUDESKA: Setup project.' : 'Room dibuat di akun MEGA ini.') + '</p>' +
+      '<p>' + esc(teks || (sudeska ? 'Room SUDESKA dibuat. Lanjutkan di tab SUDESKA: Setup project.' : 'Room dibuat di akun MEGA ini.')) + '</p>' +
       (u ? '<div class="brUndangan"><span class="kecil">Kode 5 huruf (kirim terpisah dari tautan)</span><b class="brKode">' + esc(u.kode) + '</b>' +
         '<span class="kecil">Tautan undangan</span><code>' + esc(u.link) + '</code>' +
         '<div class="brAksi"><button class="tombol hantu" data-salin="' + esc(u.link) + '">Salin tautan</button>' +
@@ -135,6 +145,6 @@
     b.onclick = () => buka(C() && C().roomDipilih());
     pil.insertAdjacentElement('afterend', b);
   }
-  window.BuatRoom = { buka, pasang, _buatUndangan: buatUndangan };
+  window.BuatRoom = { buka, pasang, buat, hasil, normal, pesanGalat, _buatUndangan: buatUndangan };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
 })();

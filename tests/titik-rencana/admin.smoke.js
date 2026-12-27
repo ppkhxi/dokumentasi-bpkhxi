@@ -124,6 +124,36 @@ const cek = (ok, n) => { console.log((ok ? 'ok   ' : 'GAGAL ') + n); if (!ok) ga
     return { kode: u.kode, link: u.link };
   });
   cek(/^[A-Z2-9]{5}$/.test(und.kode) && /\?undangan=DKP2-v2\.[^&]+&kunci=[^&]+&tipe=sudeska$/.test(und.link) && !und.link.includes('rahasia'), 'undangan SUDESKA: format DKP2 berkunci, tipe=sudeska, sandi tidak terbaca');
+  // Project baru -> room SUDESKA baru (bukan room yang sedang dipilih)
+  await p.evaluate(() => { const s = document.getElementById('fRoom'); s.value = ''; s.dispatchEvent(new Event('change')); });
+  await p.waitForTimeout(500);
+  cek((await p.innerText('#isiTitik')).includes('room SUDESKA baru'), 'tanpa room terpilih: ajakan Buat project baru');
+  await p.click('#trABaru');
+  await p.waitForTimeout(300);
+  await p.fill('#pNama', 'Rekonstruksi Blok D');
+  await p.click('[data-l="2"]');
+  await p.waitForTimeout(300);
+  await p.setInputFiles('#trAFile', { name: 'd.csv', mimeType: 'text/csv', buffer: Buffer.from('PAL;X;Y\nD1;430000;9130000\nD2;430100;9130000\nD3;430100;9130100\n') });
+  await p.waitForTimeout(400);
+  await p.click('[data-l="4"]');
+  await p.waitForTimeout(300);
+  t = await p.innerText('#trALangkah');
+  cek(t.includes('room SUDESKA baru') && await p.inputValue('#trANamaRoom') === 'REKONSTRUKSI BLOK D', 'terbitkan project baru: nama room baru dari nama project');
+  await p.fill('#trANamaRoom', 'Sudeska Blok C');
+  await p.click('#trATerbit');
+  await p.waitForTimeout(400);
+  cek(/sudah ada/.test(await p.innerText('#trAGalatTerbit')), 'nama room yang sudah ada ditolak');
+  await p.fill('#trANamaRoom', 'Sudeska Blok D');
+  await p.click('#trATerbit');
+  await p.waitForTimeout(800);
+  t = await p.innerText('#dialogRoom');
+  cek(t.includes('Room SUDESKA BLOK D siap') && t.includes('3 titik'), 'room SUDESKA baru dibuat dengan rencananya');
+  await p.click('#brSelesai');
+  cek(await p.inputValue('#fRoom') === 'SUDESKA BLOK D', 'room baru terpilih di dropdown');
+  t = await p.innerText('#isiTitik');
+  cek(t.includes('Room SUDESKA BLOK D') && /3\s*Titik rencana/.test(t.replace(/\n/g, ' ')), 'pemantauan room baru: 3 titik');
+  await foto('admin-project-baru');
+
   cek(galat.length === 0, 'tanpa galat JS' + (galat.length ? ': ' + galat.join(' | ') : ''));
   await b.close(); srv.close();
   console.log(gagal ? gagal + ' pemeriksaan gagal' : 'semua lulus');

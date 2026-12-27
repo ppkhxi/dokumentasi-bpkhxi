@@ -756,7 +756,11 @@
       S.master = S.storage.find(FOLDER_MASTER) || await S.storage.mkdir(FOLDER_MASTER);
       return S.master;
     },
-    pilihRoom(nama) { S.f.room = nama; isiFilter(); render(); },
+    pilihRoom(nama) {
+      S.f.room = nama; isiFilter();
+      const pil = $('fRoom'); if (![...pil.options].some(o => o.value === nama)) pil.add(new Option(nama, nama));
+      pil.value = nama; render();
+    },
     bukaTab(v) { const b = document.querySelector('#tab button[data-v="' + v + '"]'); if (b) b.click(); }
   };
 
