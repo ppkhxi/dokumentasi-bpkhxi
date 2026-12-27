@@ -388,6 +388,30 @@
     TR._lewatiBersihkan = false;
   }
 
+  /* Mode SUDESKA: tombol kamera biasa (menu bawah, tombol melayang, peta) membuka kamera SUDESKA.
+     Titiknya dipilih dari posisi: titik yang zonanya sedang dimasuki, atau titik tujuan terdekat
+     (penilaian P01/P04 tetap berjalan seperti memotret dari ceklist). Tanpa GPS: buka ceklist. */
+  function cegatKamera() {
+    if (TR.aktif || TR._lewatiBersihkan || TR._cegat) return false;
+    if (!document.body.classList.contains('tema-sudeska')) return false;
+    TR._cegat = true;
+    (async () => {
+      try {
+        if (!TR.rencana || !TR.pelacak) await muat();
+        if (!TR.rencana || !TR.rencana.titik.length) { TR._cegat = false; TR._lewatiBersihkan = true; ke('kamera'); TR._lewatiBersihkan = false; return; }
+        if (terkunci()) { pesan('Rencana sudah dikunci untuk BA'); ke('titik'); return; }
+        if (!TR._poll) mulaiPantau();
+        const k0 = TR.keadaan;
+        if (!k0 || k0.nBacaan < 5) await kunciPosisi();
+        const k = TR.keadaan;
+        const pal = k && (k.diZona ? k.pal : (k.menuju && k.menuju.pal));
+        if (!pal) { pesan('Posisi GPS belum terbaca. Pilih titik di ceklist.'); ke('titik'); return; }
+        await fotoTitik(pal);
+      } finally { TR._cegat = false; }
+    })();
+    return true;
+  }
+
   function kunciPosisi() {
     return new Promise(res => {
       const mulai = Date.now();
@@ -929,5 +953,5 @@
     return TR._pindah[id] || {};
   }
 
-  Object.assign(TR, { tarikRencanaAwal, modeSudeska, terapkanTema, gambarWatermark, siapkanFoto, bacaKompas, zonaArah, sinkron, sinkronLatar, perbaruiKartu, pilihKelompok, dataTitikTerbaru, bukaLayar, mulaiPantau, hentikanPantau, fotoTitik, lengkapiRekaman, setelahFoto, saatPindahLayar, gambarSemua });
+  Object.assign(TR, { cegatKamera, tarikRencanaAwal, modeSudeska, terapkanTema, gambarWatermark, siapkanFoto, bacaKompas, zonaArah, sinkron, sinkronLatar, perbaruiKartu, pilihKelompok, dataTitikTerbaru, bukaLayar, mulaiPantau, hentikanPantau, fotoTitik, lengkapiRekaman, setelahFoto, saatPindahLayar, gambarSemua });
 })();

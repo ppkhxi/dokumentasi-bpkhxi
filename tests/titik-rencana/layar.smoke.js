@@ -109,7 +109,16 @@ const cek = (ok, teks) => { console.log((ok ? 'ok   ' : 'GAGAL') + ' ' + teks); 
   await p.waitForTimeout(800);
   await p.evaluate(() => ke('beranda'));
   cek(await p.evaluate(() => TR.aktif === null), 'mode titik dibersihkan saat kamera ditutup');
-  await p.evaluate(() => { ke('kamera'); return fotoSimulasi(); });
+  // Mode SUDESKA: tombol kamera biasa membuka kamera SUDESKA untuk titik zona/terdekat
+  await p.evaluate(() => TR.terapkanTema(true));
+  await p.evaluate(() => ke('kamera'));
+  for (let i = 0; i < 40 && !(await p.evaluate(() => window.LAYAR_NAMA === 'kamera' && TR.aktif)); i++) await p.waitForTimeout(250);
+  const kamS = await p.evaluate(() => ({ layar: window.LAYAR_NAMA, pal: TR.aktif && TR.aktif.pal, zona: TR.keadaan && (TR.keadaan.diZona ? TR.keadaan.pal : TR.keadaan.menuju && TR.keadaan.menuju.pal) }));
+  cek(kamS.layar === 'kamera' && kamS.pal && kamS.pal === kamS.zona, 'mode SUDESKA: kamera menu bawah = kamera SUDESKA untuk ' + kamS.pal);
+  await p.evaluate(() => ke('beranda'));
+  await p.waitForTimeout(300);
+  // Room biasa (bukan SUDESKA): kamera tetap kamera biasa
+  await p.evaluate(() => { TR.terapkanTema(false); ke('kamera'); return fotoSimulasi(); });
   await p.waitForTimeout(1200);
   const biasa = await p.evaluate(async () => (await ambilSemua()).sort((a, b) => b.ts - a.ts)[0]);
   cek(biasa && !biasa.titik, 'foto biasa tidak ditandai titik');
