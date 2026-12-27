@@ -67,6 +67,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2.6"/><path d="m8 9 1.6 1.6L12.2 8M8 15l1.6 1.6L12.2 14M14.5 10h2M14.5 16h2"/></svg>
         <span>Ceklist</span>
       </button>
+      <button data-v="titik" role="tab">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="10" r="3"/><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21Z"/></svg>
+        <span>Titik Rencana</span>
+      </button>
       <button data-v="video" role="tab">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.8" y="6.2" width="13" height="11.6" rx="2.4"/><path d="m15.8 10.8 5.4-2.9v8.2l-5.4-2.9Z"/></svg>
         <span>Video</span>
@@ -149,6 +153,14 @@
           <button id="ckMuatUlang" class="tombol hantu" title="Ambil progres ceklist terbaru dari MEGA">Muat ulang ceklist</button>
         </div>
         <div id="isiCeklist"></div>
+      </div>
+    </section>
+
+    <section id="vTitik" class="view" hidden>
+      <div class="trA-wadah">
+        <div class="vk-judul"><span class="vk-eyebrow">Pekerjaan lapangan</span><h2>Titik Rencana</h2>
+          <p class="kecil">Titik dianggap dikerjakan bila punya foto geotag. Pilih room project di atas.</p></div>
+        <div id="isiTitik"></div>
       </div>
     </section>
 
@@ -360,9 +372,11 @@
 <script src="raster-impor.js"></script>
 <script src="js/ekspor.js?v=1"></script>
 <script src="peta-space.js?v=peta2"></script>
-<script src="app.js?v=peta2"></script>
+<script src="app.js?v=tr1"></script>
 <script src="edl.js?v=edl1"></script>
 <script src="studio-video.js?v=gen1"></script>
 <script src="generator-video.js?v=gen1"></script>
+<script src="js/titik-rencana-logika.js?v=tr1"></script>
+<script src="titik-rencana-admin.js?v=tr1"></script>
 </body>
 </html>

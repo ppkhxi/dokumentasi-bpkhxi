@@ -1,0 +1,555 @@
+/* spacedkpoint — Titik Rencana (admin BPKH).
+ * Setup: data project, impor titik (CSV/SHP), kelompok & target, aturan, terbitkan.
+ * Pemantauan: peta/tabel, detail titik, keputusan, target per kelompok, Kunci untuk BA, rekap, ekspor.
+ * Berkas di folder room MEGA (sama dengan HP):
+ *   _tr_rencana.json     rencana (ditulis di sini)
+ *   _tr_keputusan.json   keputusan admin per titik (ditulis di sini)
+ *   _tr_progres_<ID>.json progres tiap HP (ditulis HP, dibaca di sini)
+ * Logika penilaian sama dengan HP: js/titik-rencana-logika.js (salinan dari www/js, diuji sama). */
+(function () {
+  'use strict';
+  const L = window.TRLogika;
+  const C = () => window.SpaceCtx;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ALASAN = ['Patok hilang', 'Patok tertimbun', 'Longsor / banjir', 'Akses ditolak', 'Tidak aman', 'Patok tidak ditemukan', 'Lainnya'];
+  const KODE = { P01: 'Di luar zona', P02: 'GPS lemah', P03: 'Tanpa geotag', P04: 'Lebih dekat ke titik lain' };
+  const WARNA_KEL = ['#0A84FF', '#7C3AED', '#0891B2', '#DB2777', '#65A30D', '#EA580C'];
+
+  const A = {
+    mode: 'pantau', tampil: 'peta', saring: 'semua', pilih: null, jejak: true,
+    rencana: null, keputusan: null, hp: [], gabungan: { kunjungan: {} },
+    draf: null, langkah: 1, demo: new Map()
+  };
+
+  /* ---------- akses berkas room ---------- */
+  async function folderRoom(buat) {
+    const ctx = C(), room = ctx.roomDipilih();
+    if (!room || !ctx.master) return null;
+    let fr = (ctx.master.children || []).find(n => n.directory && n.name === room);
+    if (!fr && buat) fr = await ctx.storage.mkdir({ name: room, target: ctx.master });
+    return fr || null;
+  }
+  async function baca(nama) {
+    if (C().demo) return A.demo.has(nama) ? JSON.parse(A.demo.get(nama)) : null;
+    const fr = await folderRoom(false);
+    const f = fr && (fr.children || []).find(x => !x.directory && x.name === nama);
+    if (!f) return null;
+    try { return JSON.parse(new TextDecoder().decode(await f.downloadBuffer())); } catch (e) { return null; }
+  }
+  async function bacaPola(pola) {
+    if (C().demo) return [...A.demo.keys()].filter(k => pola.test(k)).map(k => JSON.parse(A.demo.get(k)));
+    const fr = await folderRoom(false);
+    const hasil = [];
+    for (const f of ((fr && fr.children) || []).filter(x => !x.directory && pola.test(x.name))) {
+      try { hasil.push(JSON.parse(new TextDecoder().decode(await f.downloadBuffer()))); } catch (e) {}
+    }
+    return hasil;
+  }
+  async function tulis(nama, obj) {
+    if (C().demo) { A.demo.set(nama, JSON.stringify(obj)); return; }
+    const fr = await folderRoom(true);
+    await C().tulisJson(fr, nama, obj);
+  }
+  const oleh = () => (C().storage && C().storage.email) || 'admin';
+
+  /* ---------- muat ---------- */
+  async function muat() {
+    const w = $('isiTitik'); if (!w) return;
+    const ctx = C();
+    if (!ctx.storage && !ctx.demo) { w.innerHTML = '<p class="kecil">Login MEGA dulu.</p>'; return; }
+    if (!ctx.roomDipilih()) { w.innerHTML = '<p class="kecil">Pilih <b>Room</b> dulu di dropdown atas. Satu room = satu project titik rencana.</p>'; return; }
+    w.innerHTML = '<p class="kecil">Memuat titik rencana…</p>';
+    if (ctx.demo && !A.demo.size) isiDemo();
+    A.rencana = await baca('_tr_rencana.json');
+    A.keputusan = (await baca('_tr_keputusan.json')) || { v: 1, titik: {} };
+    A.hp = await bacaPola(/^_tr_progres_.+\.json$/);
+    A.gabungan = L.gabungProgres(A.hp);
+    if (!A.rencana && A.mode === 'pantau') A.mode = 'setup';
+    gambar();
+  }
+
+  function gambar() {
+    const w = $('isiTitik'); if (!w) return;
+    const room = C().roomDipilih();
+    w.innerHTML = '<div class="trA-kepala"><div class="trA-seg">' +
+      '<button data-m="pantau" class="' + (A.mode === 'pantau' ? 'pilih' : '') + '"' + (A.rencana ? '' : ' disabled') + '>Pemantauan</button>' +
+      '<button data-m="setup" class="' + (A.mode === 'setup' ? 'pilih' : '') + '">Setup project</button></div>' +
+      '<span class="kecil">Room ' + esc(room) + (A.rencana ? ' · versi rencana ' + esc(tgl(A.rencana.versi)) : ' · belum ada rencana') + '</span></div>' +
+      '<div id="trAIsi"></div>';
+    w.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { A.mode = b.dataset.m; if (A.mode === 'setup') A.draf = null; gambar(); });
+    if (A.mode === 'setup') gambarSetup(); else gambarPantau();
+  }
+  const tgl = ts => ts ? new Date(+ts).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) : '-';
+
+  /* =================== SETUP =================== */
+  function drafAwal() {
+    if (A.draf) return A.draf;
+    const r = A.rencana;
+    A.draf = r ? JSON.parse(JSON.stringify(r)) : {
+      v: 1, project: { nama: '', surat: '', lokasi: '', zonaUtm: 49, mulai: '', tenggat: '' }, buffer_m: 15,
+      kodeAktif: ['P01', 'P02', 'P03', 'P04'], alasan: ALASAN.slice(), kelompok: [], titik: []
+    };
+    A.langkah = r ? 3 : 1;
+    return A.draf;
+  }
+
+  function gambarSetup() {
+    const d = drafAwal(), box = $('trAIsi');
+    const langkah = ['Data project', 'Impor titik', 'Kelompok & target', 'Aturan', 'Terbitkan'];
+    box.innerHTML = '<ol class="trA-langkah">' + langkah.map((n, i) =>
+      '<li><button data-l="' + (i + 1) + '" class="' + (A.langkah === i + 1 ? 'pilih' : '') + '">' + (i + 1) + '. ' + n + '</button></li>').join('') + '</ol>' +
+      '<div class="trA-kartu" id="trALangkah"></div>' +
+      '<div class="trA-nav"><button class="tombol hantu" id="trASebelum"' + (A.langkah === 1 ? ' disabled' : '') + '>Sebelumnya</button>' +
+      (A.langkah < 5 ? '<button class="tombol utama" id="trABerikut">Berikutnya</button>' : '') + '</div>';
+    box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { simpanForm(); A.langkah = +b.dataset.l; gambarSetup(); });
+    $('trASebelum').onclick = () => { simpanForm(); A.langkah--; gambarSetup(); };
+    if ($('trABerikut')) $('trABerikut').onclick = () => { simpanForm(); A.langkah++; gambarSetup(); };
+    [null, langkah1, langkah2, langkah3, langkah4, langkah5][A.langkah](d, $('trALangkah'));
+  }
+  let simpanForm = () => {};
+
+  function langkah1(d, w) {
+    const p = d.project;
+    w.innerHTML = '<h3>Data project</h3><div class="trA-form">' +
+      isian('Nama project', 'pNama', p.nama, 'Contoh: Rekonstruksi batas Blok A') +
+      isian('Nomor surat tugas', 'pSurat', p.surat) + isian('Lokasi', 'pLokasi', p.lokasi) +
+      '<label>Zona UTM titik<select id="pZona">' + [46, 47, 48, 49, 50, 51, 52, 53, 54].map(z => '<option value="' + z + '"' + (+p.zonaUtm === z ? ' selected' : '') + '>' + z + 'S</option>').join('') + '</select></label>' +
+      isian('Mulai', 'pMulai', p.mulai, '', 'date') + isian('Tenggat', 'pTenggat', p.tenggat, '', 'date') + '</div>' +
+      '<p class="kecil">Room dibuat dari akun MEGA instansi; petugas bergabung lewat undangan, tanpa memegang kata sandi.</p>';
+    simpanForm = () => Object.assign(p, { nama: nilai('pNama'), surat: nilai('pSurat'), lokasi: nilai('pLokasi'), zonaUtm: +nilai('pZona') || 49, mulai: nilai('pMulai'), tenggat: nilai('pTenggat') });
+  }
+  const isian = (lbl, id, v, ph, tipe) => '<label>' + esc(lbl) + '<input id="' + id + '" type="' + (tipe || 'text') + '" value="' + esc(v || '') + '" placeholder="' + esc(ph || '') + '"></label>';
+  const nilai = id => { const e = $(id); return e ? e.value.trim() : ''; };
+
+  function periksaTitik(d) {
+    const pesan = [], B = d.buffer_m || 15, lihat = {};
+    d.titik.forEach(t => { if (lihat[t.pal]) pesan.push('Nama titik ganda: ' + t.pal); lihat[t.pal] = 1; });
+    const dekat = new Set();
+    for (let i = 0; i < d.titik.length; i++) for (let j = i + 1; j < d.titik.length; j++) {
+      const a = d.titik[i], b = d.titik[j], m = L.jarak(a.lat, a.lon, b.lat, b.lon);
+      if (m < 2 * B) { dekat.add(a.pal); dekat.add(b.pal); pesan.push(a.pal + ' dan ' + b.pal + ' hanya ' + Math.round(m) + ' m (zona bisa bertumpuk)'); }
+    }
+    return { pesan, dekat };
+  }
+
+  function langkah2(d, w) {
+    const cek = periksaTitik(d);
+    w.innerHTML = '<h3>Impor titik rencana</h3>' +
+      '<p class="kecil">CSV (kolom PAL/nama, X/Y atau lat/lon, keterangan) atau Shapefile titik dalam ZIP. Koordinat UTM memakai zona ' + esc(d.project.zonaUtm) + 'S dari langkah 1.</p>' +
+      '<div class="trA-baris"><input type="file" id="trAFile" accept=".csv,.txt,.zip"><span class="kecil" id="trAInfo">' + d.titik.length + ' titik</span></div>' +
+      (d.titik.length ? '<div class="trA-dua"><div>' + petaSvg(d.titik, { buffer: d.buffer_m, dekat: cek.dekat }) + '</div><div class="trA-gulir"><table class="trA-tabel"><thead><tr><th>PAL</th><th>Lintang</th><th>Bujur</th><th>Keterangan</th></tr></thead><tbody>' +
+        d.titik.map(t => '<tr class="' + (cek.dekat.has(t.pal) ? 'trA-dekat' : '') + '"><td>' + esc(t.pal) + '</td><td>' + t.lat.toFixed(6) + '</td><td>' + t.lon.toFixed(6) + '</td><td>' + esc(t.ket || '') +
+          (cek.dekat.has(t.pal) ? ' <span class="trA-chip kode">Terlalu dekat</span>' : '') + '</td></tr>').join('') + '</tbody></table></div></div>' : '') +
+      (cek.pesan.length ? '<div class="trA-peringatan">' + cek.pesan.slice(0, 12).map(esc).join('<br>') + '</div>' : '') +
+      (A.rencana ? '<p class="kecil">Mengganti titik setelah terbit membuat versi rencana baru. Progres yang sudah ada tetap tersimpan per nama titik.</p>' : '');
+    $('trAFile').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      let r;
+      if (/\.zip$/i.test(f.name)) r = await bacaShp(f, d);
+      else r = L.bacaCsvRencana(await f.text(), { zonaUtm: d.project.zonaUtm, selatan: true });
+      if (!r.titik.length) { C().status((r.galat || ['Tidak ada titik terbaca']).join(' '), true); return; }
+      d.titik = r.titik;
+      d.kelompok.forEach(k => { k.titik = (k.titik || []).filter(p => r.titik.some(t => t.pal === p)); });
+      C().status(r.titik.length + ' titik terbaca' + (r.galat.length ? ' · ' + r.galat.length + ' peringatan' : ''));
+      gambarSetup();
+    };
+    simpanForm = () => {};
+  }
+  async function bacaShp(f, d) {
+    if (!window.shp) return { titik: [], galat: ['Pembaca Shapefile tidak tersedia'] };
+    try {
+      let gj = await window.shp(await f.arrayBuffer());
+      if (Array.isArray(gj)) gj = { features: gj.flatMap(x => x.features || []) };
+      const titik = [], galat = [];
+      (gj.features || []).forEach((ft, i) => {
+        const g = ft.geometry; if (!g || g.type !== 'Point') return;
+        const pr = ft.properties || {}, kunci = Object.keys(pr);
+        const ambil = (...n) => { const k = kunci.find(x => n.includes(x.toLowerCase())); return k ? pr[k] : ''; };
+        titik.push({ pal: String(ambil('pal', 'nama', 'name', 'titik', 'kode', 'no') || ('T' + (i + 1))), lon: g.coordinates[0], lat: g.coordinates[1], ket: String(ambil('ket', 'keterangan', 'deskripsi') || '') });
+      });
+      if (!titik.length) galat.push('Shapefile tidak berisi titik (Point).');
+      return { titik, galat };
+    } catch (e) { return { titik: [], galat: ['Shapefile tidak terbaca: ' + (e.message || e)] }; }
+  }
+
+  function langkah3(d, w) {
+    const semua = d.titik.map(t => t.pal), dipakai = {};
+    d.kelompok.forEach(k => (k.titik || []).forEach(p => { (dipakai[p] = dipakai[p] || []).push(k.nama || k.id); }));
+    const ganda = Object.keys(dipakai).filter(p => dipakai[p].length > 1), lepas = semua.filter(p => !dipakai[p]);
+    w.innerHTML = '<h3>Kelompok &amp; target</h3><p class="kecil">Penugasan ke kelompok (KTH/LMDH). Kelompok mengatur sendiri regunya. Tulis titik dipisah koma atau rentang, mis. RB.1-RB.6.</p>' +
+      '<table class="trA-tabel trA-kel"><thead><tr><th>Nama kelompok</th><th>Jenis</th><th>Ketua</th><th>Titik</th><th>Target</th><th></th></tr></thead><tbody>' +
+      d.kelompok.map((k, i) => '<tr><td><input data-k="' + i + '" data-f="nama" value="' + esc(k.nama) + '"></td>' +
+        '<td><select data-k="' + i + '" data-f="jenis">' + ['KTH', 'LMDH', 'Lainnya'].map(j => '<option' + (k.jenis === j ? ' selected' : '') + '>' + j + '</option>').join('') + '</select></td>' +
+        '<td><input data-k="' + i + '" data-f="ketua" value="' + esc(k.ketua || '') + '"></td>' +
+        '<td><input data-k="' + i + '" data-f="titik" value="' + esc((k.titik || []).join(', ')) + '"></td>' +
+        '<td><input data-k="' + i + '" data-f="target" type="number" min="0" value="' + esc(k.target || (k.titik || []).length) + '" style="width:70px"></td>' +
+        '<td><button class="tombol hantu kecil" data-hapus="' + i + '">Hapus</button></td></tr>').join('') + '</tbody></table>' +
+      '<div class="trA-baris"><button class="tombol hantu" id="trATambahKel">Tambah kelompok</button>' +
+      (d.kelompok.length && semua.length ? '<button class="tombol hantu" id="trABagi">Bagi rata titik ke kelompok</button>' : '') + '</div>' +
+      (lepas.length ? '<div class="trA-peringatan">' + lepas.length + ' titik belum punya kelompok: ' + esc(lepas.slice(0, 20).join(', ')) + (lepas.length > 20 ? '…' : '') + '</div>' : '') +
+      (ganda.length ? '<div class="trA-peringatan">Titik di dua kelompok: ' + esc(ganda.join(', ')) + '</div>' : '') +
+      (d.kelompok.length && !lepas.length && !ganda.length ? '<p class="kecil trA-ok">Setiap titik punya tepat satu kelompok.</p>' : '');
+    simpanForm = () => {
+      w.querySelectorAll('[data-k]').forEach(e => {
+        const k = d.kelompok[+e.dataset.k], f = e.dataset.f;
+        if (f === 'titik') k.titik = uraiTitik(e.value, semua);
+        else if (f === 'target') k.target = +e.value || 0;
+        else k[f] = e.value.trim();
+      });
+    };
+    w.querySelectorAll('[data-k]').forEach(e => e.onchange = () => { simpanForm(); gambarSetup(); });
+    w.querySelectorAll('[data-hapus]').forEach(b => b.onclick = () => { simpanForm(); d.kelompok.splice(+b.dataset.hapus, 1); gambarSetup(); });
+    $('trATambahKel').onclick = () => { simpanForm(); d.kelompok.push({ id: 'K' + Date.now().toString(36).toUpperCase(), nama: 'Kelompok ' + (d.kelompok.length + 1), jenis: 'KTH', ketua: '', titik: [], target: 0 }); gambarSetup(); };
+    if ($('trABagi')) $('trABagi').onclick = () => {
+      simpanForm();
+      const n = d.kelompok.length, per = Math.ceil(semua.length / n);
+      d.kelompok.forEach((k, i) => { k.titik = semua.slice(i * per, (i + 1) * per); k.target = k.titik.length; });
+      gambarSetup();
+    };
+  }
+  // "RB.1-RB.6, RB.9" -> daftar PAL yang ada di rencana
+  function uraiTitik(teks, semua) {
+    const hasil = [];
+    String(teks || '').split(/[,;\n]+/).map(s => s.trim()).filter(Boolean).forEach(bag => {
+      const m = bag.split(/\s*-\s*/);
+      if (m.length === 2 && semua.includes(m[0]) && semua.includes(m[1])) {
+        const a = semua.indexOf(m[0]), b = semua.indexOf(m[1]);
+        semua.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(p => hasil.push(p));
+      } else if (semua.includes(bag)) hasil.push(bag);
+    });
+    return [...new Set(hasil)];
+  }
+
+  function langkah4(d, w) {
+    w.innerHTML = '<h3>Aturan lapangan</h3>' +
+      '<p>Titik dianggap dikerjakan bila punya foto geotag. Koordinat diukur terpisah dengan GNSS.</p>' +
+      '<label class="trA-label">Buffer zona</label><div class="trA-seg">' + [10, 15, 20].map(b =>
+        '<button data-b="' + b + '" class="' + (+d.buffer_m === b ? 'pilih' : '') + '">' + b + ' m</button>').join('') + '</div>' +
+      '<p class="kecil">Keterangan wajib bila foto berjarak dari ' + (2 * d.buffer_m) + ' m (2× buffer). Nilai akhir buffer menunggu hasil uji lapangan.</p>' +
+      '<label class="trA-label">Kode peringatan aktif</label>' +
+      Object.keys(KODE).map(k => '<label class="trA-cek"><input type="checkbox" data-kode="' + k + '"' + (d.kodeAktif.includes(k) ? ' checked' : '') + '> ' + k + ' · ' + KODE[k] + '</label>').join('') +
+      '<p class="kecil">P05 (jam HP), P06 (lokasi tiruan), P07 (foto ganda) selalu dicatat dan hanya tampil di sini.</p>' +
+      '<label class="trA-label">Alasan baku "tidak bisa difoto"</label><p class="kecil">' + esc(d.alasan.join(' · ')) + '</p>';
+    w.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { d.buffer_m = +b.dataset.b; gambarSetup(); });
+    simpanForm = () => { d.kodeAktif = [...w.querySelectorAll('[data-kode]')].filter(c => c.checked).map(c => c.dataset.kode); };
+  }
+
+  function langkah5(d, w) {
+    const masalah = [];
+    if (!d.project.nama) masalah.push('Nama project kosong (langkah 1).');
+    if (!d.titik.length) masalah.push('Belum ada titik (langkah 2).');
+    if (d.kelompok.length) {
+      const dipakai = new Set(d.kelompok.flatMap(k => k.titik || []));
+      if (d.titik.some(t => !dipakai.has(t.pal))) masalah.push('Ada titik tanpa kelompok (langkah 3).');
+    }
+    const r = A.rencana;
+    w.innerHTML = '<h3>Terbitkan ke kelompok</h3>' +
+      '<table class="trA-ringkas"><tr><td>Project</td><td>' + esc(d.project.nama || '-') + '</td></tr><tr><td>Titik</td><td>' + d.titik.length + '</td></tr>' +
+      '<tr><td>Kelompok</td><td>' + (d.kelompok.map(k => esc(k.nama) + ' (' + (k.titik || []).length + ')').join(', ') || 'tanpa kelompok, semua titik untuk semua HP') + '</td></tr>' +
+      '<tr><td>Buffer</td><td>' + d.buffer_m + ' m</td></tr><tr><td>Versi</td><td>' + (r ? 'baru (sebelumnya ' + esc(tgl(r.versi)) + ')' : 'pertama') + '</td></tr></table>' +
+      (masalah.length ? '<div class="trA-peringatan">' + masalah.map(esc).join('<br>') + '</div>' : '') +
+      (r && r.terkunci ? '<div class="trA-peringatan">Rencana sedang dikunci untuk BA. Buka kunci dulu di Pemantauan.</div>' : '') +
+      '<button class="tombol utama" id="trATerbit"' + (masalah.length || (r && r.terkunci) ? ' disabled' : '') + '>Terbitkan rencana</button>' +
+      '<div id="trAUndangan">' + undanganKelompok(r) + '</div>';
+    $('trATerbit').onclick = terbitkan;
+    pasangUndangan();
+    simpanForm = () => {};
+  }
+
+  async function terbitkan() {
+    const d = A.draf, r = A.rencana;
+    const versi = Date.now();
+    const riwayat = ((r && r.riwayat) || []).concat([{ versi, ts: versi, oleh: oleh(), titik: d.titik.length, kelompok: d.kelompok.length, buffer: d.buffer_m }]);
+    const baru = Object.assign({}, d, { v: 1, versi, terbit: versi, oleh: oleh(), riwayat, terkunci: null });
+    C().status('Menerbitkan rencana ke MEGA…');
+    try {
+      await tulis('_tr_rencana.json', baru);
+      A.rencana = baru; A.draf = null;
+      C().status('Rencana terbit (' + baru.titik.length + ' titik). HP petugas mengambilnya saat sinkron.');
+      A.mode = 'setup'; A.langkah = 5; drafAwal(); A.langkah = 5; gambar();
+    } catch (e) { C().status('Gagal menerbitkan: ' + (e.message || e), true); }
+  }
+
+  // Tautan per kelompok = tautan undangan room (dibuat di HP Host) + &kelompok=<id>.
+  function undanganKelompok(r) {
+    if (!r || !(r.kelompok || []).length) return r ? '<p class="kecil">Semua petugas memakai undangan room yang sama.</p>' : '';
+    return '<h4>Undangan per kelompok</h4><p class="kecil">Tempel tautan undangan room dari HP Host (menu Room, Bagikan undangan). Tautan tiap kelompok membawa nama kelompoknya, jadi HP petugas langsung masuk ke kelompok itu.</p>' +
+      '<input id="trALinkRoom" placeholder="https://dkpoint.pages.dev/?undangan=…" value="' + esc(sessionStorage.getItem('trA_link') || '') + '">' +
+      '<div id="trALinkKel"></div>';
+  }
+  function pasangUndangan() {
+    const inp = $('trALinkRoom'); if (!inp) return;
+    const isi = () => {
+      const dasar = inp.value.trim(); sessionStorage.setItem('trA_link', dasar);
+      const box = $('trALinkKel');
+      if (!/undangan=/.test(dasar)) { box.innerHTML = ''; return; }
+      box.innerHTML = A.rencana.kelompok.map(k => {
+        const link = dasar + (dasar.includes('?') ? '&' : '?') + 'kelompok=' + encodeURIComponent(k.id);
+        const wa = 'https://wa.me/?text=' + encodeURIComponent('Undangan Titik Rencana ' + (A.rencana.project.nama || '') + ' untuk ' + k.nama + ': ' + link);
+        return '<div class="trA-undangan"><b>' + esc(k.nama) + '</b><code>' + esc(link) + '</code><button class="tombol hantu kecil" data-salin="' + esc(link) + '">Salin tautan</button>' +
+          '<a class="tombol hantu kecil" target="_blank" rel="noopener" href="' + esc(wa) + '">Kirim lewat WhatsApp</a></div>';
+      }).join('');
+      box.querySelectorAll('[data-salin]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.salin); C().status('Tautan disalin'); } catch (e) {} });
+    };
+    inp.oninput = isi; isi();
+  }
+
+  /* =================== PEMANTAUAN =================== */
+  function statusTitik(pal) {
+    const st = L.statusTitik(A.gabungan, pal), d = L.keputusanAktif(A.keputusan, A.gabungan, pal);
+    const foto = (A.gabungan.kunjungan[pal] || {}).foto || [];
+    const kodeAdmin = [];
+    foto.forEach(f => { if (f.mock) kodeAdmin.push('P06'); });
+    return Object.assign(st, { keputusan: d, foto, kodeAdmin: [...new Set(kodeAdmin)] });
+  }
+  const kelOf = pal => (A.rencana.kelompok || []).find(k => (k.titik || []).includes(pal));
+  function lolos(t) {
+    const s = statusTitik(t.pal);
+    switch (A.saring) {
+      case 'belum': return s.status === 'belum';
+      case 'terfoto': return s.status === 'terfoto';
+      case 'alasan': return s.status === 'beralasan';
+      case 'kode': return s.kode.length > 0;
+      case 'ulang': return s.keputusan && s.keputusan.status === 'minta_ulang';
+      default: return true;
+    }
+  }
+
+  function gambarPantau() {
+    const r = A.rencana, box = $('trAIsi');
+    const s = { total: r.titik.length, terfoto: 0, belum: 0, alasan: 0, kode: 0 };
+    r.titik.forEach(t => { const x = statusTitik(t.pal); if (x.status === 'terfoto') s.terfoto++; else if (x.status === 'beralasan') s.alasan++; else s.belum++; if (x.kode.length) s.kode++; });
+    const kel = L.ringkasKelompok(r, A.gabungan, A.hp);
+    const tanpaSinkron = kel.filter(k => !k.sinkronTerakhir);
+    box.innerHTML =
+      (r.terkunci ? '<div class="trA-kunci">Dikunci untuk BA ' + esc(tgl(r.terkunci.ts)) + ' oleh ' + esc(r.terkunci.oleh) + (r.terkunci.catatan ? ' · Catatan: ' + esc(r.terkunci.catatan) : '') +
+        ' <button class="tombol hantu kecil" id="trABukaKunci">Buka kunci</button></div>' : '') +
+      '<div class="trA-aturan">Penilaian: foto geotag · Buffer zona ' + r.buffer_m + ' m · Koordinat dari GNSS terpisah · Data masuk saat sinkron HP</div>' +
+      '<div class="trA-stat">' + [['Titik rencana', s.total], ['Terfoto', s.terfoto], ['Belum', s.belum], ['Dengan alasan', s.alasan], ['Ada kode', s.kode]].map(x => '<div><b>' + x[1] + '</b><span>' + x[0] + '</span></div>').join('') + '</div>' +
+      '<div class="trA-dua2"><div>' +
+        '<div class="trA-baris"><div class="trA-seg">' + ['peta', 'tabel'].map(v => '<button data-t="' + v + '" class="' + (A.tampil === v ? 'pilih' : '') + '">' + (v === 'peta' ? 'Peta' : 'Tabel') + '</button>').join('') + '</div>' +
+        '<div class="trA-saring">' + [['semua', 'Semua'], ['belum', 'Belum'], ['terfoto', 'Terfoto'], ['alasan', 'Alasan'], ['kode', 'Ada kode'], ['ulang', 'Foto ulang']].map(x =>
+          '<button data-s="' + x[0] + '" class="' + (A.saring === x[0] ? 'pilih' : '') + '">' + x[1] + '</button>').join('') + '</div></div>' +
+        '<div id="trATampil"></div></div>' +
+        '<div><div id="trADetail" class="trA-kartu"><p class="kecil">Klik titik di peta atau baris tabel untuk melihat foto, kode, dan memberi keputusan.</p></div>' +
+        '<div class="trA-kartu"><h3>Target per kelompok</h3>' + (kel.length ? kel.map((k, i) => {
+          const pct = k.target ? Math.min(100, Math.round(k.selesai * 100 / k.target)) : 0;
+          return '<div class="trA-kel"><div><b><i style="background:' + WARNA_KEL[i % WARNA_KEL.length] + '"></i>' + esc(k.nama) + '</b><span>' + k.selesai + '/' + k.target + '</span></div>' +
+            '<div class="trA-bar"><i style="width:' + pct + '%"></i></div><small>' + (k.sinkronTerakhir ? 'Sinkron terakhir ' + esc(tgl(k.sinkronTerakhir)) : 'Belum sinkron') +
+            (k.hp.length ? ' · ' + k.hp.map(h => esc(h.nama)).join(', ') : '') + (k.beralasan ? ' · ' + k.beralasan + ' beralasan' : '') + '</small></div>';
+        }).join('') : '<p class="kecil">Tanpa kelompok.</p>') + '</div>' +
+        '<div class="trA-kartu"><h3>Berita acara</h3>' +
+          (r.terkunci ? '' : '<button class="tombol utama" id="trAKunci">Kunci untuk BA</button>') +
+          (tanpaSinkron.length && !r.terkunci ? '<p class="kecil">Belum sinkron: ' + esc(tanpaSinkron.map(k => k.nama).join(', ')) + '. Mengunci butuh catatan.</p>' : '') +
+          '<div class="trA-baris"><button class="tombol hantu" id="trARekap">Rekap BA (cetak)</button><button class="tombol hantu" id="trACsv">Ekspor tabel (CSV)</button><button class="tombol hantu" id="trAMuat">Muat ulang</button></div></div>' +
+      '</div></div>';
+    box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { A.tampil = b.dataset.t; gambarPantau(); });
+    box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { A.saring = b.dataset.s; gambarPantau(); });
+    if ($('trAKunci')) $('trAKunci').onclick = () => kunci(tanpaSinkron);
+    if ($('trABukaKunci')) $('trABukaKunci').onclick = bukaKunci;
+    $('trARekap').onclick = rekap;
+    $('trACsv').onclick = eksporCsv;
+    $('trAMuat').onclick = muat;
+    gambarTampil();
+    if (A.pilih) detail(A.pilih);
+  }
+
+  function gambarTampil() {
+    const w = $('trATampil'), daftar = A.rencana.titik.filter(lolos);
+    if (A.tampil === 'tabel') {
+      w.innerHTML = '<div class="trA-gulir"><table class="trA-tabel"><thead><tr><th>PAL</th><th>Kelompok</th><th>Status</th><th>Kode</th><th>Jarak foto</th><th>Foto</th><th>Oleh</th><th>Keputusan</th></tr></thead><tbody>' +
+        daftar.map(t => {
+          const s = statusTitik(t.pal), k = kelOf(t.pal), f0 = s.foto.find(f => f.id === s.fotoUtama);
+          return '<tr data-pal="' + esc(t.pal) + '" class="' + (A.pilih === t.pal ? 'pilih' : '') + '"><td><b>' + esc(t.pal) + '</b></td><td>' + esc(k ? k.nama : '-') + '</td><td>' + chip(s) + '</td>' +
+            '<td>' + esc(s.kode.concat(s.kodeAdmin).join(', ') || '-') + '</td><td>' + (f0 && f0.jarak != null ? Math.round(f0.jarak) + ' m' : '-') + '</td><td>' + s.jmlFoto + '</td>' +
+            '<td>' + esc([...new Set(s.foto.map(f => f.oleh))].join(', ') || s.alasan && (A.gabungan.kunjungan[t.pal] || {}).alasanOleh || '-') + '</td><td>' + esc(teksKeputusan(s.keputusan)) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+      w.querySelectorAll('[data-pal]').forEach(tr => tr.onclick = () => { A.pilih = tr.dataset.pal; gambarTampil(); detail(A.pilih); });
+      return;
+    }
+    const jejak = A.jejak ? (A.rencana.kelompok || []).map((k, i) => ({ warna: WARNA_KEL[i % WARNA_KEL.length], garis: A.hp.filter(h => h.kelompok === k.id).map(h => h.jejak || []) })) : [];
+    w.innerHTML = petaSvg(A.rencana.titik, { buffer: A.rencana.buffer_m, status: statusTitik, jejak, pilih: A.pilih, tampil: new Set(daftar.map(t => t.pal)), klik: true }) +
+      '<div class="trA-legenda"><span class="ok">Terfoto</span><span class="kode">Ada kode</span><span class="alasan">Beralasan</span><span class="belum">Belum</span><span class="ulang">Foto ulang diminta</span>' +
+      '<label><input type="checkbox" id="trAJejak"' + (A.jejak ? ' checked' : '') + '> Jejak kelompok (sinkron terakhir)</label></div>';
+    $('trAJejak').onchange = e => { A.jejak = e.target.checked; gambarTampil(); };
+    w.querySelectorAll('[data-pal]').forEach(b => b.onclick = () => { A.pilih = b.dataset.pal; gambarTampil(); detail(A.pilih); });
+  }
+  function chip(s) {
+    if (s.keputusan && s.keputusan.status === 'minta_ulang') return '<span class="trA-chip ulang">Foto ulang diminta</span>';
+    if (s.status === 'terfoto') return '<span class="trA-chip ' + (s.kode.length ? 'kode' : 'ok') + '">Terfoto</span>';
+    if (s.status === 'beralasan') return '<span class="trA-chip alasan">Alasan</span>';
+    return '<span class="trA-chip belum">Belum</span>';
+  }
+  const teksKeputusan = d => !d ? '-' : d.status === 'minta_ulang' ? 'Foto ulang diminta' + (d.tenggat ? ' (tenggat ' + d.tenggat + ')' : '') : d.status === 'diterima' ? 'Alasan diterima' : 'Ditandai wajar';
+  function warnaStatus(s) {
+    if (s.keputusan && s.keputusan.status === 'minta_ulang') return '#DC2626';
+    if (s.status === 'terfoto') return s.kode.length ? '#D97706' : '#16A34A';
+    return s.status === 'beralasan' ? '#0A84FF' : '#8794A8';
+  }
+
+  // Peta skema SVG: titik + lingkaran zona + foto di luar zona + jejak. Dipakai Setup dan Pemantauan.
+  function petaSvg(titik, o) {
+    const W = 640, H = 440;
+    if (!titik.length) return '';
+    const semua = titik.map(t => [t.lon, t.lat]);
+    (o.jejak || []).forEach(k => k.garis.forEach(g => g.forEach(j => semua.push([j[2], j[1]]))));
+    const xs = semua.map(a => a[0]), ys = semua.map(a => a[1]);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const mx = 111320 * Math.cos(cy * Math.PI / 180), my = 110574, ruang = 2 * (o.buffer || 15) + 20;
+    const sk = Math.min(W / ((Math.max(...xs) - Math.min(...xs)) * mx + 2 * ruang), H / ((Math.max(...ys) - Math.min(...ys)) * my + 2 * ruang));
+    const xy = (lon, lat) => [W / 2 + (lon - cx) * mx * sk, H / 2 - (lat - cy) * my * sk];
+    const rz = Math.max(5, (o.buffer || 15) * sk);
+    let s = '<svg class="trA-peta" viewBox="0 0 ' + W + ' ' + H + '">';
+    (o.jejak || []).forEach(k => k.garis.forEach(g => { if (g.length > 1) s += '<polyline fill="none" stroke="' + k.warna + '" stroke-width="2" stroke-dasharray="6 4" opacity=".75" points="' + g.map(j => xy(j[2], j[1]).map(v => v.toFixed(1)).join(',')).join(' ') + '"/>'; }));
+    titik.forEach(t => {
+      const [x, y] = xy(t.lon, t.lat);
+      const st = o.status ? o.status(t.pal) : null;
+      const warna = st ? warnaStatus(st) : (o.dekat && o.dekat.has(t.pal) ? '#D97706' : '#0A84FF');
+      const redup = o.tampil && !o.tampil.has(t.pal) ? ' opacity=".25"' : '';
+      if (st) st.foto.forEach(f => {
+        if (f.lat == null || !f.kode || !(f.kode.includes('P01') || f.kode.includes('P04'))) return;
+        const [fx, fy] = xy(f.lon, f.lat);
+        s += '<line x1="' + x.toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + fx.toFixed(1) + '" y2="' + fy.toFixed(1) + '" stroke="#D97706" stroke-dasharray="3 3"' + redup + '/><circle cx="' + fx.toFixed(1) + '" cy="' + fy.toFixed(1) + '" r="3.5" fill="#D97706"' + redup + '/>';
+      });
+      s += '<g' + redup + '><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + rz.toFixed(1) + '" fill="' + warna + '1f" stroke="' + warna + '" stroke-width="' + (o.pilih === t.pal ? 3 : 1.3) + '"' + (st && st.status === 'belum' ? ' stroke-dasharray="4 3"' : '') + '/>' +
+        '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3" fill="' + warna + '"/><text x="' + (x + 6).toFixed(1) + '" y="' + (y - 6).toFixed(1) + '" font-size="11" fill="#0B1F36">' + esc(t.pal) + '</text>' +
+        (o.klik ? '<circle data-pal="' + esc(t.pal) + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + Math.max(12, rz).toFixed(1) + '" fill="transparent" style="cursor:pointer"><title>' + esc(t.pal) + '</title></circle>' : '') + '</g>';
+    });
+    return s + '</svg>';
+  }
+
+  function cariFotoBaris(f) {
+    const rows = (C().rows || []).filter(r => r.room === C().roomDipilih() && r.ts && Math.abs(r.ts - f.waktu) < 3000);
+    return rows[0] || null;
+  }
+
+  function detail(pal) {
+    const w = $('trADetail'); if (!w) return;
+    const t = A.rencana.titik.find(x => x.pal === pal); if (!t) return;
+    const s = statusTitik(pal), k = kelOf(pal), kj = A.gabungan.kunjungan[pal] || {};
+    const d = A.keputusan.titik[pal];
+    const foto = s.foto.slice().sort((a, b) => a.waktu - b.waktu).map(f => {
+      const r = cariFotoBaris(f);
+      return '<div class="trA-foto">' + (r && r.th ? '<img src="' + esc(r.th) + '" alt="">' : '<span class="trA-tanpa">foto</span>') +
+        '<div><b>' + esc(tgl(f.waktu)) + '</b><small>' + esc(f.oleh) + (f.jarak != null ? ' · ' + Math.round(f.jarak) + ' m dari titik' : '') + (f.akurasi != null ? ' · GPS ±' + Math.round(f.akurasi) + ' m' : '') + '</small>' +
+        ((f.kode || []).length ? '<small>' + f.kode.map(c => esc(c + ' ' + (KODE[c] || ''))).join(' · ') + '</small>' : '') +
+        (f.mock ? '<small class="trA-merah">P06 lokasi tiruan terdeteksi</small>' : '') +
+        (f.dipindah ? '<small>Dipindah dari ' + esc(f.dipindah) + '</small>' : '') + (f.ket ? '<small>Keterangan: ' + esc(f.ket) + '</small>' : '') + '</div></div>';
+    }).join('');
+    const kunci = !!A.rencana.terkunci;
+    w.innerHTML = '<h3>' + esc(pal) + ' ' + chip(s) + '</h3><p class="kecil">' + esc(t.ket || '') + ' · ' + esc(k ? k.nama : 'tanpa kelompok') + '</p>' +
+      (kj.alasan ? '<p><b>Alasan:</b> ' + esc(kj.alasan) + (kj.alasanKet ? ' (' + esc(kj.alasanKet) + ')' : '') + ' · ' + esc(kj.alasanOleh || '') + '</p>' : '') +
+      (foto || '<p class="kecil">Belum ada foto.</p>') +
+      (d ? '<p class="kecil">Keputusan: ' + esc(teksKeputusan(d)) + (d.catatan ? ' · ' + esc(d.catatan) : '') + ' · ' + esc(tgl(d.ts)) + '</p>' : '') +
+      (kunci ? '' : '<div class="trA-baris">' +
+        (kj.alasan ? '<button class="tombol hantu" data-kp="diterima">Terima alasan</button>' : '') +
+        '<button class="tombol hantu" data-kp="minta_ulang">Minta foto ulang</button>' +
+        (s.kode.length ? '<button class="tombol hantu" data-kp="wajar">Tandai wajar</button>' : '') +
+        (d ? '<button class="tombol hantu" data-kp="hapus">Hapus keputusan</button>' : '') + '</div>') +
+      ((d && d.riwayat && d.riwayat.length) ? '<details><summary class="kecil">Riwayat keputusan</summary>' + d.riwayat.map(x => '<p class="kecil">' + esc(tgl(x.ts)) + ' · ' + esc(teksKeputusan(x)) + (x.catatan ? ' · ' + esc(x.catatan) : '') + '</p>').join('') + '</details>' : '');
+    w.querySelectorAll('[data-kp]').forEach(b => b.onclick = () => putuskan(pal, b.dataset.kp));
+  }
+
+  async function putuskan(pal, status) {
+    let catatan = '', tenggat = '';
+    if (status === 'minta_ulang') {
+      catatan = prompt('Alasan meminta foto ulang ' + pal + ' (dikirim ke semua HP kelompok):', '');
+      if (catatan === null) return;
+      tenggat = prompt('Tenggat (YYYY-MM-DD, boleh kosong):', '') || '';
+    } else if (status !== 'hapus') {
+      catatan = prompt('Catatan (boleh kosong):', '');
+      if (catatan === null) return;
+    }
+    const kp = A.keputusan, lama = kp.titik[pal];
+    const riwayat = ((lama && lama.riwayat) || []).concat(lama ? [{ status: lama.status, catatan: lama.catatan, ts: lama.ts, oleh: lama.oleh, tenggat: lama.tenggat }] : []);
+    if (status === 'hapus') { kp.titik[pal] = undefined; delete kp.titik[pal]; }
+    else kp.titik[pal] = { status, catatan: (catatan || '').trim(), tenggat: tenggat.trim(), oleh: oleh(), ts: Date.now(), riwayat };
+    kp.diubah = Date.now();
+    C().status('Menyimpan keputusan…');
+    try { await tulis('_tr_keputusan.json', kp); C().status('Keputusan ' + pal + ' tersimpan. HP menerimanya saat sinkron.'); gambarPantau(); }
+    catch (e) { C().status('Gagal menyimpan keputusan: ' + (e.message || e), true); }
+  }
+
+  async function kunci(tanpaSinkron) {
+    let catatan = '';
+    if (tanpaSinkron.length) {
+      catatan = prompt('Kelompok belum sinkron: ' + tanpaSinkron.map(k => k.nama).join(', ') + '.\nCatatan ini ikut tercetak di BA. Tulis catatan untuk tetap mengunci:', '');
+      if (!catatan || !catatan.trim()) { C().status('Kunci dibatalkan: catatan wajib bila ada kelompok belum sinkron.', true); return; }
+    } else if (!confirm('Kunci rencana untuk BA? HP tidak bisa menambah foto titik setelah sinkron.')) return;
+    const r = Object.assign({}, A.rencana, { terkunci: { ts: Date.now(), oleh: oleh(), catatan: (catatan || '').trim() } });
+    try { await tulis('_tr_rencana.json', r); A.rencana = r; C().status('Rencana dikunci untuk BA.'); gambarPantau(); }
+    catch (e) { C().status('Gagal mengunci: ' + (e.message || e), true); }
+  }
+  async function bukaKunci() {
+    if (!confirm('Buka kunci BA? Petugas bisa menambah foto lagi.')) return;
+    const r = Object.assign({}, A.rencana, { terkunci: null });
+    try { await tulis('_tr_rencana.json', r); A.rencana = r; C().status('Kunci dibuka.'); gambarPantau(); }
+    catch (e) { C().status('Gagal membuka kunci: ' + (e.message || e), true); }
+  }
+
+  function barisEkspor() {
+    return A.rencana.titik.map(t => {
+      const s = statusTitik(t.pal), k = kelOf(t.pal), kj = A.gabungan.kunjungan[t.pal] || {}, f0 = s.foto.find(f => f.id === s.fotoUtama);
+      return { PAL: t.pal, Kelompok: k ? k.nama : '', Status: s.status === 'terfoto' ? 'Terfoto' : s.status === 'beralasan' ? 'Beralasan' : 'Belum',
+        Kode: s.kode.concat(s.kodeAdmin).join(' '), Jarak_m: f0 && f0.jarak != null ? Math.round(f0.jarak) : '', Akurasi_m: f0 && f0.akurasi != null ? Math.round(f0.akurasi) : '',
+        Jumlah_foto: s.jmlFoto, Waktu_foto: f0 ? tgl(f0.waktu) : '', Oleh: [...new Set(s.foto.map(f => f.oleh))].join(' / '),
+        Alasan: kj.alasan ? kj.alasan + (kj.alasanKet ? ': ' + kj.alasanKet : '') : '', Keterangan: f0 && f0.ket ? f0.ket : '', Keputusan: s.keputusan ? teksKeputusan(s.keputusan) : '' };
+    });
+  }
+  function eksporCsv() {
+    const b = barisEkspor(), kol = Object.keys(b[0] || { PAL: '' });
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const teks = '\uFEFF' + kol.join(';') + '\n' + b.map(r => kol.map(k => q(r[k])).join(';')).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([teks], { type: 'text/csv' }));
+    a.download = 'titik-rencana_' + C().roomDipilih() + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  function rekap() {
+    const r = A.rencana, kel = L.ringkasKelompok(r, A.gabungan, A.hp), b = barisEkspor();
+    const kelompokan = (r.kelompok && r.kelompok.length ? r.kelompok : [{ id: '', nama: 'Semua titik' }]).map(k => ({ k, baris: b.filter(x => !k.id || x.Kelompok === k.nama) }));
+    const versiApp = [...new Set(A.hp.map(h => h.versiApp).filter(Boolean))].join(', ') || '-';
+    const html = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Rekap BA ' + esc(r.project.nama) + '</title><style>' +
+      'body{font:12px/1.45 system-ui,Arial,sans-serif;color:#111;margin:24px}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 6px}' +
+      'table{border-collapse:collapse;width:100%;margin-bottom:8px}th,td{border:1px solid #999;padding:3px 5px;text-align:left;vertical-align:top}th{background:#eee}' +
+      '.meta td{border:0;padding:1px 8px 1px 0}.kecil{color:#555;font-size:11px}@media print{button{display:none}}</style></head><body>' +
+      '<button onclick="print()">Cetak / simpan PDF</button>' +
+      '<h1>Rekap Titik Rencana</h1><table class="meta"><tr><td>Project</td><td>' + esc(r.project.nama) + '</td></tr><tr><td>Surat tugas</td><td>' + esc(r.project.surat || '-') + '</td></tr>' +
+      '<tr><td>Lokasi</td><td>' + esc(r.project.lokasi || '-') + '</td></tr><tr><td>Room</td><td>' + esc(C().roomDipilih()) + '</td></tr>' +
+      '<tr><td>Versi rencana</td><td>' + esc(tgl(r.versi)) + '</td></tr><tr><td>Buffer zona</td><td>' + r.buffer_m + ' m (keterangan wajib dari ' + 2 * r.buffer_m + ' m)</td></tr>' +
+      '<tr><td>Versi aplikasi HP</td><td>' + esc(versiApp) + '</td></tr>' +
+      '<tr><td>Status kunci</td><td>' + (r.terkunci ? 'Dikunci ' + esc(tgl(r.terkunci.ts)) + ' oleh ' + esc(r.terkunci.oleh) + (r.terkunci.catatan ? '. Catatan: ' + esc(r.terkunci.catatan) : '') : 'Belum dikunci') + '</td></tr>' +
+      '<tr><td>Dicetak</td><td>' + esc(tgl(Date.now())) + '</td></tr></table>' +
+      '<h2>Ringkasan per kelompok</h2><table><tr><th>Kelompok</th><th>Target</th><th>Terfoto</th><th>Beralasan</th><th>Ada kode</th><th>Sinkron terakhir</th></tr>' +
+      (kel.length ? kel.map(k => '<tr><td>' + esc(k.nama) + '</td><td>' + k.target + '</td><td>' + k.selesai + '</td><td>' + k.beralasan + '</td><td>' + k.berkode + '</td><td>' + esc(k.sinkronTerakhir ? tgl(k.sinkronTerakhir) : 'Belum sinkron') + '</td></tr>').join('') :
+        '<tr><td>Semua</td><td>' + b.length + '</td><td>' + b.filter(x => x.Status === 'Terfoto').length + '</td><td>' + b.filter(x => x.Status === 'Beralasan').length + '</td><td>' + b.filter(x => x.Kode).length + '</td><td>-</td></tr>') + '</table>' +
+      kelompokan.map(g => '<h2>' + esc(g.k.nama) + '</h2><table><tr><th>PAL</th><th>Status</th><th>Kode</th><th>Jarak</th><th>Foto</th><th>Waktu</th><th>Oleh</th><th>Alasan / keterangan</th><th>Keputusan admin</th></tr>' +
+        g.baris.map(x => '<tr><td>' + esc(x.PAL) + '</td><td>' + esc(x.Status) + '</td><td>' + esc(x.Kode || '-') + '</td><td>' + esc(x.Jarak_m !== '' ? x.Jarak_m + ' m' : '-') + '</td><td>' + x.Jumlah_foto + '</td><td>' + esc(x.Waktu_foto || '-') + '</td><td>' + esc(x.Oleh || '-') + '</td><td>' + esc([x.Alasan, x.Keterangan].filter(Boolean).join('; ') || '-') + '</td><td>' + esc(x.Keputusan || '-') + '</td></tr>').join('') + '</table>').join('') +
+      '<h2>Legenda kode</h2><p class="kecil">P01 foto di luar zona ' + r.buffer_m + ' m · P02 akurasi GPS lebih besar dari buffer · P03 foto tanpa geotag · P04 foto lebih dekat ke titik lain · P06 lokasi tiruan terdeteksi (hanya admin). Kode tidak membatalkan centang; titik dihitung selesai bila punya foto geotag. Koordinat titik diukur terpisah dengan GNSS.</p>' +
+      '</body></html>';
+    const w = window.open('', '_blank');
+    if (!w) { C().status('Jendela rekap diblokir browser. Izinkan pop-up.', true); return; }
+    w.document.open(); w.document.write(html); w.document.close();
+  }
+
+  /* ---------- demo (spacedkpoint?demo) ---------- */
+  function isiDemo() {
+    const lat0 = -7.85, lon0 = 110.42, M = 111194.93;
+    const titik = Array.from({ length: 10 }, (_, i) => ({ pal: 'RB.' + (i + 1), lat: lat0 + (i % 5) * 120 / M, lon: lon0 + Math.floor(i / 5) * 160 / M, ket: i % 3 ? 'Patok batas' : 'Belokan' }));
+    titik[6].lat = titik[5].lat + 22 / M; titik[6].lon = titik[5].lon;
+    const versi = Date.now() - 3 * 864e5;
+    A.demo.set('_tr_rencana.json', JSON.stringify({ v: 1, versi, terbit: versi, oleh: 'demo', project: { nama: 'Rekonstruksi batas Blok A', surat: 'ST.12/BPKH/2026', lokasi: 'Desa Contoh', zonaUtm: 49 },
+      buffer_m: 15, kodeAktif: ['P01', 'P02', 'P03', 'P04'], alasan: ALASAN, titik,
+      kelompok: [{ id: 'K1', nama: 'KTH Wana Lestari', jenis: 'KTH', ketua: 'Pak Darto', titik: titik.slice(0, 6).map(t => t.pal), target: 6 },
+        { id: 'K2', nama: 'LMDH Sari Alam', jenis: 'LMDH', ketua: 'Bu Narti', titik: titik.slice(6).map(t => t.pal), target: 4 }], riwayat: [] }));
+    const jejak = titik.slice(0, 4).map((t, i) => [versi + i * 6e5, t.lat - 8 / M, t.lon - 6 / M]);
+    A.demo.set('_tr_progres_DEWI.json', JSON.stringify({ id: 'DEWI', nama: 'Dewi', kelompok: 'K1', tsSync: Date.now() - 36e5, versiApp: '4.26.0', jejak, kunjungan: {
+      'RB.1': { foto: [{ id: 'F1', waktu: versi + 1e5, kode: [], jarak: 4, akurasi: 5 }] },
+      'RB.2': { foto: [{ id: 'F2', waktu: versi + 7e5, kode: ['P01'], jarak: 28, akurasi: 6, lat: titik[1].lat + 28 / M, lon: titik[1].lon }] },
+      'RB.3': { foto: [], alasan: 'Patok hilang', alasanKet: 'tidak ada bekas galian', alasanWaktu: versi + 9e5 },
+      'RB.4': { foto: [{ id: 'F4', waktu: versi + 12e5, kode: [], jarak: 6, akurasi: 4 }] } } }));
+    A.demo.set('_tr_keputusan.json', JSON.stringify({ v: 1, titik: { 'RB.4': { status: 'minta_ulang', catatan: 'Foto buram', tenggat: '2026-12-31', ts: versi + 13e5, oleh: 'demo', riwayat: [] } } }));
+  }
+
+  window.TitikRencanaAdmin = { muat };
+})();

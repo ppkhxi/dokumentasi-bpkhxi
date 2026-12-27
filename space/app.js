@@ -290,6 +290,7 @@
     S.f.room = e.target.value; S.f.petugas = ''; isiPetugas(); render();
     if (typeof petaSiap !== 'undefined' && petaSiap && S.tab === 'peta') muatUlangLapisanPeta();
     if (S.tab === 'ceklist') muatCeklistSpace();
+    if (S.tab === 'titik' && window.TitikRencanaAdmin) window.TitikRencanaAdmin.muat();
   };
   $('fPetugas').onchange = e => { S.f.petugas = e.target.value; render(); };
   $('fCari').oninput = e => { S.f.q = e.target.value.trim().toLowerCase(); render(); };
@@ -310,9 +311,10 @@
     if (S.tab !== b.dataset.v) status('');
     S.tab = b.dataset.v;
     document.querySelectorAll('#tab button').forEach(x => x.classList.toggle('pilih', x === b));
-    ['tabel', 'galeri', 'peta', 'ceklist', 'video'].forEach(v => $('v' + v[0].toUpperCase() + v.slice(1)).hidden = v !== S.tab);
+    ['tabel', 'galeri', 'peta', 'ceklist', 'video', 'titik'].forEach(v => $('v' + v[0].toUpperCase() + v.slice(1)).hidden = v !== S.tab);
     document.body.classList.toggle('mode-studio', S.tab === 'video');
     if (S.tab === 'ceklist') muatCeklistSpace();
+    else if (S.tab === 'titik') { if (window.TitikRencanaAdmin) window.TitikRencanaAdmin.muat(); }
     else { render(); if (S.tab === 'peta' && typeof petaSiap !== 'undefined' && petaSiap) muatUlangLapisanPeta(); }
   });
 
@@ -743,6 +745,7 @@
     get storage() { return S.storage; },
     get master() { return S.master; },
     get demo() { return S.demo; },
+    get rows() { return S.rows; },
     status, unduh, unggahNode, tulisJson, esc, waktu, roomDipilih
   };
 

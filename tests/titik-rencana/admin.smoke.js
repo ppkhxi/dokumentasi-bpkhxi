@@ -1,0 +1,81 @@
+// Uji asap spacedkpoint tab Titik Rencana (mode demo, tanpa MEGA).
+// Jalankan: node tests/titik-rencana/admin.smoke.js  (opsional TANGKAP_DIR=folder untuk tangkapan layar)
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const AKAR = path.join(__dirname, '../../space');
+const srv = http.createServer((q, r) => {
+  const f = path.join(AKAR, decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/, '/index.html'));
+  if (!f.startsWith(AKAR) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
+  const t = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json' }[path.extname(f)] || 'application/octet-stream';
+  r.writeHead(200, { 'Content-Type': t }); fs.createReadStream(f).pipe(r);
+}).listen(8793);
+let gagal = 0;
+const cek = (ok, n) => { console.log((ok ? 'ok   ' : 'GAGAL ') + n); if (!ok) gagal++; };
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 1360, height: 1000 } });
+  const galat = [];
+  p.on('pageerror', e => galat.push(e.message));
+  p.on('dialog', d => d.accept(d.type() === 'prompt' ? (d.message().includes('Tenggat') ? '2026-12-31' : 'Patok kurang jelas') : undefined));
+  const foto = async n => { if (process.env.TANGKAP_DIR) await p.screenshot({ path: path.join(process.env.TANGKAP_DIR, n + '.png'), fullPage: true }); };
+  await p.goto('http://127.0.0.1:8793/index.html?demo');
+  await p.waitForTimeout(1500);
+  await p.evaluate(() => { const s = document.getElementById('fRoom'); if (![...s.options].some(o => o.value === 'PATROLI-A')) s.add(new Option('PATROLI-A', 'PATROLI-A')); s.value = 'PATROLI-A'; s.dispatchEvent(new Event('change')); });
+  await p.click('#tab button[data-v=titik]');
+  await p.waitForTimeout(800);
+  let t = await p.innerText('#vTitik');
+  cek(t.includes('Rekonstruksi batas Blok A') || t.includes('Pemantauan'), 'pemantauan terbuka dengan rencana demo');
+  cek(/10\s*Titik rencana/.test(t.replace(/\n/g, ' ')), 'angka ringkas: 10 titik');
+  cek(t.includes('KTH Wana Lestari') && t.includes('LMDH Sari Alam'), 'target per kelompok tampil');
+  cek(await p.locator('#trATampil svg circle[data-pal]').count() === 10, 'peta: 10 titik bisa diklik');
+  await foto('admin-peta');
+  await p.click('#trATampil circle[data-pal="RB.2"]', { force: true });
+  await p.waitForTimeout(300);
+  t = await p.innerText('#trADetail');
+  cek(t.includes('RB.2') && t.includes('P01') && t.includes('28 m'), 'detail RB.2: kode P01 dan jarak 28 m');
+  await p.click('#trADetail [data-kp=wajar]');
+  await p.waitForTimeout(500);
+  cek((await p.innerText('#trADetail')).includes('Ditandai wajar'), 'keputusan Tandai wajar tersimpan');
+  await p.click('[data-t=tabel]');
+  await p.waitForTimeout(300);
+  cek(await p.locator('#trATampil tbody tr').count() === 10, 'tabel: 10 baris');
+  await p.click('[data-s=ulang]');
+  await p.waitForTimeout(300);
+  cek(await p.locator('#trATampil tbody tr').count() === 1, 'saring Foto ulang: 1 baris (RB.4)');
+  await foto('admin-tabel');
+  // Kunci BA: kelompok LMDH belum sinkron -> catatan wajib (prompt diisi otomatis)
+  await p.click('#trAKunci');
+  await p.waitForTimeout(500);
+  t = await p.innerText('#isiTitik');
+  cek(t.includes('Dikunci untuk BA') && t.includes('Patok kurang jelas'), 'kunci BA dengan catatan untuk kelompok belum sinkron');
+  const [rek] = await Promise.all([p.waitForEvent('popup'), p.click('#trARekap')]);
+  await rek.waitForLoadState();
+  const tr = await rek.innerText('body');
+  cek(tr.includes('Rekap Titik Rencana') && tr.includes('KTH Wana Lestari') && tr.includes('Legenda kode') && tr.includes('Dikunci'), 'rekap BA per kelompok + legenda + status kunci');
+  if (process.env.TANGKAP_DIR) await rek.screenshot({ path: path.join(process.env.TANGKAP_DIR, 'admin-rekap.png'), fullPage: true });
+  await rek.close();
+  // Setup
+  await p.click('[data-m=setup]');
+  await p.waitForTimeout(300);
+  await p.click('[data-l="2"]');
+  await p.waitForTimeout(300);
+  t = await p.innerText('#trALangkah');
+  cek(t.includes('Terlalu dekat') && t.includes('RB.6 dan RB.7'), 'setup: titik terlalu dekat ditandai');
+  await p.setInputFiles('#trAFile', { name: 'rencana.csv', mimeType: 'text/csv', buffer: Buffer.from('PAL;X;Y;Ket\nA1;430000;9130000;satu\nA2;430100;9130000;dua\nA3;430200;9130050;tiga\n') });
+  await p.waitForTimeout(500);
+  cek((await p.innerText('#trALangkah')).includes('A3'), 'impor CSV UTM: 3 titik baru');
+  await foto('admin-setup');
+  await p.click('[data-l="3"]');
+  await p.waitForTimeout(300);
+  cek((await p.innerText('#trALangkah')).includes('Setiap titik punya tepat satu kelompok') === false, 'kelompok lama kehilangan titik -> ada peringatan titik tanpa kelompok');
+  await p.click('#trABagi');
+  await p.waitForTimeout(300);
+  cek((await p.innerText('#trALangkah')).includes('Setiap titik punya tepat satu kelompok'), 'bagi rata: semua titik berkelompok');
+  await p.click('[data-l="5"]');
+  await p.waitForTimeout(300);
+  cek(await p.locator('#trATerbit').isDisabled(), 'terbit dicegah selama dikunci');
+  cek(galat.length === 0, 'tanpa galat JS' + (galat.length ? ': ' + galat.join(' | ') : ''));
+  await b.close(); srv.close();
+  console.log(gagal ? gagal + ' pemeriksaan gagal' : 'semua lulus');
+  process.exit(gagal ? 1 : 0);
+})();
