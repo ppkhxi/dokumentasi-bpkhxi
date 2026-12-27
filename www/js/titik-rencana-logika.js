@@ -78,5 +78,71 @@
     return { titik, galat };
   }
 
-  return { jarak, utmKeWgs, bacaCsvRencana };
+  /* ---------- Pelacak zona (port dari ZonaActivity.kt, branch uji-zona) ---------- */
+  const N_STABIL = 3, MARGIN_KELUAR = 5, LEBIH_DEKAT = 3, JENDELA_MS = 10000;
+
+  function PelacakZona(titik, opsi) {
+    this.titik = (titik || []).filter(t => t && isFinite(t.lat) && isFinite(t.lon));
+    this.buffer = (opsi && opsi.buffer) || 15;
+    this.selesai = new Set();
+    this.reset();
+  }
+  PelacakZona.prototype.reset = function () {
+    this.riwayat = []; this.aktif = null; this.calon = null; this.nMasuk = 0; this.nKeluar = 0; this.nBacaan = 0;
+  };
+  PelacakZona.prototype.aturSelesai = function (set) { this.selesai = new Set(set || []); };
+
+  PelacakZona.prototype._halus = function (f) {
+    if ((f.kecepatan || 0) >= 1) { this.riwayat = [f]; return { lat: f.lat, lon: f.lon, akurasi: f.akurasi }; }
+    this.riwayat.push(f);
+    while (this.riwayat.length && f.waktu - this.riwayat[0].waktu > JENDELA_MS) this.riwayat.shift();
+    if (this.riwayat.length < 2) return { lat: f.lat, lon: f.lon, akurasi: f.akurasi };
+    let sw = 0, sLat = 0, sLon = 0, minAcc = Infinity;
+    this.riwayat.forEach(r => {
+      const a = Math.max(1, r.akurasi || 99), w = 1 / (a * a);
+      sw += w; sLat += r.lat * w; sLon += r.lon * w; minAcc = Math.min(minAcc, a);
+    });
+    return { lat: sLat / sw, lon: sLon / sw, akurasi: Math.max(1 / Math.sqrt(sw), minAcc / 2) };
+  };
+
+  // Titik pilihan di antara yang berjarak <= batas: utamakan yang belum selesai, lalu yang terdekat.
+  PelacakZona.prototype._pilih = function (urut, batas) {
+    const dalam = urut.filter(u => u.jarak <= batas);
+    if (!dalam.length) return null;
+    return dalam.find(u => !this.selesai.has(u.pal)) || dalam[0];
+  };
+
+  PelacakZona.prototype.masukkan = function (f) {
+    this.nBacaan++;
+    const h = this._halus(f), B = this.buffer;
+    const keadaan = { diZona: false, pal: null, jarak: null, menuju: null, halus: h, nBacaan: this.nBacaan, mock: !!f.mock, menstabilkan: 0, akurasi: f.akurasi };
+    if (!this.titik.length) return keadaan;
+    const urut = this.titik.map(t => ({ pal: t.pal, jarak: jarak(h.lat, h.lon, t.lat, t.lon) })).sort((a, b) => a.jarak - b.jarak);
+    const pilihan = this._pilih(urut, B);
+
+    if (this.aktif == null) {
+      if (pilihan) {
+        if (this.calon === pilihan.pal) this.nMasuk++; else { this.calon = pilihan.pal; this.nMasuk = 1; }
+        if (this.nMasuk >= N_STABIL) { this.aktif = pilihan.pal; this.nKeluar = 0; }
+      } else { this.calon = null; this.nMasuk = 0; }
+    } else {
+      const a = urut.find(u => u.pal === this.aktif), dA = a ? a.jarak : Infinity;
+      const pindah = pilihan && pilihan.pal !== this.aktif && pilihan.jarak < dA - LEBIH_DEKAT;
+      if (dA > B + MARGIN_KELUAR || pindah) this.nKeluar++; else this.nKeluar = 0;
+      if (this.nKeluar >= N_STABIL) { this.aktif = null; this.nKeluar = 0; this.calon = null; this.nMasuk = 0; }
+    }
+
+    if (this.aktif != null) {
+      keadaan.diZona = true; keadaan.pal = this.aktif;
+      keadaan.jarak = urut.find(u => u.pal === this.aktif).jarak;
+    } else {
+      const tujuan = urut.find(u => !this.selesai.has(u.pal)) || urut[0];
+      keadaan.menuju = { pal: tujuan.pal, jarak: tujuan.jarak };
+      keadaan.jarak = tujuan.jarak;
+      keadaan.menstabilkan = this.nMasuk;
+    }
+    return keadaan;
+  };
+
+  return { jarak, utmKeWgs, bacaCsvRencana, PelacakZona };
 });
