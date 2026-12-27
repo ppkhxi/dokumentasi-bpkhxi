@@ -34,7 +34,10 @@ class MainActivity : Activity() {
 
     private lateinit var web: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
-    private val gpsTitik by lazy { GpsTitik(this) }
+    private val kompasTitik by lazy { id.bpkh.dokumentasi.titik.KompasTitik(this) }
+    private val gpsTitik by lazy {
+        GpsTitik(this).also { g -> g.saatPosisi = { l -> kompasTitik.aturPosisi(l.latitude, l.longitude, l.altitude) } }
+    }
     private var gpsTitikDiminta = false
     private val prefs: SharedPreferences by lazy { getSharedPreferences("dokumentasi", MODE_PRIVATE) }
 
@@ -175,7 +178,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         OverlayService.kirimPerintah(this, "SEMBUNYI")
-        if (gpsTitikDiminta && punyaIzin(Manifest.permission.ACCESS_FINE_LOCATION)) gpsTitik.mulai()
+        if (gpsTitikDiminta && punyaIzin(Manifest.permission.ACCESS_FINE_LOCATION)) { gpsTitik.mulai(); kompasTitik.mulai() }
         cekPembaruanWajib()
     }
 
@@ -246,6 +249,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         gpsTitik.berhenti()
+        kompasTitik.berhenti()
         OverlayService.kirimPerintah(this, "TAMPIL")
     }
 
@@ -666,7 +670,7 @@ class MainActivity : Activity() {
             gpsTitikDiminta = true
             val ok = java.util.concurrent.atomic.AtomicBoolean(false)
             val selesai = java.util.concurrent.CountDownLatch(1)
-            runOnUiThread { ok.set(gpsTitik.mulai()); selesai.countDown() }
+            runOnUiThread { ok.set(gpsTitik.mulai()); kompasTitik.mulai(); selesai.countDown() }
             try { selesai.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: InterruptedException) {}
             // Bila UI sibuk lebih dari 1,5 detik, GPS tetap dinyalakan; JS membaca hasilnya lewat trGpsBaca.
             return ok.get() || selesai.count > 0
@@ -678,8 +682,15 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun trGpsBerhenti() {
             gpsTitikDiminta = false
-            runOnUiThread { gpsTitik.berhenti() }
+            runOnUiThread { gpsTitik.berhenti(); kompasTitik.berhenti() }
         }
+
+        /** Kompas kamera (arah lensa belakang, utara sebenarnya) untuk penilaian arah nomor PAL. */
+        @JavascriptInterface
+        fun trKompasBaca(): String = kompasTitik.terakhir()
+
+        @JavascriptInterface
+        fun trKompasAda(): Boolean = kompasTitik.ada()
 
         @JavascriptInterface
         fun jedaTracking() { TrackingService.kirim(this@MainActivity, TrackingService.AKSI_JEDA) }

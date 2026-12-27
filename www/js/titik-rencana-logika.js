@@ -304,6 +304,72 @@
     };
   }
 
+  /* ---------- Arah nomor PAL ---------- */
+  // Penilaian penomoran hanya melihat arah: nomor tidak boleh menghadap ke dalam poligon.
+  function azimut(lat1, lon1, lat2, lon2) {
+    const y = Math.sin(rad(lon2 - lon1)) * Math.cos(rad(lat2));
+    const x = Math.cos(rad(lat1)) * Math.sin(rad(lat2)) - Math.sin(rad(lat1)) * Math.cos(rad(lat2)) * Math.cos(rad(lon2 - lon1));
+    return (der(Math.atan2(y, x)) + 360) % 360;
+  }
+  function selisihSudut(a, b) { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
+  const norm = a => ((a % 360) + 360) % 360;
+
+  // Hasil: { PAL: { mulai, lebar, rencana } }. Zona dalam = dari `mulai` searah jarum jam sejauh `lebar` derajat.
+  // Cincin poligon dari rencana.poligon (daftar nama PAL); tanpa itu, urutan rencana.titik dianggap satu cincin (>= 3 titik).
+  function zonaArahNomor(rencana) {
+    const titik = ((rencana && rencana.titik) || []).filter(t => t && isFinite(t.lat) && isFinite(t.lon));
+    const per = {}; titik.forEach(t => { per[t.pal] = t; });
+    let cincin = Array.isArray(rencana && rencana.poligon) && rencana.poligon.length
+      ? rencana.poligon.map(c => (c || []).map(p => per[p]).filter(Boolean))
+      : [titik];
+    cincin = cincin.map(c => (c.length > 1 && c[0].pal === c[c.length - 1].pal ? c.slice(0, -1) : c)).filter(c => c.length >= 3);
+    const hasil = {};
+    cincin.forEach(c => {
+      const lat0 = c[0].lat, kx = Math.cos(rad(lat0));
+      let luas = 0;
+      c.forEach((p, i) => { const q = c[(i + 1) % c.length]; luas += p.lon * kx * q.lat - q.lon * kx * p.lat; });
+      if (Math.abs(luas) * 111195 * 111195 / 2 < 1) return;   // titik segaris: bukan poligon
+      c.forEach((p, i) => {
+        if (hasil[p.pal]) return;
+        const bp = azimut(p.lat, p.lon, c[(i + c.length - 1) % c.length].lat, c[(i + c.length - 1) % c.length].lon);
+        const bn = azimut(p.lat, p.lon, c[(i + 1) % c.length].lat, c[(i + 1) % c.length].lon);
+        const mulai = luas > 0 ? bp : bn, lebar = norm(luas > 0 ? bn - bp : bp - bn);
+        hasil[p.pal] = { mulai, lebar, rencana: norm(mulai + lebar / 2 + 180) };
+      });
+    });
+    titik.forEach(t => {
+      if (!isFinite(t.arah) || t.arah === null || t.arah === '') return;
+      const a = norm(+t.arah);
+      if (hasil[t.pal]) hasil[t.pal].rencana = a;
+      else hasil[t.pal] = { mulai: norm(a + 135), lebar: 90, rencana: a };
+    });
+    return hasil;
+  }
+
+  // arahKamera: kompas kamera saat memotret muka nomor. Arah nomor = arah kamera + 180.
+  function nilaiArahNomor(zona, arahKamera, kelonggaran) {
+    if (!zona || arahKamera === null || arahKamera === undefined || !isFinite(arahKamera)) return { arahNomor: null, sesuai: null, kode: null };
+    const kel = isFinite(kelonggaran) ? kelonggaran : 15;
+    const arahNomor = norm(+arahKamera + 180), rel = norm(arahNomor - zona.mulai);
+    const masuk = zona.lebar > 2 * kel && rel > kel && rel < zona.lebar - kel;
+    return { arahNomor, sesuai: !masuk, kode: masuk ? 'P08' : null };
+  }
+
+  // Bahan kode verifikasi di watermark: data foto yang tercetak. Hash dihitung pemanggil (SHA-256).
+  function teksVerifikasi(f) {
+    const r = (v, n) => (v === null || v === undefined || !isFinite(v) ? '-' : (+v).toFixed(n));
+    return ['SUDESKA1', f.pal || '', r(f.lat, 6), r(f.lon, 6), f.waktu || 0, r(f.arahKamera, 0), r(f.jarak, 0), f.uid || ''].join('|');
+  }
+  // Kode 8 huruf (FNV-1a 32 bit). Bukan tanda tangan kriptografi: admin menghitung ulang dari data foto
+  // untuk memastikan watermark cocok dengan data yang dikirim HP.
+  function kodeVerifikasi(f) {
+    let h = 0x811c9dc5;
+    const t = teksVerifikasi(f);
+    for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16).toUpperCase().padStart(8, '0');
+  }
+
   return { jarak, utmKeWgs, bacaCsvRencana, PelacakZona, nilaiFoto, statusTitik, ringkasProgres, buatPenyimpanan, kunciRoom,
-    gabungProgres, titikKelompok, ringkasKelompok, keputusanAktif, tambahJejak, potongSetelahKunci };
+    gabungProgres, titikKelompok, ringkasKelompok, keputusanAktif, tambahJejak, potongSetelahKunci,
+    azimut, selisihSudut, zonaArahNomor, nilaiArahNomor, teksVerifikasi, kodeVerifikasi };
 });

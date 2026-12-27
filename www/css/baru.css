@@ -1128,3 +1128,29 @@ body.ui-baru #scBeranda .menu-kartu small{display:none!important}
 .tr-keputusan p{margin:4px 0 0}.tr-keputusan small{color:var(--b-muted)}
 .tr-kecil{font-size:12px;color:var(--b-muted)}
 #trPetaOffline{margin-top:8px;width:100%}
+
+/* SUDESKA: petunjuk arah nomor PAL di kamera */
+.tr-kam-chip{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);z-index:30;max-width:92%;
+  padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-size:14px;line-height:1.35;text-align:center;pointer-events:none}
+.tr-kam-chip.ok{background:rgba(26,127,75,.85)}
+.tr-kam-chip.p08{background:rgba(196,40,28,.88)}
+
+/* ---------- Mode SUDESKA: nuansa putih, kuning, merah ----------
+   Dipasang di body saat room aktif adalah room SUDESKA (punya rencana atau diundang sebagai room SUDESKA). */
+body.ui-baru.tema-sudeska{
+  --b-bg:#FFFDF6; --b-panel:#FFFFFF; --b-navy:#8E1B12; --b-navy2:#A3231A;
+  --b-blue:#C62828; --b-blue2:#E53935; --b-soft:#FFF3C4; --b-sky:#FFE08A;
+  --b-ink:#2A1608; --b-muted:#8A7560; --b-line:#F2E6C2; --b-green:#1A7F4B;
+  background:#FFF8E1!important;
+}
+body.ui-baru.tema-sudeska #app .tombol:not(.sekunder):not(.bahaya){background:#C62828!important;border-color:#C62828!important;color:#fff!important}
+body.ui-baru.tema-sudeska #app .tombol.sekunder{background:#FFF3C4!important;border-color:#F5D76E!important;color:#7A1A10!important}
+body.ui-baru.tema-sudeska .hero-meta .room-chip{border-color:#F5D76E!important}
+body.ui-baru.tema-sudeska .tr-bar > *{background:#C62828!important}
+body.ui-baru.tema-sudeska .tr-zona.abu{background:#FFFBEA}
+body.ui-baru.tema-sudeska .hero-avatar{background:linear-gradient(145deg,#FFD54F,#E53935 60%,#8E1B12)!important;box-shadow:0 8px 18px rgba(198,40,40,.25)!important}
+body.ui-baru.tema-sudeska .tr-kunci{background:#8E1B12}
+.tema-sudeska-pita{display:none}
+body.ui-baru.tema-sudeska .tema-sudeska-pita{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;border-radius:12px;
+  background:#FFE08A;color:#7A1A10;font-size:12px;font-weight:700;letter-spacing:.2px}
+body.ui-baru.tema-sudeska .tema-sudeska-pita i{width:10px;height:10px;border-radius:2px;background:#C62828;flex:0 0 10px}

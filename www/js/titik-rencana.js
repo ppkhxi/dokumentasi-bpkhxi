@@ -77,6 +77,7 @@
     hentikanPantau();
     const n = N();
     TR._gpsNative = !!(n && n.trGpsMulai && n.trGpsMulai());
+    if (!(n && n.trKompasBaca)) mulaiKompasWeb();
     TR._poll = setInterval(bacaGps, 1000);
     bacaGps();
   }
@@ -86,7 +87,48 @@
     const n = N();
     if (TR._gpsNative && n && n.trGpsBerhenti) { try { n.trGpsBerhenti(); } catch (e) {} }
     TR._gpsNative = false;
+    hentikanKompasWeb();
   }
+
+  /* ---------- Kompas kamera (arah lensa belakang) ---------- */
+  function bacaKompas() {
+    const n = N();
+    if (n && n.trKompasBaca) {
+      let k; try { k = JSON.parse(n.trKompasBaca() || 'null'); } catch (e) { k = null; }
+      if (!k || Date.now() - k.waktu > 2000) return null;
+      return { arah: k.tegak && k.arah !== null ? k.arah : null, akurasi: k.akurasi, tegak: !!k.tegak };
+    }
+    const w = TR._kompasWeb;
+    return w && Date.now() - w.waktu < 2000 ? w : null;
+  }
+  function saatOrientasi(e) {
+    if (e.alpha === null || (e.type === 'deviceorientation' && !e.absolute && e.webkitCompassHeading === undefined)) return;
+    const a = e.alpha * Math.PI / 180, b = (e.beta || 0) * Math.PI / 180, g = (e.gamma || 0) * Math.PI / 180;
+    const timur = -(Math.cos(a) * Math.sin(g) + Math.sin(a) * Math.sin(b) * Math.cos(g));
+    const utara = -(Math.sin(a) * Math.sin(g) - Math.cos(a) * Math.sin(b) * Math.cos(g));
+    const tegak = Math.hypot(timur, utara) >= 0.35;
+    TR._kompasWeb = { arah: tegak ? (Math.atan2(timur, utara) * 180 / Math.PI + 360) % 360 : null, akurasi: 2, tegak, waktu: Date.now() };
+  }
+  function mulaiKompasWeb() {
+    if (TR._kompasJalan) return;
+    TR._kompasJalan = true;
+    window.addEventListener('deviceorientationabsolute', saatOrientasi);
+    window.addEventListener('deviceorientation', saatOrientasi);
+  }
+  function hentikanKompasWeb() {
+    if (!TR._kompasJalan) return;
+    TR._kompasJalan = false;
+    window.removeEventListener('deviceorientationabsolute', saatOrientasi);
+    window.removeEventListener('deviceorientation', saatOrientasi);
+  }
+  const kodeAktif = c => !(TR.rencana && Array.isArray(TR.rencana.kodeAktif)) || TR.rencana.kodeAktif.includes(c);
+  const kelonggaranArah = () => (TR.rencana && isFinite(TR.rencana.kelonggaranArah) ? +TR.rencana.kelonggaranArah : 15);
+  function zonaArah(pal) {
+    if (!TR.rencana) return null;
+    if (!TR._zonaArah || TR._zonaArahDari !== TR.rencana) { TR._zonaArah = L.zonaArahNomor(TR.rencana); TR._zonaArahDari = TR.rencana; }
+    return TR._zonaArah[pal] || null;
+  }
+
   function bacaFix() {
     const n = N();
     if (TR._gpsNative && n && n.trGpsBaca) {
@@ -289,10 +331,15 @@
     const d = L.keputusanAktif(TR.lain && TR.lain.keputusan, TR.gabungan, pal);
     const daftarFoto = (k.foto || []).slice().sort((a, b) => a.waktu - b.waktu).map(f =>
       '<li>' + esc(fmtWaktu(f.waktu)) + (f.hp !== uid() ? ' · ' + esc(f.oleh) : '') + (f.kode && f.kode.length ? ' · ' + esc(f.kode.join(', ')) : '') +
-      (f.jarak != null ? ' · ' + Math.round(f.jarak) + ' m' : '') + (f.ket ? ' · ' + esc(f.ket) : '') + '</li>').join('');
+      (f.jarak != null ? ' · ' + Math.round(f.jarak) + ' m' : '') +
+      (f.arahNomor != null ? ' · nomor ' + f.arahNomor + '° ' + (f.arahSesuai ? 'sesuai' : 'ke dalam') : '') +
+      (f.ket ? ' · ' + esc(f.ket) : '') + '</li>').join('');
+    const za = kodeAktif('P08') ? zonaArah(pal) : null;
+    const teksArah = za ? '<p class="tr-arah-ket">Arah nomor rencana ' + Math.round(za.rencana) + '° · tidak sesuai bila menghadap ' +
+      Math.round(za.mulai) + '°–' + Math.round((za.mulai + za.lebar) % 360) + '° (ke dalam poligon)</p>' : '';
     const kotakKep = d ? '<div class="tr-keputusan">' + (d.status === 'minta_ulang' ? '<b>Admin meminta foto ulang</b>' : d.status === 'diterima' ? '<b>Alasan diterima admin</b>' : '<b>Ditandai wajar oleh admin</b>') +
       (d.catatan ? '<p>' + esc(d.catatan) + '</p>' : '') + (d.tenggat ? '<small>Tenggat ' + esc(d.tenggat) + '</small>' : '') + '</div>' : '';
-    dialog('<h3>' + esc(pal) + '</h3><p>' + esc(t.ket || '') + '</p>' + chip(st, pal) + kotakKep +
+    dialog('<h3>' + esc(pal) + '</h3><p>' + esc(t.ket || '') + '</p>' + chip(st, pal) + teksArah + kotakKep +
       (st.alasan ? '<p>Alasan: ' + esc(st.alasan) + (k.alasanKet ? ' (' + esc(k.alasanKet) + ')' : '') + '</p>' : '') +
       (daftarFoto ? '<ul class="tr-foto-list">' + daftarFoto + '</ul>' : '') +
       '<div class="tr-aksi"><button class="tombol" id="trDetFoto">' + (st.jmlFoto ? 'Tambah foto' : 'Foto') + '</button>' +
@@ -332,6 +379,7 @@
   async function fotoTitik(pal) {
     if (terkunci()) { pesan('Rencana sudah dikunci untuk BA'); return; }
     TR.aktif = { pal };
+    TR._siap = null;
     const k = TR.keadaan;
     if (!k || k.nBacaan < 5) await kunciPosisi();
     TR._lewatiBersihkan = true;
@@ -358,22 +406,151 @@
     } catch (e) { return ''; }
   }
 
-  // Dipanggil simpanLangsung() sebelum simpanFoto: menambah data titik ke rekaman foto biasa.
-  async function lengkapiRekaman(rec) {
-    if (!TR.aktif || !TR.rencana) return rec;
+  // Penilaian saat rana ditekan. Watermark dan rekaman memakai potret yang sama, jadi isinya selalu cocok.
+  function siapkanFoto() {
+    if (!TR.aktif || !TR.rencana) return null;
+    const pal = TR.aktif.pal;
+    if (TR._siap && TR._siap.pal === pal && Date.now() - TR._siap.waktu < 2000) return TR._siap;
     const k = TR.keadaan, h = k && k.halus, f = TR._fix;
     // Posisi dihaluskan, tetapi akurasi untuk P02 dan jarak efektif memakai bacaan mentah terakhir.
     const segar = f && Date.now() - f.waktu <= BASI_MS;
     const pos = h && segar ? { lat: h.lat, lon: h.lon, akurasi: f.akurasi } : null;
-    const n = L.nilaiFoto({ pos, palDipilih: TR.aktif.pal, titik: TR.rencana.titik, buffer: buffer() });
+    const n = L.nilaiFoto({ pos, palDipilih: pal, titik: TR.rencana.titik, buffer: buffer() });
+    const kompas = bacaKompas(), zona = zonaArah(pal);
+    const arah = kodeAktif('P08') ? L.nilaiArahNomor(zona, kompas ? kompas.arah : null, kelonggaranArah()) : { arahNomor: null, sesuai: null, kode: null };
+    if (arah.kode) n.kode = n.kode.concat('P08');
+    const waktu = Date.now();
+    const titik = TR.rencana.titik.find(t => t.pal === pal) || null;
+    const siap = {
+      pal, waktu, pos, nilai: n, titik, zona, kompas, arah,
+      arahKamera: kompas && kompas.arah !== null ? Math.round(kompas.arah) : null,
+      arahDariTitik: pos && titik ? L.azimut(titik.lat, titik.lon, pos.lat, pos.lon) : null
+    };
+    siap.kode = L.kodeVerifikasi({ pal, lat: pos && pos.lat, lon: pos && pos.lon, waktu, arahKamera: siap.arahKamera, jarak: n.jarak, uid: uid() });
+    TR._siap = siap;
+    return siap;
+  }
+
+  // Dipanggil simpanLangsung() sebelum simpanFoto: menambah data titik ke rekaman foto biasa.
+  async function lengkapiRekaman(rec) {
+    if (!TR.aktif || !TR.rencana) return rec;
+    // Potret yang dipakai watermark foto ini; dihitung baru hanya bila watermark tidak tergambar.
+    const sp = TR._siap && TR._siap.pal === TR.aktif.pal ? TR._siap : siapkanFoto(), n = sp.nilai, pos = sp.pos, k = TR.keadaan, f = TR._fix;
+    TR._siap = null;
     Object.assign(rec, {
-      titik: TR.aktif.pal, trKode: n.kode, trJarak: n.jarak, trAkurasi: n.akurasi, trWajibKet: n.wajibKet,
+      titik: sp.pal, trKode: n.kode, trJarak: n.jarak, trAkurasi: n.akurasi, trWajibKet: n.wajibKet,
       trLebihDekat: n.lebihDekat, trLat: pos ? pos.lat : null, trLon: pos ? pos.lon : null,
       trBacaan: k ? k.nBacaan : 0, trMock: !!(k && k.mock),
       trJamSelisih: f && f.waktuGps ? Math.round((f.waktu - f.waktuGps) / 1000) : null,
+      trArahKamera: sp.arahKamera, trArahNomor: sp.arah.arahNomor === null ? null : Math.round(sp.arah.arahNomor),
+      trArahSesuai: sp.arah.sesuai, trKompasAkurasi: sp.kompas ? sp.kompas.akurasi : null,
+      trVerifikasi: sp.kode, trWaktuVerif: sp.waktu, trUid: uid(),
       trHash: await sha256(rec.dataUrl || ''), trPertahankan: true
     });
     return rec;
+  }
+
+  /* ---------- Watermark SUDESKA ----------
+     Pita atas: identitas titik, zona posisi (dengan gambar zona), koordinat, waktu.
+     Pita bawah: kompas arah (zona dalam poligon, arah kamera, arah nomor), hasil penilaian, kode verifikasi.
+     Pita tembus pandang: foto tetap terlihat di bawah tulisan, sebagai tanda pita menyatu dengan foto. */
+  function gambarWatermark(ctx, W, H, rot) {
+    const sp = siapkanFoto();
+    if (!sp) return false;
+    ctx.save();
+    let fw = W, fh = H;
+    if (rot === 90) { ctx.translate(0, H); ctx.rotate(-Math.PI / 2); fw = H; fh = W; }
+    else if (rot === -90) { ctx.translate(W, 0); ctx.rotate(Math.PI / 2); fw = H; fh = W; }
+    const u = Math.min(fw, fh) / 600, R = d => d * Math.PI / 180;
+    const fnt = (b, px) => (b ? 'bold ' : '') + Math.round(px * u) + 'px Roboto, sans-serif';
+    const TA = 118 * u, BA = 172 * u, x0 = 18 * u;
+    const mata = a => ['U', 'TL', 'T', 'TG', 'S', 'BD', 'B', 'BL'][Math.round(a / 45) % 8];
+    const B = buffer(), n = sp.nilai, diZona = n.jarak !== null && !n.kode.includes('P01') && !n.kode.includes('P02');
+    const proj = (TR.rencana.project && TR.rencana.project.nama) || 'SUDESKA';
+    const kel = kelompokSaya();
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.fillRect(0, 0, fw, TA); ctx.fillRect(0, fh - BA, fw, BA);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 2 * u;
+
+    // Pita atas
+    const lebarTeks = fw - 190 * u;
+    const pas = (t, w) => { let x = t; while (x.length > 4 && ctx.measureText(x).width > w) x = x.slice(0, -2); return x === t ? t : x + '…'; };
+    ctx.fillStyle = '#fff'; ctx.font = fnt(true, 24);
+    ctx.fillText(pas(sp.pal + ' · ' + proj, lebarTeks), x0, 32 * u);
+    ctx.font = fnt(true, 19); ctx.fillStyle = diZona ? '#7be0a6' : '#ffb38a';
+    const tZona = n.jarak === null ? 'Posisi GPS belum terkunci (P03)'
+      : (diZona ? 'Di zona ' : 'Luar zona ') + sp.pal + (n.kode.includes('P02') ? ' (P02 GPS lemah)' : n.kode.includes('P01') ? ' (P01)' : '') +
+        ' · ' + Math.round(n.jarak) + ' m dari titik rencana (zona ' + B + ' m)';
+    ctx.fillText(pas(tZona, lebarTeks), x0, 60 * u);
+    ctx.fillStyle = '#e8eef0'; ctx.font = fnt(false, 17);
+    const koord = sp.pos ? sp.pos.lat.toFixed(6) + ', ' + sp.pos.lon.toFixed(6) + ' · GPS ±' + Math.round(sp.pos.akurasi) + ' m' : 'Tanpa koordinat';
+    const tgl = new Date(sp.waktu), p2 = v => String(v).padStart(2, '0');
+    ctx.fillText(pas(koord + ' · ' + p2(tgl.getDate()) + '/' + p2(tgl.getMonth() + 1) + '/' + tgl.getFullYear() + ' ' +
+      p2(tgl.getHours()) + '.' + p2(tgl.getMinutes()) + '.' + p2(tgl.getSeconds()), lebarTeks), x0, 86 * u);
+    ctx.fillText(pas([kel ? kel.nama : '', S.nama || '', S.kantor || ''].filter(Boolean).join(' · '), lebarTeks), x0, 108 * u);
+
+    // Gambar zona: lingkaran zona, + titik rencana, bulatan posisi foto
+    const zx = fw - 80 * u, zy = TA / 2, Rz = 44 * u;
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = diZona ? 'rgba(123,224,166,.28)' : 'rgba(255,255,255,.12)';
+    ctx.beginPath(); ctx.arc(zx, zy, Rz, 0, Math.PI * 2); ctx.fill();
+    ctx.setLineDash([5 * u, 4 * u]); ctx.strokeStyle = diZona ? '#7be0a6' : 'rgba(255,255,255,.85)'; ctx.lineWidth = 2 * u; ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(zx - 6 * u, zy); ctx.lineTo(zx + 6 * u, zy); ctx.moveTo(zx, zy - 6 * u); ctx.lineTo(zx, zy + 6 * u); ctx.stroke();
+    if (n.jarak !== null && sp.arahDariTitik !== null) {
+      const d = Math.min(n.jarak * Rz / B, Rz + 22 * u), a = R(sp.arahDariTitik);
+      const fx = zx + Math.sin(a) * d, fy = zy - Math.cos(a) * d;
+      ctx.setLineDash([3 * u, 3 * u]); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5 * u;
+      ctx.beginPath(); ctx.moveTo(zx, zy); ctx.lineTo(fx, fy); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = diZona ? '#7be0a6' : '#ffb38a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u;
+      ctx.beginPath(); ctx.arc(fx, fy, 6 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = fnt(false, 11); ctx.textAlign = 'center';
+    ctx.fillText('zona ' + B + ' m', zx, zy + Rz - 6 * u);
+    ctx.textAlign = 'left';
+
+    // Pita bawah: kompas arah
+    const ar = sp.arah, cx = 92 * u, cy = fh - BA / 2, Rk = 64 * u;
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(cx, cy, Rk, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.5 * u; ctx.stroke();
+    for (let k = 0; k < 360; k += 30) {
+      const a = R(k), r1 = k % 90 ? Rk - 6 * u : Rk - 12 * u;
+      ctx.beginPath(); ctx.moveTo(cx + Math.sin(a) * r1, cy - Math.cos(a) * r1); ctx.lineTo(cx + Math.sin(a) * Rk, cy - Math.cos(a) * Rk); ctx.stroke();
+    }
+    ctx.fillStyle = '#fff'; ctx.font = fnt(true, 15); ctx.textAlign = 'center'; ctx.fillText('U', cx, cy - Rk + 27 * u);
+    if (sp.zona) {
+      ctx.fillStyle = 'rgba(212,56,31,.55)'; ctx.beginPath(); ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, Rk - 2 * u, R(sp.zona.mulai - 90), R(sp.zona.mulai + sp.zona.lebar - 90)); ctx.closePath(); ctx.fill();
+    }
+    const panah = (deg, warna, pj, tebal) => {
+      const a = R(deg), ex = cx + Math.sin(a) * pj, ey = cy - Math.cos(a) * pj;
+      ctx.strokeStyle = warna; ctx.fillStyle = warna; ctx.lineWidth = tebal;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ex + Math.sin(a) * 8 * u, ey - Math.cos(a) * 8 * u);
+      ctx.lineTo(ex + Math.sin(a + 2.4) * 10 * u, ey - Math.cos(a + 2.4) * 10 * u);
+      ctx.lineTo(ex + Math.sin(a - 2.4) * 10 * u, ey - Math.cos(a - 2.4) * 10 * u); ctx.closePath(); ctx.fill();
+    };
+    if (sp.arahKamera !== null) panah(sp.arahKamera, '#6fa8ff', Rk - 22 * u, 3 * u);
+    if (ar.arahNomor !== null) panah(ar.arahNomor, ar.sesuai ? '#7be0a6' : '#ff7a5c', Rk - 10 * u, 5 * u);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 4 * u, 0, Math.PI * 2); ctx.fill();
+
+    const xt = 176 * u, lebarB = fw - xt - x0;
+    ctx.textAlign = 'left'; ctx.shadowBlur = 2 * u;
+    ctx.font = fnt(true, 28);
+    ctx.fillStyle = ar.sesuai === null ? '#e8eef0' : ar.sesuai ? '#7be0a6' : '#ff7a5c';
+    ctx.fillText(pas(ar.sesuai === null ? (sp.zona ? 'Arah nomor belum terbaca (kompas)' : 'Arah nomor tidak dinilai')
+      : ar.sesuai ? 'Nomor PAL sesuai (menghadap ke luar)' : 'Nomor PAL tidak sesuai · P08', lebarB), xt, fh - BA + 42 * u);
+    ctx.font = fnt(true, 19); ctx.fillStyle = '#fff';
+    ctx.fillText(pas((ar.arahNomor !== null ? 'Arah nomor ' + Math.round(ar.arahNomor) + '° ' + mata(ar.arahNomor) + '   ·   ' : '') +
+      (sp.arahKamera !== null ? 'arah kamera ' + sp.arahKamera + '° ' + mata(sp.arahKamera) : 'kompas tidak terbaca') +
+      (sp.kompas && sp.kompas.akurasi !== null && sp.kompas.akurasi < 2 ? ' · kompas perlu kalibrasi' : ''), lebarB), xt, fh - BA + 76 * u);
+    ctx.font = fnt(false, 17); ctx.fillStyle = '#e8eef0';
+    if (sp.zona) ctx.fillText(pas('Zona dalam poligon ' + Math.round(sp.zona.mulai) + '°–' + Math.round((sp.zona.mulai + sp.zona.lebar) % 360) +
+      '° (merah) · arah rencana ' + Math.round(sp.zona.rencana) + '° ' + mata(sp.zona.rencana), lebarB), xt, fh - BA + 104 * u);
+    ctx.font = fnt(false, 15); ctx.fillStyle = 'rgba(255,255,255,.8)';
+    ctx.fillText(pas('dkpoint ' + (typeof VERSI !== 'undefined' ? VERSI : '') + ' · SUDESKA · kode verifikasi ' + sp.kode, lebarB), xt, fh - BA + 136 * u);
+    ctx.restore();
+    return true;
   }
 
   // Dipanggil simpanLangsung() setelah foto tersimpan.
@@ -382,7 +559,9 @@
     TR.aktif = null;
     const foto = { id: rec.id, waktu: rec.ts, kode: rec.trKode.slice(), jarak: rec.trJarak, akurasi: rec.trAkurasi, ket: '',
       lat: rec.trLat, lon: rec.trLon, lebihDekat: rec.trLebihDekat || null, ketWajib: !!rec.trWajibKet,
-      mock: !!rec.trMock, jamSelisih: rec.trJamSelisih, hash: rec.trHash || '' };
+      mock: !!rec.trMock, jamSelisih: rec.trJamSelisih, hash: rec.trHash || '',
+      arahKamera: rec.trArahKamera, arahNomor: rec.trArahNomor, arahSesuai: rec.trArahSesuai,
+      verifikasi: rec.trVerifikasi || '', waktuVerif: rec.trWaktuVerif || null, uid: rec.trUid || '' };
     if (terkunci()) { ke('titik'); pesan('Rencana sudah dikunci untuk BA. Foto tersimpan di Galeri, tidak dihitung untuk ' + pal + '.'); return; }
     TR.progres = await simpan.catatFoto(room(), pal, foto);
     hitungGabungan();
@@ -394,6 +573,7 @@
     if (foto.kode.includes('P04')) { ke('titik'); lembarP04(pal, foto, foto.lebihDekat); return; }
     ke('titik');
     if (luar) pitaKuning(pal, foto);
+    else if (foto.kode.includes('P08')) pesan(pal + ' tercentang, tetapi nomor PAL menghadap ke dalam poligon (P08). Periksa pemasangan nomor.');
     else pesan(pal + ' tercentang. Menunggu sinkron.');
   }
 
@@ -408,9 +588,13 @@
       // Nilai ulang terhadap titik baru (P01/P02/P04 bisa tetap berlaku).
       const n = foto.lat != null
         ? L.nilaiFoto({ pos: { lat: foto.lat, lon: foto.lon, akurasi: foto.akurasi }, palDipilih: lain.pal, titik: TR.rencana.titik, buffer: buffer() })
-        : { kode: foto.kode.filter(c => c !== 'P04'), jarak: lain.jarak, wajibKet: false };
-      TR.progres = await simpan.perbaruiFoto(room(), lain.pal, foto.id, { kode: n.kode, jarak: n.jarak, dipindah: pal, lebihDekat: n.lebihDekat || null });
-      TR._pindah[foto.id] = { titik: lain.pal, trKode: n.kode, trJarak: n.jarak, trDipindahDari: pal };
+        : { kode: foto.kode.filter(c => c !== 'P04' && c !== 'P08'), jarak: lain.jarak, wajibKet: false };
+      // Arah nomor dinilai ulang terhadap zona titik baru.
+      const ar = kodeAktif('P08') ? L.nilaiArahNomor(zonaArah(lain.pal), foto.arahKamera, kelonggaranArah()) : { arahNomor: null, sesuai: null, kode: null };
+      n.kode = n.kode.filter(c => c !== 'P08').concat(ar.kode ? ['P08'] : []);
+      TR.progres = await simpan.perbaruiFoto(room(), lain.pal, foto.id, { kode: n.kode, jarak: n.jarak, dipindah: pal, lebihDekat: n.lebihDekat || null,
+        arahNomor: ar.arahNomor === null ? null : Math.round(ar.arahNomor), arahSesuai: ar.sesuai });
+      TR._pindah[foto.id] = { titik: lain.pal, trKode: n.kode, trJarak: n.jarak, trDipindahDari: pal, trArahSesuai: ar.sesuai };
       try {
         const semua = await ambilSemua(), r = semua.find(x => x.id === foto.id);
         if (r) { Object.assign(r, TR._pindah[foto.id]); await simpanFoto(r); }
@@ -481,7 +665,31 @@
   }
 
   /* ---------- Perpindahan layar ---------- */
+  // Petunjuk langsung di kamera: arah nomor PAL dibaca dari kompas sebelum rana ditekan.
+  function chipKamera(tampil) {
+    let c = el('trKamChip');
+    if (TR._chipIv) { clearInterval(TR._chipIv); TR._chipIv = null; }
+    if (!tampil) { if (c) c.hidden = true; return; }
+    if (!c) {
+      c = document.createElement('div'); c.id = 'trKamChip'; c.className = 'tr-kam-chip'; c.setAttribute('aria-live', 'polite');
+      (el('scKamera') || document.body).appendChild(c);
+    }
+    c.hidden = false;
+    const isi = () => {
+      if (!TR.aktif) { c.hidden = true; return; }
+      const zona = zonaArah(TR.aktif.pal), k = bacaKompas();
+      if (!zona || !kodeAktif('P08')) { c.innerHTML = '<b>' + esc(TR.aktif.pal) + '</b> · arah nomor tidak dinilai'; c.className = 'tr-kam-chip'; return; }
+      if (!k || k.arah === null) { c.innerHTML = '<b>' + esc(TR.aktif.pal) + '</b> · tegakkan HP menghadap muka nomor'; c.className = 'tr-kam-chip'; return; }
+      const n = L.nilaiArahNomor(zona, k.arah, kelonggaranArah());
+      c.className = 'tr-kam-chip ' + (n.sesuai ? 'ok' : 'p08');
+      c.innerHTML = '<b>' + esc(TR.aktif.pal) + '</b> · nomor ' + Math.round(n.arahNomor) + '° · ' + (n.sesuai ? 'menghadap ke luar' : 'ke dalam poligon (P08)') +
+        (k.akurasi !== null && k.akurasi < 2 ? ' · kalibrasi kompas: gerakkan HP membentuk angka 8' : '');
+    };
+    isi(); TR._chipIv = setInterval(isi, 400);
+  }
+
   function saatPindahLayar(nama) {
+    chipKamera(nama === 'kamera' && !!TR.aktif);
     if (nama === 'titik') { saatMasuk(); return; }
     if (nama === 'beranda') { perbaruiKartu(); sinkronLatar(10 * 60 * 1000).then(perbaruiKartu); }
     if (nama === 'kamera') return;                       // GPS tetap jalan saat memotret titik
@@ -646,12 +854,43 @@
   }
 
   /* ---------- Kartu Beranda: tampil bila room punya rencana ---------- */
-  async function perbaruiKartu() {
-    const b = el('btnTitikRencana'); if (!b) return;
+  /* ---------- Mode SUDESKA ----------
+     Room SUDESKA = room yang punya rencana SUDESKA, atau yang diikuti lewat undangan SUDESKA (?tipe=sudeska).
+     Di room itu aplikasi memakai nuansa putih-kuning-merah dan, sekali per sesi per room, langsung membuka ceklist.
+     Menu lain tetap bisa dibuka seperti biasa. */
+  const kunciSudeska = () => 'tr_sudeska_' + room();
+  (function () {
+    try { if (new URLSearchParams(location.search).get('tipe') === 'sudeska') localStorage.setItem('tr_tipe_tertunda', 'sudeska'); } catch (e) {}
+  })();
+  function terapkanTema(on) {
+    document.body.classList.toggle('tema-sudeska', on);
+    const m = document.querySelector('meta[name=theme-color]');
+    if (m) { if (!m.dataset.asli) m.dataset.asli = m.content; m.content = on ? '#FFF8E1' : m.dataset.asli; }
+    const pita = el('pitaSudeska');
+    if (pita) pita.querySelector('span').textContent = 'Mode SUDESKA · ' + (S.room || '');
+  }
+  async function modeSudeska() {
+    if (!S.room || room() === 'LOKAL') return false;
+    if (localStorage.getItem('tr_tipe_tertunda') === 'sudeska') {
+      localStorage.setItem(kunciSudeska(), '1'); localStorage.removeItem('tr_tipe_tertunda');
+    }
     let ada = false;
     try { ada = !!(await simpan.ambilRencana(room())); } catch (e) {}
-    if (ada || localStorage.getItem('tr_uji') === '1') b.style.removeProperty('display');
+    if (ada) localStorage.setItem(kunciSudeska(), '1');
+    return ada || localStorage.getItem(kunciSudeska()) === '1';
+  }
+  async function perbaruiKartu() {
+    const b = el('btnTitikRencana'); if (!b) return;
+    const sudeska = await modeSudeska();
+    terapkanTema(sudeska);
+    if (sudeska || localStorage.getItem('tr_uji') === '1') b.style.removeProperty('display');
     else b.style.setProperty('display', 'none', 'important');
+    // Mode a: masuk ke room SUDESKA langsung membuka ceklist, sekali per sesi per room.
+    const sekali = 'tr_dibuka_' + room();
+    if (sudeska && window.LAYAR_NAMA === 'beranda' && !sessionStorage.getItem(sekali)) {
+      sessionStorage.setItem(sekali, '1');
+      ke('titik');
+    }
   }
 
   /* ---------- Peta Offline: lapisan titik rencana ---------- */
@@ -670,5 +909,5 @@
     return TR._pindah[id] || {};
   }
 
-  Object.assign(TR, { sinkron, sinkronLatar, perbaruiKartu, pilihKelompok, dataTitikTerbaru, bukaLayar, mulaiPantau, hentikanPantau, fotoTitik, lengkapiRekaman, setelahFoto, saatPindahLayar, gambarSemua });
+  Object.assign(TR, { modeSudeska, terapkanTema, gambarWatermark, siapkanFoto, bacaKompas, zonaArah, sinkron, sinkronLatar, perbaruiKartu, pilihKelompok, dataTitikTerbaru, bukaLayar, mulaiPantau, hentikanPantau, fotoTitik, lengkapiRekaman, setelahFoto, saatPindahLayar, gambarSemua });
 })();

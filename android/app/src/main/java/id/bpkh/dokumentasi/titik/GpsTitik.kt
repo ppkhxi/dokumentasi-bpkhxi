@@ -20,6 +20,8 @@ class GpsTitik(private val ctx: Context) : LocationListener {
     @Volatile private var terakhir: String = ""
     var aktif = false
         private set
+    /** Dipanggil tiap bacaan baru (dipakai kompas untuk deklinasi magnetik). */
+    var saatPosisi: ((Location) -> Unit)? = null
 
     @SuppressLint("MissingPermission")
     fun mulai(): Boolean {
@@ -48,6 +50,7 @@ class GpsTitik(private val ctx: Context) : LocationListener {
             .put("waktuGps", loc.time)
             .put("mock", mock)
             .toString()
+        try { saatPosisi?.invoke(loc) } catch (_: Exception) {}
     }
 
     @Deprecated("API lama")

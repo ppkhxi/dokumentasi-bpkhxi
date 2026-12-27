@@ -160,6 +160,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
 
     <!-- BERANDA -->
     <section class="screen" id="scBeranda">
+      <div class="tema-sudeska-pita" id="pitaSudeska"><i></i><span>Mode SUDESKA</span></div>
       <div id="spandukSimulasi">
         <b>Penyimpanan Lokal HP Aktif</b>
         <p>Anda berada di Room Lokal (tanpa akun/undangan). Foto tersimpan aman di memori HP Anda. Untuk mengirim foto ke Cloud, bergabunglah ke Room Undangan atau hubungkan akun MEGA di Setelan.</p>
@@ -2295,6 +2296,8 @@ $('gTutupHasil').onclick = ()=>{
 
 /* ---------- Watermark di Pojok Kiri Bawah + Kompresi ---------- */
 function gambarWatermark(ctx, W, H, rot = 0){
+  // Foto SUDESKA: watermark pita atas/bawah dengan zona dan arah nomor PAL.
+  if (window.TR && TR.aktif && TR.gambarWatermark) { try { if (TR.gambarWatermark(ctx, W, H, rot)) return; } catch(e){ console.error(e); } }
   ctx.save();
   const pad = Math.round(Math.min(W, H) * 0.025);
   const fBesar = Math.max(13, Math.round(Math.min(W, H) * 0.032));
@@ -2780,6 +2783,7 @@ if ($('btnKirimUlangRoom')) $('btnKirimUlangRoom').onclick = kirimUlangKeRoom;
 
 /* ---------- Beranda ---------- */
 async function muatBeranda(){
+  if(window.TR && TR.perbaruiKartu){ try{ TR.perbaruiKartu(); }catch(e){} }
   const punyaCloud = typeof MegaEngine !== 'undefined' && MegaEngine.bisaUpload(S.room);
   $('spandukSimulasi').classList.toggle('tampil', !punyaCloud);
   $('heroNama').textContent=S.nama;
