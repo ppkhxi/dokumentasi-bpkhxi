@@ -162,7 +162,7 @@
     const target = kel && kel.target ? Math.min(kel.target, r.total) : r.total;
     root.innerHTML =
       (terkunci() ? '<div class="tr-kunci">Rencana dikunci untuk BA' + (TR.rencana.terkunci.catatan ? ': ' + esc(TR.rencana.terkunci.catatan) : '') + '. Foto titik tidak bisa ditambah.</div>' : '') +
-      '<div class="tr-kepala"><div><b>' + esc(TR.rencana.project.nama || 'Titik Rencana') + '</b><span>' + esc(kel ? kel.nama : room()) +
+      '<div class="tr-kepala"><div><b>' + esc(TR.rencana.project.nama || 'SUDESKA') + '</b><span>' + esc(kel ? kel.nama : room()) +
       ((TR.rencana.kelompok || []).length ? ' · <button class="tr-link-kecil" id="trGantiKel">ganti</button>' : '') + '</span></div>' +
       '<div class="tr-angka"><b>' + r.selesai + '</b> dari ' + target + ' titik</div></div>' +
       '<div class="tr-bar"><i style="width:' + Math.min(100, target ? Math.round(r.selesai * 100 / target) : 0) + '%"></i></div>' +
@@ -546,7 +546,7 @@
     if (!navigator.onLine) { if (tampilkan) pesan('Tidak ada sinyal. Data tetap tersimpan di HP.'); return false; }
     TR.sedangSinkron = true;
     localStorage.setItem('tr_sinkron_coba_' + room(), String(Date.now()));
-    if (tampilkan) pesan('Sinkron Titik Rencana…');
+    if (tampilkan) pesan('Sinkron SUDESKA…');
     const R = room();
     try {
       const rc = await MegaEngine.tarikJsonRoom(R, '_tr_rencana.json');
@@ -588,7 +588,7 @@
       lain.tsTarik = Date.now();
       await simpan.simpanData(lain);
       if (window.LAYAR_NAMA === 'titik') await saatMasuk();
-      if (tampilkan) pesan('Sinkron Titik Rencana selesai');
+      if (tampilkan) pesan('Sinkron SUDESKA selesai');
       return true;
     } catch (e) {
       console.warn('Sinkron Titik Rencana:', e);
@@ -601,7 +601,7 @@
     const n = await jumlahMenunggu();
     const ts = TR.progres && TR.progres.tsSync;
     const hp = (TR.lain && TR.lain.hp || []).filter(h => !kelompokSaya() || h.kelompok === kelompokSaya().id);
-    dialog('<h3>Sinkron Titik Rencana</h3>' +
+    dialog('<h3>Sinkron SUDESKA</h3>' +
       '<p>' + (ts ? 'Sinkron terakhir ' + esc(kapanLalu(ts)) : 'Belum pernah sinkron') + (n ? ' · ' + n + ' foto menunggu' : '') + '</p>' +
       (hp.length ? '<p class="tr-kecil">HP lain di kelompok: ' + hp.map(h => esc(h.nama) + ' (' + esc(h.tsSync ? kapanLalu(h.tsSync) : '-') + ')').join(', ') + '</p>' : '') +
       ((TR.lain && TR.lain.titipan || []).length ? '<p class="tr-kecil">' + TR.lain.titipan.length + ' titipan menunggu dikirim</p>' : '') +
@@ -621,7 +621,7 @@
       versiRencana: TR.rencana ? TR.rencana.versi : null, kunjungan: p.kunjungan, log: p.log || [], jejak: p.jejak || [] };
     const nama = 'titipan_' + room() + '_' + uid() + '.json';
     const berkas = new File([JSON.stringify(isi)], nama, { type: 'application/json' });
-    const ok = typeof bagikanBerkas === 'function' && await bagikanBerkas([berkas], 'Titipan Titik Rencana');
+    const ok = typeof bagikanBerkas === 'function' && await bagikanBerkas([berkas], 'Titipan SUDESKA');
     if (!ok) { const a = document.createElement('a'); a.href = URL.createObjectURL(berkas); a.download = nama; document.body.appendChild(a); a.click(); a.remove(); }
     pesan('Paket titipan dibuat. Kirim ke HP lain (Bluetooth/WhatsApp), lalu di HP itu pilih Terima titipan.');
   }

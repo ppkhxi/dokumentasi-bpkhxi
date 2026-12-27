@@ -51,7 +51,7 @@ const cek = (ok, n) => { console.log((ok ? 'ok   ' : 'GAGAL ') + n); if (!ok) ga
   const [rek] = await Promise.all([p.waitForEvent('popup'), p.click('#trARekap')]);
   await rek.waitForLoadState();
   const tr = await rek.innerText('body');
-  cek(tr.includes('Rekap Titik Rencana') && tr.includes('KTH Wana Lestari') && tr.includes('Legenda kode') && tr.includes('Dikunci'), 'rekap BA per kelompok + legenda + status kunci');
+  cek(tr.includes('Rekap SUDESKA') && tr.includes('KTH Wana Lestari') && tr.includes('Legenda kode') && tr.includes('Dikunci'), 'rekap BA per kelompok + legenda + status kunci');
   if (process.env.TANGKAP_DIR) await rek.screenshot({ path: path.join(process.env.TANGKAP_DIR, 'admin-rekap.png'), fullPage: true });
   await rek.close();
   // Setup

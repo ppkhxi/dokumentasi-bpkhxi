@@ -303,7 +303,7 @@
       if (!/undangan=/.test(dasar)) { box.innerHTML = ''; return; }
       box.innerHTML = A.rencana.kelompok.map(k => {
         const link = dasar + (dasar.includes('?') ? '&' : '?') + 'kelompok=' + encodeURIComponent(k.id);
-        const wa = 'https://wa.me/?text=' + encodeURIComponent('Undangan Titik Rencana ' + (A.rencana.project.nama || '') + ' untuk ' + k.nama + ': ' + link);
+        const wa = 'https://wa.me/?text=' + encodeURIComponent('Undangan SUDESKA ' + (A.rencana.project.nama || '') + ' untuk ' + k.nama + ': ' + link);
         return '<div class="trA-undangan"><b>' + esc(k.nama) + '</b><code>' + esc(link) + '</code><button class="tombol hantu kecil" data-salin="' + esc(link) + '">Salin tautan</button>' +
           '<a class="tombol hantu kecil" target="_blank" rel="noopener" href="' + esc(wa) + '">Kirim lewat WhatsApp</a></div>';
       }).join('');
@@ -528,12 +528,12 @@
     const r = A.rencana, kel = L.ringkasKelompok(r, A.gabungan, A.hp), b = barisEkspor();
     const kelompokan = (r.kelompok && r.kelompok.length ? r.kelompok : [{ id: '', nama: 'Semua titik' }]).map(k => ({ k, baris: b.filter(x => !k.id || x._kel === k.id) }));
     const versiApp = [...new Set(A.hp.map(h => h.versiApp).filter(Boolean))].join(', ') || '-';
-    const html = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Rekap BA ' + esc(r.project.nama) + '</title><style>' +
+    const html = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Rekap SUDESKA ' + esc(r.project.nama) + '</title><style>' +
       'body{font:12px/1.45 system-ui,Arial,sans-serif;color:#111;margin:24px}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 6px}' +
       'table{border-collapse:collapse;width:100%;margin-bottom:8px}th,td{border:1px solid #999;padding:3px 5px;text-align:left;vertical-align:top}th{background:#eee}' +
       '.meta td{border:0;padding:1px 8px 1px 0}.kecil{color:#555;font-size:11px}@media print{button{display:none}}</style></head><body>' +
       '<button onclick="print()">Cetak / simpan PDF</button>' +
-      '<h1>Rekap Titik Rencana</h1><table class="meta"><tr><td>Project</td><td>' + esc(r.project.nama) + '</td></tr><tr><td>Surat tugas</td><td>' + esc(r.project.surat || '-') + '</td></tr>' +
+      '<h1>Rekap SUDESKA</h1><table class="meta"><tr><td>Project</td><td>' + esc(r.project.nama) + '</td></tr><tr><td>Surat tugas</td><td>' + esc(r.project.surat || '-') + '</td></tr>' +
       '<tr><td>Lokasi</td><td>' + esc(r.project.lokasi || '-') + '</td></tr><tr><td>Room</td><td>' + esc(C().roomDipilih()) + '</td></tr>' +
       '<tr><td>Versi rencana</td><td>' + esc(tgl(r.versi)) + '</td></tr><tr><td>Buffer zona</td><td>' + r.buffer_m + ' m (keterangan wajib dari ' + 2 * r.buffer_m + ' m)</td></tr>' +
       '<tr><td>Versi aplikasi HP</td><td>' + esc(versiApp) + '</td></tr>' +
