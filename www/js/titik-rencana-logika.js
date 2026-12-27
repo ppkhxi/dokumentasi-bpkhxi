@@ -186,5 +186,41 @@
     return { selesai, total: daftar.length, persen: daftar.length ? Math.round(selesai * 100 / daftar.length) : 0 };
   }
 
-  return { jarak, utmKeWgs, bacaCsvRencana, PelacakZona, nilaiFoto, statusTitik, ringkasProgres };
+  /* ---------- Penyimpanan (adapter: {ambil(id), simpan(rec)}; di HP = store IndexedDB 'ceklist') ---------- */
+  const kunciRoom = room => String(room || '').trim().toUpperCase() || 'LOKAL';
+
+  function buatPenyimpanan(gudang) {
+    const idR = room => 'tr_rencana_' + kunciRoom(room), idP = room => 'tr_progres_' + kunciRoom(room);
+    async function ambilProgres(room) {
+      const p = await gudang.ambil(idP(room));
+      return p || { id: idP(room), room: kunciRoom(room), kunjungan: {}, log: [], perluSync: false };
+    }
+    async function ubah(room, fn) {
+      const p = await ambilProgres(room);
+      fn(p);
+      p.perluSync = true; p.diubah = Date.now();
+      await gudang.simpan(p);
+      return p;
+    }
+    const kunj = (p, pal) => (p.kunjungan[pal] = p.kunjungan[pal] || { foto: [] });
+    return {
+      ambilRencana: async room => { const r = await gudang.ambil(idR(room)); return r ? r.rencana : null; },
+      simpanRencana: (room, rencana) => gudang.simpan({ id: idR(room), room: kunciRoom(room), rencana, disimpan: Date.now() }),
+      ambilProgres,
+      catatFoto: (room, pal, foto) => ubah(room, p => { kunj(p, pal).foto.push(foto); }),
+      perbaruiFoto: (room, pal, idFoto, data) => ubah(room, p => {
+        const f = kunj(p, pal).foto.find(x => x.id === idFoto); if (f) Object.assign(f, data);
+      }),
+      catatAlasan: (room, pal, alasan, ket) => ubah(room, p => { const k = kunj(p, pal); k.alasan = alasan; k.alasanKet = ket || ''; k.alasanWaktu = Date.now(); }),
+      pindahFoto: (room, idFoto, dari, ke) => ubah(room, p => {
+        const a = kunj(p, dari), i = a.foto.findIndex(x => x.id === idFoto);
+        if (i < 0) return;
+        const [f] = a.foto.splice(i, 1);
+        kunj(p, ke).foto.push(f);
+        p.log.push({ ts: Date.now(), aksi: 'pindah', foto: idFoto, dari, ke });
+      })
+    };
+  }
+
+  return { jarak, utmKeWgs, bacaCsvRencana, PelacakZona, nilaiFoto, statusTitik, ringkasProgres, buatPenyimpanan, kunciRoom };
 });
