@@ -726,3 +726,7 @@ dialog.brD::backdrop{background:rgba(10,14,20,.5)}
 .trA-tabel td.trA-ok{color:#15803D;font-weight:650}.trA-tabel td.trA-merah{color:#C62828;font-weight:650}
 small.trA-ok{color:#15803D}
 .trA-awal{max-width:640px}.trA-awal p{margin:6px 0 14px}
+/* Versi tampilan (versi.js) */
+.versi-space{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:999px;background:var(--surface-3);color:var(--teks-2);font-size:10.5px;font-weight:650;white-space:nowrap;vertical-align:middle}
+.login-merek .versi-space{align-self:flex-start;width:auto;margin:6px 0 0;background:rgba(255,255,255,.14);color:#CFE6FA}
+.versi-baru{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483000;border:1px solid var(--biru);background:var(--biru-muda);color:var(--biru-2);font:650 12.5px/1 var(--font);padding:10px 16px;border-radius:999px;cursor:pointer;box-shadow:var(--shadow-md)}
