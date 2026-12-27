@@ -1,7 +1,7 @@
 /* Versi tampilan spacedkpoint. Naikkan setiap ada perubahan di folder space/ supaya pengguna bisa melihat
  * apakah halaman yang terbuka sudah yang terbaru. Halaman juga memeriksa berkas ini di server secara berkala
  * dan menawarkan "Muat ulang" bila versi di server lebih baru. */
-window.VERSI_SPACE = { versi: '1.5.0', tanggal: '2026-12-27' };
+window.VERSI_SPACE = { versi: '1.6.0', tanggal: '2026-12-27' };
 (function () {
   'use strict';
   const V = window.VERSI_SPACE;

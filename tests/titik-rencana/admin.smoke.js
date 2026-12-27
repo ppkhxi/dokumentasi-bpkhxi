@@ -123,7 +123,7 @@ const cek = (ok, n) => { console.log((ok ? 'ok   ' : 'GAGAL ') + n); if (!ok) ga
     const u = await window.BuatRoom._buatUndangan('UJI', 'a@b.c', 'rahasia', true);
     return { kode: u.kode, link: u.link };
   });
-  cek(/^[A-Z2-9]{5}$/.test(und.kode) && /\?undangan=DKP2-v2\.[^&]+&kunci=[^&]+&tipe=sudeska$/.test(und.link) && !und.link.includes('rahasia'), 'undangan SUDESKA: format DKP2 berkunci, tipe=sudeska, sandi tidak terbaca');
+  cek(/^[A-Z2-9]{5}$/.test(und.kode) && /^https:\/\/dkpoint\.pages\.dev\/\?u=[A-Za-z0-9_-]+$/.test(und.link) && !und.link.includes('rahasia') && !und.link.includes(und.kode), 'undangan ringkas v3: tanpa kode dan sandi terbaca di tautan');
   // Project baru -> room SUDESKA baru (bukan room yang sedang dipilih)
   await p.evaluate(() => { const s = document.getElementById('fRoom'); s.value = ''; s.dispatchEvent(new Event('change')); });
   await p.waitForTimeout(500);
@@ -153,6 +153,45 @@ const cek = (ok, n) => { console.log((ok ? 'ok   ' : 'GAGAL ') + n); if (!ok) ga
   t = await p.innerText('#isiTitik');
   cek(t.includes('Room SUDESKA BLOK D') && /3\s*Titik rencana/.test(t.replace(/\n/g, ' ')), 'pemantauan room baru: 3 titik');
   await foto('admin-project-baru');
+
+  // Undangan tersimpan: buat sekali, tampil sama setiap dibuka (tautan ringkas + QR)
+  t = await p.innerText('#trAKotakUnd');
+  cek(t.includes('belum punya undangan'), 'room baru tanpa sandi: belum ada undangan');
+  await p.fill('#trAUEmail', 'admin@bpkh.go.id');
+  await p.fill('#trAUSandi', 'rahasia123');
+  await p.click('#trAUBuat');
+  await p.waitForTimeout(800);
+  const und1 = await p.evaluate(() => ({ kode: document.querySelector('#trAKotakUnd .brKode').textContent, link: document.querySelector('#trAKotakUnd code').textContent, qr: !!document.querySelector('#trAKotakUnd .brQr svg') }));
+  cek(/^[A-Z2-9]{5}$/.test(und1.kode) && /^https:\/\/dkpoint\.pages\.dev\/\?u=[A-Za-z0-9_-]+$/.test(und1.link) && und1.qr, 'undangan: kode, tautan ringkas ?u=, dan QR tampil');
+  cek(und1.link.length < 170, 'tautan ringkas: ' + und1.link.length + ' karakter');
+  await foto('admin-undangan');
+  await p.click('#trAMuat');
+  await p.waitForTimeout(800);
+  const und2 = await p.evaluate(() => ({ kode: document.querySelector('#trAKotakUnd .brKode').textContent, link: document.querySelector('#trAKotakUnd code').textContent }));
+  cek(und2.kode === und1.kode && und2.link === und1.link, 'muat ulang: tautan dan kode sama (tidak dibuat ulang)');
+  await p.click('[data-m=setup]'); await p.waitForTimeout(300);
+  await p.click('[data-l="4"]'); await p.waitForTimeout(300);
+  cek((await p.innerText('#trALangkah')).includes(und1.kode), 'langkah Terbitkan menampilkan undangan yang sama');
+  // HP membaca undangan ringkas (www/js/mega-engine.js)
+  const AKAR_WWW = path.join(__dirname, '../../www');
+  const srv2 = http.createServer((q, r) => {
+    const f = path.join(AKAR_WWW, decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/, '/index.html'));
+    if (!f.startsWith(AKAR_WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
+    r.writeHead(200, { 'Content-Type': f.endsWith('.js') ? 'text/javascript' : 'text/html' }); fs.createReadStream(f).pipe(r);
+  }).listen(8796);
+  const hp = await b.newPage();
+  await hp.goto('http://127.0.0.1:8796/js/mega-engine.js').catch(() => {});
+  await hp.setContent('<html><body></body></html>');
+  await hp.addScriptTag({ url: 'http://127.0.0.1:8796/js/mega-engine.js' }).catch(e => console.log('muat mega-engine', e.message));
+  const isi = await hp.evaluate(async ([link, kode]) => {
+    const u = new URL(link).searchParams.get('u');
+    const d = await window.MegaEngine._bukaUndanganV3(u, kode);
+    let salah = '';
+    try { await window.MegaEngine._bukaUndanganV3(u, 'AAAAA'); } catch (e) { salah = e.message; }
+    return { d, salah };
+  }, [und1.link, und1.kode]).catch(e => ({ galat: e.message }));
+  cek(isi.d && isi.d.n === 'SUDESKA BLOK D' && isi.d.e === 'admin@bpkh.go.id' && isi.d.p === 'rahasia123' && isi.d.s === true && /Kode 5 huruf salah/.test(isi.salah), 'HP membuka undangan ringkas dengan kode benar, menolak kode salah' + (isi.galat ? ': ' + isi.galat : ''));
+  await hp.close(); srv2.close();
 
   cek(galat.length === 0, 'tanpa galat JS' + (galat.length ? ': ' + galat.join(' | ') : ''));
   await b.close(); srv.close();

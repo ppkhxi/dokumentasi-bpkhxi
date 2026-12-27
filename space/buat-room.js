@@ -19,17 +19,17 @@
     return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('dkpoint-undangan-v2'), iterations: 150000, hash: 'SHA-256' },
       bahan, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
-  async function segel(data, kode, kunci) {
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await kunciTurunan(kode, kunci), new TextEncoder().encode(JSON.stringify(data)));
-    return 'v2.' + b64url(iv) + '.' + b64url(ct);
-  }
+  // Undangan ringkas v3: ?u=<base64url([3][iv 12][kunci 9][AES-GCM(nama␟email␟sandi␟S)])>, dibaca www/js/mega-engine.js.
+  // Kode 5 huruf tidak ada di tautan; QR memuat tautan + &k=KODE supaya sekali pindai langsung bergabung.
   async function buatUndangan(nama, email, sandi, sudeska) {
     const kode = Array.from(crypto.getRandomValues(new Uint8Array(5))).map(x => ALFABET[x % ALFABET.length]).join('');
-    const kunci = b64url(crypto.getRandomValues(new Uint8Array(16)));
-    const token = 'DKP2-' + await segel({ v: 2, n: nama, e: email, p: sandi, t: Date.now() }, kode, kunci);
-    const link = URL_APP + '?undangan=' + encodeURIComponent(token) + '&kunci=' + encodeURIComponent(kunci) + (sudeska ? '&tipe=sudeska' : '');
-    return { kode, link, linkQr: link + '&kode=' + kode };
+    const kunciB = crypto.getRandomValues(new Uint8Array(9)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const isi = new TextEncoder().encode([nama, email, sandi, sudeska ? 'S' : ''].join('\u001f'));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await kunciTurunan(kode, b64url(kunciB)), isi));
+    const buf = new Uint8Array(22 + ct.length);
+    buf[0] = 3; buf.set(iv, 1); buf.set(kunciB, 13); buf.set(ct, 22);
+    const link = URL_APP + '?u=' + b64url(buf);
+    return { v: 3, room: nama, kode, link, linkQr: link + '&k=' + kode, sudeska: !!sudeska, dibuat: Date.now() };
   }
   // Undangan berisi kredensial: pastikan sandinya benar dulu, supaya petugas tidak menerima tautan yang gagal.
   async function periksaSandi(email, sandi) {
@@ -59,10 +59,54 @@
       if (sudeska) await ctx.tulisJson(folder, '_tipe.json', { tipe: 'sudeska', dibuat: Date.now(), oleh: email || ctx.emailLogin || '' });
     } else namaDemo.add(nama);
     if (isi) await isi(folder);
-    if (undangan && sudeska) { try { sessionStorage.setItem('trA_link', undangan.link); } catch (_) {} }
+    if (undangan) await simpanUndangan(folder, undangan);
     return { nama, undangan };
   }
-  const namaDemo = new Set();
+  const namaDemo = new Set(), undanganDemo = new Map();
+  // Undangan disimpan di folder room (_undangan.json) supaya tautan & QR tetap sama setiap kali dibuka.
+  async function simpanUndangan(folder, u) {
+    const ctx = C();
+    if (ctx.demo || !folder) { undanganDemo.set(u.room, u); return; }
+    await ctx.tulisJson(folder, '_undangan.json', u);
+  }
+  // Buat undangan baru untuk room yang sudah ada (menggantikan yang lama).
+  async function undanganBaru(folder, nama, email, sandi, sudeska) {
+    if (!sandi || !email) throw new Error('Isi email dan kata sandi MEGA untuk membuat undangan.');
+    if (!C().demo) await periksaSandi(email, sandi);
+    const u = await buatUndangan(normal(nama), email, sandi, sudeska);
+    await simpanUndangan(folder, u);
+    return u;
+  }
+  // Kartu tautan + QR (QR dibuat di perangkat, tidak lewat layanan lain).
+  function kartuUndangan(u) {
+    let qr = '';
+    try { if (typeof qrcode === 'function') { const q = qrcode(0, 'M'); q.addData(u.linkQr); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 2 }); } } catch (_) {}
+    const wa = 'https://wa.me/?text=' + encodeURIComponent('Undangan room ' + u.room + (u.sudeska ? ' (SUDESKA)' : '') + ' di aplikasi DKPoint:\n' + u.link + '\n\nKode 5 huruf dikirim terpisah.');
+    return '<div class="brUndangan"><div class="brUndKiri">' +
+      '<span class="kecil">Kode 5 huruf (kirim terpisah dari tautan)</span><b class="brKode">' + esc(u.kode) + '</b>' +
+      '<span class="kecil">Tautan undangan</span><code>' + esc(u.link) + '</code>' +
+      '<div class="brAksi kiri"><button type="button" class="tombol hantu kecil" data-salin="' + esc(u.link) + '">Salin tautan</button>' +
+      '<button type="button" class="tombol hantu kecil" data-salin="' + esc(u.kode) + '">Salin kode</button>' +
+      '<a class="tombol kecil" target="_blank" rel="noopener" href="' + esc(wa) + '">WhatsApp</a></div>' +
+      '<span class="kecil">Dibuat ' + esc(new Date(u.dibuat).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' })) + '</span></div>' +
+      (qr ? '<div class="brQr">' + qr + '<button type="button" class="tombol hantu kecil" data-unduhqr="' + esc(u.room) + '">Unduh QR</button><span class="kecil">QR sudah memuat kode: bagikan hanya ke petugas</span></div>' : '') + '</div>';
+  }
+  function pasangAksiUndangan(akar) {
+    akar.querySelectorAll('[data-salin]').forEach(b => b.onclick = async () => {
+      try { await navigator.clipboard.writeText(b.dataset.salin); b.textContent = 'Tersalin'; } catch (_) { b.textContent = 'Salin manual'; }
+    });
+    akar.querySelectorAll('[data-unduhqr]').forEach(b => b.onclick = () => {
+      const svg = b.parentNode.querySelector('svg'); if (!svg) return;
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas'); c.width = c.height = 1024;
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1024, 1024); g.drawImage(img, 0, 0, 1024, 1024);
+        const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'undangan_' + b.dataset.unduhqr.replace(/\s+/g, '_') + '.png';
+        document.body.appendChild(a); a.click(); a.remove();
+      };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    });
+  }
   const pesanGalat = err => { const m = String((err && err.message) || err); return /EBLOCKED|ENOENT|-9\b|password|credentials|EEXPIRED|-16\b/i.test(m) ? 'Email atau kata sandi MEGA salah. Room belum dibuat.' : m; };
 
   function dialogEl() {
@@ -117,22 +161,14 @@
 
   function hasil(nama, sudeska, u, teks) {
     const d = dialogEl();
-    const wa = u ? 'https://wa.me/?text=' + encodeURIComponent('Undangan room ' + nama + (sudeska ? ' (SUDESKA)' : '') + ' di aplikasi DKPoint:\n' + u.link + '\n\nKode 5 huruf dikirim terpisah.') : '';
     d.innerHTML = '<div class="brIsi"><div class="brKepala"><b>Room ' + esc(nama) + ' siap</b><button type="button" class="brTutup" aria-label="Tutup">×</button></div>' +
       '<p>' + esc(teks || (sudeska ? 'Room SUDESKA dibuat. Lanjutkan di tab SUDESKA: Setup project.' : 'Room dibuat di akun MEGA ini.')) + '</p>' +
-      (u ? '<div class="brUndangan"><span class="kecil">Kode 5 huruf (kirim terpisah dari tautan)</span><b class="brKode">' + esc(u.kode) + '</b>' +
-        '<span class="kecil">Tautan undangan</span><code>' + esc(u.link) + '</code>' +
-        '<div class="brAksi"><button class="tombol hantu" data-salin="' + esc(u.link) + '">Salin tautan</button>' +
-        '<button class="tombol hantu" data-salin="' + esc(u.kode) + '">Salin kode</button>' +
-        '<a class="tombol" target="_blank" rel="noopener" href="' + esc(wa) + '">Kirim tautan lewat WhatsApp</a></div>' +
-        '<p class="kecil">Tautan yang sama bisa dipakai di Setup SUDESKA untuk membuat tautan per kelompok.</p></div>'
+      (u ? kartuUndangan(u) + '<p class="kecil">Tautan dan QR ini tersimpan di room dan tetap sama; lihat lagi kapan saja di tab SUDESKA (Pemantauan atau langkah Terbitkan).</p>'
         : '<p class="kecil">Undangan belum dibuat. Buka Buat room lagi dengan nama room ini dan isi kata sandi untuk membuat undangan.</p>') +
       '<div class="brAksi"><button class="tombol" id="brSelesai">Selesai</button></div></div>';
     d.querySelector('.brTutup').onclick = () => d.close();
     $('brSelesai').onclick = () => d.close();
-    d.querySelectorAll('[data-salin]').forEach(b => b.onclick = async () => {
-      try { await navigator.clipboard.writeText(b.dataset.salin); b.textContent = 'Tersalin'; } catch (_) { b.textContent = 'Salin manual'; }
-    });
+    pasangAksiUndangan(d);
     if (!d.open) d.showModal();
   }
 
@@ -145,6 +181,6 @@
     b.onclick = () => buka(C() && C().roomDipilih());
     pil.insertAdjacentElement('afterend', b);
   }
-  window.BuatRoom = { buka, pasang, buat, hasil, normal, pesanGalat, _buatUndangan: buatUndangan };
+  window.BuatRoom = { buka, pasang, buat, hasil, normal, pesanGalat, kartuUndangan, pasangAksiUndangan, undanganBaru, undanganDemo, _buatUndangan: buatUndangan };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
 })();

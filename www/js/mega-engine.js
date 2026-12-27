@@ -213,12 +213,29 @@
     return JSON.parse(new TextDecoder().decode(pt));
   }
 
-  /* Membaca tiket: objek room, token v2 (butuh kode+kunci), atau format lama. */
+  /* Undangan ringkas v3 (dibuat spacedkpoint): satu parameter ?u=<base64url> berisi
+     [3][iv 12 byte][kunci 9 byte][AES-GCM("nama␟email␟sandi␟S")], kunci turunan sama dengan v2:
+     PBKDF2(kode 5 huruf + kunci). Tanpa kode, isi tidak bisa dibuka. "S" = room SUDESKA. */
+  async function bukaUndanganV3(isi, kode) {
+    if (!kode) throw new Error('Undangan ini perlu kode 5 huruf dari ketua regu');
+    let b;
+    try { b = bufDariB64url(isi); } catch (e) { throw new Error('Tautan undangan tidak lengkap'); }
+    if (b.length < 1 + 12 + 9 + 17 || b[0] !== 3) throw new Error('Tautan undangan tidak lengkap');
+    const k = await kunciTurunanUndangan(kode, b64urlDari(b.slice(13, 22)));
+    let pt;
+    try { pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(1, 13) }, k, b.slice(22)); }
+    catch (e) { throw new Error('Kode 5 huruf salah atau tautan undangan tidak cocok'); }
+    const f = new TextDecoder().decode(pt).split('\u001f');
+    return { v: 3, n: f[0] || '', e: f[1] || '', p: f[2] || '', s: f[3] === 'S' };
+  }
+
+  /* Membaca tiket: objek room, token v3/v2 (butuh kode), atau format lama. */
   async function bongkarTiket(raw, kode, kunci) {
     if (!raw) throw new Error('Data undangan kosong');
     if (typeof raw === 'object') return raw;
     raw = String(raw).trim();
 
+    if (raw.startsWith('DKP3.')) return bukaUndanganV3(raw.slice(5), kode);
     if (raw.startsWith('DKP2-')) return bukaSegelUndangan(raw.slice(5), kode, kunci);
     if (raw.startsWith('v2.')) return bukaSegelUndangan(raw, kode, kunci);
     if (raw.startsWith('DKP-')) raw = raw.slice(4);
@@ -539,6 +556,7 @@
     },
 
     normalisasiNamaRoom(nama) { return normalisasiNamaRoom(nama); },
+    _bukaUndanganV3: bukaUndanganV3,
 
     // Anggota regu bergabung via link/QR undangan + kode 5 huruf
     async gabungRoom(inputUndangan, kodeAwal) {
@@ -547,7 +565,13 @@
       let kode = String(kodeAwal || '').trim().toUpperCase();
       let kunci = '';
 
-      if (raw.includes('undangan=')) {
+      // Undangan ringkas v3: ...?u=<isi>[&k=KODE]
+      const m3 = /[?&#]u=([A-Za-z0-9_-]+)/.exec(raw);
+      if (m3 && !raw.includes('undangan=')) {
+        const mk = /[?&#]k=([A-Za-z0-9]+)/.exec(raw);
+        raw = 'DKP3.' + m3[1];
+        kode = (mk ? mk[1] : kode).trim().toUpperCase();
+      } else if (raw.includes('undangan=')) {
         try {
           const u = new URL(raw, location.origin);
           raw = u.searchParams.get('undangan') || raw;
@@ -570,6 +594,7 @@
 
       const namaRoom = normalisasiNamaRoom(data.n);
       if (!namaRoom) throw new Error('Nama room pada undangan tidak valid');
+      if (data.s) { try { localStorage.setItem('tr_tipe_tertunda', 'sudeska'); } catch (_) {} }
       let hostEmail = data.e || data.h || '';
       let tiketAuth = raw;
 

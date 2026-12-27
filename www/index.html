@@ -22,11 +22,11 @@
 <script src="js/mega-engine.js"></script>
 <script src="js/qrcode.js"></script>
 <script src="peta.js"></script>
-<script src="js/ptt.js?v=4.27.0"></script>
+<script src="js/ptt.js?v=4.27.1"></script>
 <script src="js/titik-rencana-logika.js"></script>
 <script src="js/titik-rencana.js"></script>
 <link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/baru.css?v=4.27.0">
+<link rel="stylesheet" href="css/baru.css?v=4.27.1">
 </head>
 <body data-layar="login">
 <script>/* Gaya tampilan dikunci ke modern (Material You); pilihan skin dihapus. */
@@ -152,7 +152,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
               Belum punya akun? <a href="https://mega.nz/register" target="_blank" rel="noopener">Daftar gratis di MEGA</a>
             </p>
           </details>
-          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.27.0</span></div>
+          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.27.1</span></div>
           </div>
         </div>
       </div>
@@ -1083,7 +1083,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
    PORTAL DOKUMENTASI
    PWA satu halaman — satu layar aktif dalam satu waktu.
    ======================================================================= */
-const VERSI = '4.27.0';
+const VERSI = '4.27.1';
 if(/DokumentasiApp/.test(navigator.userAgent)) document.documentElement.classList.add('app-native');
 
 /* Mode jalan: 'apk' (wrapper native), 'pwa' (terpasang ke layar utama), atau 'web'. */
@@ -7874,7 +7874,7 @@ function dialogGabungRoom(awal) {
   dialog('<h3>Gabung Room Tim</h3>'+
     '<p style="font-size:13px;color:var(--teks-2);margin:0 0 10px">Tempel <b>tautan undangan</b> dari ketua regu, lalu masukkan <b>kode 5 huruf</b> yang diberikan terpisah. Bisa juga langsung scan QR undangan.</p>'+
     '<label class="f" for="inTokenGabung" style="margin-top:0">Tautan Undangan</label>'+
-    '<input class="f" id="inTokenGabung" placeholder="https://…?undangan=…" autocomplete="off" value="'+esc(tautanAwal)+'">'+
+    '<input class="f" id="inTokenGabung" placeholder="https://dkpoint.pages.dev/?u=…" autocomplete="off" value="'+esc(tautanAwal)+'">'+
     '<label class="f" for="inKodeGabung">Kode Undangan (5 Huruf)</label>'+
     '<input class="f" id="inKodeGabung" placeholder="Contoh: K7QP2" maxlength="5" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:3px;font-weight:700;text-align:center" value="'+esc(kodeAwal)+'">'+
     '<button class="tombol sekunder" id="btnScanQr" style="width:100%;margin-top:10px">Scan QR Undangan</button>'+
@@ -7894,7 +7894,7 @@ function dialogGabungRoom(awal) {
     const token = ($('inTokenGabung').value || '').trim();
     const kode = (($('inKodeGabung') && $('inKodeGabung').value) || '').trim().toUpperCase();
     if(!token){ pesan('Tautan undangan tidak boleh kosong'); return; }
-    if(!kode && !token.startsWith('DKP-') && !/[?&]kode=/.test(token)){ pesan('Masukkan kode undangan 5 huruf dari ketua regu'); if($('inKodeGabung')) $('inKodeGabung').focus(); return; }
+    if(!kode && !token.startsWith('DKP-') && !/[?&](kode|k)=/.test(token)){ pesan('Masukkan kode undangan 5 huruf dari ketua regu'); if($('inKodeGabung')) $('inKodeGabung').focus(); return; }
     $('btnProsesGabungRoom').disabled = true;
     $('btnProsesGabungRoom').textContent = 'Menghubungkan…';
     try{
@@ -8193,6 +8193,21 @@ function keluarDariRoom(idAtauNama){
 
 /* Link undangan dibuka di HP */
 async function terimaUndangan(q){
+  // Undangan ringkas v3 (?u=...&k=KODE): jadikan bentuk yang sama dengan v2 di bawah.
+  if(q.get('u') && !q.get('undangan')){
+    const kode3 = (q.get('k') || '').trim().toUpperCase();
+    const lengkap3 = location.origin + location.pathname + '?u=' + q.get('u') + (kode3 ? '&k=' + kode3 : '');
+    history.replaceState(history.state, '', location.pathname);
+    if(!kode3){ setTimeout(()=>dialogGabungRoom({ tautan: lengkap3, kode: '' }), 500); return true; }
+    try{
+      const room = await MegaEngine.gabungRoom(lengkap3, kode3);
+      S.rooms = MegaEngine.ambilSemuaRoom(); simpanRooms();
+      S.room = room.nama; localStorage.setItem('bpkh_room', room.nama);
+      dialog('<h3>Undangan Diterima!</h3><p>Perangkat ini sekarang terhubung ke room <b>'+esc(room.nama)+'</b>.'+
+        (room.hostEmail ? '<br>Host: <b>'+esc(room.hostEmail)+'</b>' : '')+'</p><button class="tombol" onclick="tutupDialog()">Mengerti</button>');
+      return true;
+    }catch(e){ pesan('Undangan gagal dibaca: ' + e.message); return false; }
+  }
   const tokenUndangan = q.get('undangan');
   const namaLegacy = q.get('room');
 

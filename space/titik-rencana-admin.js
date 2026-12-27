@@ -56,6 +56,37 @@
     }
     return hasil;
   }
+  // Undangan room tersimpan (_undangan.json, ditulis buat-room.js) supaya tautan & QR tidak dibuat ulang.
+  async function bacaUndangan() {
+    const ctx = C();
+    if (ctx.demo) return (window.BuatRoom && window.BuatRoom.undanganDemo.get(ctx.roomDipilih())) || null;
+    try { const u = await baca('_undangan.json'); return u && u.link && u.kode ? u : null; } catch (_) { return null; }
+  }
+  // Kotak undangan: tampilkan yang tersimpan; buat baru hanya bila diminta (butuh kata sandi MEGA).
+  function kotakUndangan() {
+    const u = A.undangan, BR = window.BuatRoom;
+    if (!BR) return '';
+    return '<div class="trA-kartu" id="trAKotakUnd"><h3>Undangan petugas</h3>' +
+      (u ? BR.kartuUndangan(u) : '<p class="kecil">Room ini belum punya undangan tersimpan.</p>') +
+      '<details' + (u ? '' : ' open') + ' class="trA-undBaru"><summary class="kecil">' + (u ? 'Buat undangan baru (kode dan QR baru)' : 'Buat undangan') + '</summary>' +
+      '<div class="trA-form">' + isian('Email akun MEGA', 'trAUEmail', C().emailLogin, '', 'email') +
+      '<label>Kata sandi MEGA<input id="trAUSandi" type="password" autocomplete="current-password"></label></div>' +
+      '<p class="trA-merah kecil" id="trAUGalat"></p><button type="button" class="tombol hantu" id="trAUBuat">' + (u ? 'Buat undangan baru' : 'Buat undangan') + '</button></details></div>';
+  }
+  function pasangKotakUndangan() {
+    const box = $('trAKotakUnd'); if (!box || !window.BuatRoom) return;
+    window.BuatRoom.pasangAksiUndangan(box);
+    $('trAUBuat').onclick = async () => {
+      const b = $('trAUBuat'), g = $('trAUGalat'); g.textContent = '';
+      if (A.undangan && !confirm('Buat undangan baru dengan kode dan QR baru? Tautan lama tetap bisa dipakai selama kata sandi MEGA tidak diganti; untuk mematikannya, ganti kata sandi MEGA lalu buat undangan baru.')) return;
+      b.disabled = true; b.textContent = 'Membuat…';
+      try {
+        const fr = C().demo ? null : await folderRoom(true);
+        A.undangan = await window.BuatRoom.undanganBaru(fr, C().roomDipilih(), nilai('trAUEmail'), $('trAUSandi').value, true);
+        gambar();
+      } catch (e) { g.textContent = 'Gagal: ' + window.BuatRoom.pesanGalat(e); b.disabled = false; b.textContent = 'Buat undangan'; }
+    };
+  }
   async function tulis(nama, obj) {
     if (C().demo) { A.demo.set(nama, JSON.stringify(obj)); return; }
     const fr = await folderRoom(true);
@@ -83,6 +114,7 @@
     A.keputusan = (await baca('_tr_keputusan.json')) || { v: 1, titik: {} };
     if (!A.keputusan.titik || typeof A.keputusan.titik !== 'object') A.keputusan.titik = {};
     A.hp = (await bacaPola(/^_tr_progres_.+\.json$/)).filter(h => h && h.id);
+    A.undangan = await bacaUndangan();
     hitungGabungan();
     if (!A.rencana) {
       // Room tanpa rencana: tampilkan ajakan membuat project baru (room baru), bukan menerbitkan ke room ini.
@@ -357,9 +389,9 @@
       (masalah.length ? '<div class="trA-peringatan">' + masalah.map(esc).join('<br>') + '</div>' : '') +
       (r && r.terkunci ? '<div class="trA-peringatan">Rencana sedang dikunci untuk BA. Buka kunci dulu di Pemantauan.</div>' : '') +
       '<button class="tombol utama" id="trATerbit"' + (masalah.length || (r && r.terkunci) ? ' disabled' : '') + '>Terbitkan rencana</button>' +
-      '<div id="trAUndangan">' + undanganKelompok(r) + '</div>';
+      ((r && (r.kelompok || []).length) ? '<div id="trAUndangan">' + undanganKelompok(r) + '</div>' : '') + kotakUndangan();
     $('trATerbit').onclick = terbitkan;
-    pasangUndangan();
+    pasangUndangan(); pasangKotakUndangan();
     simpanForm = () => {};
   }
 
@@ -386,7 +418,7 @@
           await ctx.tulisJson(folder, '_tr_rencana.json', baru);
         } });
       $('trASandi').value = '';
-      A.baru = false; A.draf = null; A.mode = 'pantau'; A.roomMuat = null; A.saring = 'semua';
+      A.baru = false; A.draf = null; A.mode = 'pantau'; A.roomMuat = null; A.saring = 'semua'; A.undangan = h.undangan || null;
       if (!ctx.demo) await ctx.muatData(true);
       ctx.pilihRoom(h.nama);
       window.BuatRoom.hasil(h.nama, true, h.undangan, 'Rencana ' + (baru.project.nama || '') + ' (' + baru.titik.length + ' titik) terbit di room SUDESKA baru ini. Bagikan tautan dan kode ke petugas; HP mengambil rencana saat sinkron.');
@@ -484,6 +516,7 @@
             '<div class="trA-kel"><div><b><i style="background:' + h.warna + '"></i>' + esc(h.nama) + '</b><span>' + h.titik + ' titik</span></div>' +
             '<small>' + (h.tsSync ? 'Sinkron terakhir ' + esc(tgl(h.tsSync)) : 'Belum sinkron') + (h.alasan ? ' · ' + h.alasan + ' beralasan' : '') + '</small></div>').join('')
             : '<p class="kecil">Belum ada HP yang sinkron.</p>') + '</div>') +
+        kotakUndangan() +
         '<div class="trA-kartu"><h3>Berita acara</h3>' +
           (r.terkunci ? '' : '<button class="tombol utama" id="trAKunci">Kunci untuk BA</button>') +
           (tanpaSinkron.length && !r.terkunci ? '<p class="kecil">Belum sinkron: ' + esc(tanpaSinkron.map(k => k.nama).join(', ')) + '. Mengunci butuh catatan.</p>' : '') +
@@ -496,6 +529,7 @@
     $('trARekap').onclick = rekap;
     $('trACsv').onclick = eksporCsv;
     $('trAMuat').onclick = muat;
+    pasangKotakUndangan();
     gambarTampil();
     if (A.pilih) detail(A.pilih);
   }

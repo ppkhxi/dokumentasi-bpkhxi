@@ -730,3 +730,9 @@ small.trA-ok{color:#15803D}
 .versi-space{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:999px;background:var(--surface-3);color:var(--teks-2);font-size:10.5px;font-weight:650;white-space:nowrap;vertical-align:middle}
 .login-merek .versi-space{align-self:flex-start;width:auto;margin:6px 0 0;background:rgba(255,255,255,.14);color:#CFE6FA}
 .versi-baru{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483000;border:1px solid var(--biru);background:var(--biru-muda);color:var(--biru-2);font:650 12.5px/1 var(--font);padding:10px 16px;border-radius:999px;cursor:pointer;box-shadow:var(--shadow-md)}
+.brUndangan{flex-direction:row!important;gap:16px!important;align-items:flex-start;flex-wrap:wrap}
+.brUndKiri{display:flex;flex-direction:column;gap:6px;flex:1 1 240px;min-width:0}
+.brQr{display:flex;flex-direction:column;align-items:center;gap:6px;flex:0 0 auto;max-width:190px;text-align:center}
+.brQr svg{width:170px;height:170px;background:#fff;border:1px solid var(--garis);border-radius:8px}
+.brAksi.kiri{justify-content:flex-start}
+.trA-undBaru{margin-top:10px}.trA-undBaru summary{cursor:pointer}
