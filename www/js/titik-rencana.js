@@ -880,8 +880,21 @@
     if (ada) localStorage.setItem(kunciSudeska(), '1');
     return ada || localStorage.getItem(kunciSudeska()) === '1';
   }
+  // Room tanpa rencana di HP (baru bergabung): ambil rencana langsung, tanpa menunggu tombol Sinkron.
+  // Diulang paling cepat 20 detik bila belum berhasil; setelah ada rencana ikut jadwal biasa (10 menit).
+  async function tarikRencanaAwal() {
+    if (!S.room || room() === 'LOKAL' || TR._tarikAwal) return;
+    let ada = false;
+    try { ada = !!(await simpan.ambilRencana(room())); } catch (e) {}
+    if (ada) return;
+    TR._tarikAwal = true;
+    try { if (await sinkronLatar(20 * 1000)) await perbaruiKartu(); } finally { TR._tarikAwal = false; }
+  }
+  window.addEventListener('online', () => { tarikRencanaAwal(); sinkronLatar(60 * 1000); });
+
   async function perbaruiKartu() {
     const b = el('btnTitikRencana'); if (!b) return;
+    if (!TR._tarikAwal) setTimeout(tarikRencanaAwal, 300);
     const sudeska = await modeSudeska();
     terapkanTema(sudeska);
     if (sudeska || localStorage.getItem('tr_uji') === '1') b.style.removeProperty('display');
@@ -910,5 +923,5 @@
     return TR._pindah[id] || {};
   }
 
-  Object.assign(TR, { modeSudeska, terapkanTema, gambarWatermark, siapkanFoto, bacaKompas, zonaArah, sinkron, sinkronLatar, perbaruiKartu, pilihKelompok, dataTitikTerbaru, bukaLayar, mulaiPantau, hentikanPantau, fotoTitik, lengkapiRekaman, setelahFoto, saatPindahLayar, gambarSemua });
+  Object.assign(TR, { tarikRencanaAwal, modeSudeska, terapkanTema, gambarWatermark, siapkanFoto, bacaKompas, zonaArah, sinkron, sinkronLatar, perbaruiKartu, pilihKelompok, dataTitikTerbaru, bukaLayar, mulaiPantau, hentikanPantau, fotoTitik, lengkapiRekaman, setelahFoto, saatPindahLayar, gambarSemua });
 })();

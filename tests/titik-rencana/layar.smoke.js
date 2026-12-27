@@ -135,6 +135,16 @@ const cek = (ok, teks) => { console.log((ok ? 'ok   ' : 'GAGAL') + ' ' + teks); 
       tarikJsonRoomPola: async (r, pola) => [...c.keys()].filter(k => k.startsWith(r + '/') && pola.test(k.slice(r.length + 1))).map(k => ({ nama: k, isi: c.get(k) }))
     });
   }, [LAT0]);
+  // HP baru bergabung ke room yang sudah punya rencana: rencana ditarik otomatis tanpa tombol Sinkron
+  const otomatis = await p.evaluate(async () => {
+    __cloud.set('BARU/_tr_rencana.json', { v: 1, versi: 5, project: { nama: 'Blok Baru' }, buffer_m: 15, titik: [{ pal: 'X1', lat: -7, lon: 110, ket: '' }, { pal: 'X2', lat: -7.001, lon: 110, ket: '' }] });
+    S.room = 'BARU'; ke('beranda');
+    await TR.perbaruiKartu();
+    for (let i = 0; i < 30; i++) { await new Promise(r => setTimeout(r, 200)); if (document.body.classList.contains('tema-sudeska')) break; }
+    const kartu = getComputedStyle(document.getElementById('btnTitikRencana')).display !== 'none';
+    return { tema: document.body.classList.contains('tema-sudeska'), kartu, layar: window.LAYAR_NAMA };
+  });
+  cek(otomatis.tema && otomatis.kartu, 'room baru: rencana langsung tersinkron tanpa tombol Sinkron (' + JSON.stringify(otomatis) + ')');
   await p.evaluate(async () => { S.room = 'UJI'; ke('titik'); await new Promise(r => setTimeout(r, 500)); await TR.sinkron(true); });
   await p.waitForTimeout(800);
   cek((await p.evaluate(() => document.getElementById('dialogIsi').innerText)).includes('Pilih kelompok'), 'rencana admin berkelompok: petugas diminta memilih kelompok');
@@ -145,7 +155,7 @@ const cek = (ok, teks) => { console.log((ok ? 'ok   ' : 'GAGAL') + ' ' + teks); 
   cek(!t.includes('RB.4'), 'hanya titik kelompok sendiri yang tampil');
   cek(await p.evaluate(() => TR.gabungan.kunjungan['RB.3'].foto.some(f => f.oleh === 'Budi')), 'foto HP lain ikut di gabungan');
   cek(/RB\.2[\s\S]*?Foto ulang diminta/.test(t), 'keputusan admin minta foto ulang tampil');
-  const naik = await p.evaluate(() => [...__cloud.entries()].filter(([k, v]) => /_tr_progres_DEWI-/.test(k)).map(x => x[1])[0]);
+  const naik = await p.evaluate(() => [...__cloud.entries()].filter(([k, v]) => /^UJI\/_tr_progres_DEWI-/.test(k)).map(x => x[1])[0]);
   cek(naik && naik.kelompok === 'K1' && Object.keys(naik.kunjungan).length >= 2, 'progres HP ini terkirim ke Cloud dengan kelompok');
   await foto(p, 'tr-sinkron');
   // Foto yang diambil saat unggah berjalan tidak boleh hilang

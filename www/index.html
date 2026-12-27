@@ -22,11 +22,11 @@
 <script src="js/mega-engine.js"></script>
 <script src="js/qrcode.js"></script>
 <script src="peta.js"></script>
-<script src="js/ptt.js?v=4.27.1"></script>
+<script src="js/ptt.js?v=4.27.2"></script>
 <script src="js/titik-rencana-logika.js"></script>
 <script src="js/titik-rencana.js"></script>
 <link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/baru.css?v=4.27.1">
+<link rel="stylesheet" href="css/baru.css?v=4.27.2">
 </head>
 <body data-layar="login">
 <script>/* Gaya tampilan dikunci ke modern (Material You); pilihan skin dihapus. */
@@ -152,7 +152,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
               Belum punya akun? <a href="https://mega.nz/register" target="_blank" rel="noopener">Daftar gratis di MEGA</a>
             </p>
           </details>
-          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.27.1</span></div>
+          <div class="lb-versi">Dokumentasi <span id="loginVersi">v4.27.2</span></div>
           </div>
         </div>
       </div>
@@ -1083,7 +1083,7 @@ try{document.body.setAttribute('data-tema','modern');document.body.classList.add
    PORTAL DOKUMENTASI
    PWA satu halaman — satu layar aktif dalam satu waktu.
    ======================================================================= */
-const VERSI = '4.27.1';
+const VERSI = '4.27.2';
 if(/DokumentasiApp/.test(navigator.userAgent)) document.documentElement.classList.add('app-native');
 
 /* Mode jalan: 'apk' (wrapper native), 'pwa' (terpasang ke layar utama), atau 'web'. */
@@ -7902,6 +7902,7 @@ function dialogGabungRoom(awal) {
       S.rooms = MegaEngine.ambilSemuaRoom();
       simpanRooms();
       pilihRoom(room.nama);
+      setTimeout(()=>{ if(window.TR && TR.perbaruiKartu) TR.perbaruiKartu(); }, 1200);
       dialog('<h3>Berhasil Bergabung!</h3>'+
         '<p>Anda sekarang tergabung dalam room <b>'+esc(room.nama)+'</b>.'+
         (room.hostEmail ? '<br>Host / Penyimpan Cloud: <b>'+esc(room.hostEmail)+'</b>' : '')+
@@ -8203,6 +8204,7 @@ async function terimaUndangan(q){
       const room = await MegaEngine.gabungRoom(lengkap3, kode3);
       S.rooms = MegaEngine.ambilSemuaRoom(); simpanRooms();
       S.room = room.nama; localStorage.setItem('bpkh_room', room.nama);
+      setTimeout(()=>{ if(window.TR && TR.perbaruiKartu) TR.perbaruiKartu(); }, 1200);
       dialog('<h3>Undangan Diterima!</h3><p>Perangkat ini sekarang terhubung ke room <b>'+esc(room.nama)+'</b>.'+
         (room.hostEmail ? '<br>Host: <b>'+esc(room.hostEmail)+'</b>' : '')+'</p><button class="tombol" onclick="tutupDialog()">Mengerti</button>');
       return true;
@@ -8227,6 +8229,7 @@ async function terimaUndangan(q){
       simpanRooms();
       S.room = room.nama;
       localStorage.setItem('bpkh_room', room.nama);
+      setTimeout(()=>{ if(window.TR && TR.perbaruiKartu) TR.perbaruiKartu(); }, 1200);
       dialog('<h3>Undangan Diterima!</h3>'+
         '<p>Perangkat ini sekarang terhubung ke room <b>'+esc(room.nama)+'</b>.'+
         (room.hostEmail ? '<br>Host: <b>'+esc(room.hostEmail)+'</b>' : '')+
