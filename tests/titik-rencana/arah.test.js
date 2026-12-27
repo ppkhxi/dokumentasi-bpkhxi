@@ -85,3 +85,13 @@ t.test('kode verifikasi 8 huruf, sama untuk data sama, beda bila diubah', () => 
 t.test('titik segaris tidak membentuk zona', () => {
   assert.deepEqual(L.zonaArahNomor({ titik: [di('A', 0, 0), di('B', 0, 50), di('C', 0, 100)] }), {});
 });
+
+t.test('poligon kosong dari admin: tidak ada zona dari urutan titik', () => {
+  assert.deepEqual(L.zonaArahNomor({ titik: kotak, poligon: [] }), {});
+});
+
+t.test('dua poligon: tiap titik memakai cincinnya sendiri', () => {
+  const kanan = [di('E', 200, 0), di('F', 300, 0), di('G', 300, 100)];
+  const z = L.zonaArahNomor({ titik: kotak.concat(kanan), poligon: [['A', 'B', 'C', 'D'], ['E', 'F', 'G']] });
+  dekat(z.A.lebar, 90); dekat(z.F.lebar, 90); dekat(z.E.lebar, 45);
+});

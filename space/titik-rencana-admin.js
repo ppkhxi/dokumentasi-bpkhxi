@@ -13,7 +13,17 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ALASAN = ['Patok hilang', 'Patok tertimbun', 'Longsor / banjir', 'Akses ditolak', 'Tidak aman', 'Patok tidak ditemukan', 'Lainnya'];
-  const KODE = { P01: 'Di luar zona', P02: 'GPS lemah', P03: 'Tanpa geotag', P04: 'Lebih dekat ke titik lain' };
+  const KODE = { P01: 'Di luar zona', P02: 'GPS lemah', P03: 'Tanpa geotag', P04: 'Lebih dekat ke titik lain', P08: 'Arah nomor PAL ke dalam poligon' };
+  const ARAH8 = ['U', 'TL', 'T', 'TG', 'S', 'BD', 'B', 'BL'];
+  const teksArah = d => d == null || !isFinite(d) ? '-' : Math.round(((d % 360) + 360) % 360) + '° ' + ARAH8[Math.round((((d % 360) + 360) % 360) / 45) % 8];
+  // Status penomoran PAL dari foto utama (atau foto terakhir yang punya arah).
+  function arahFoto(s) {
+    const ada = s.foto.filter(f => f.arahSesuai != null);
+    return ada.find(f => f.id === s.fotoUtama) || ada.sort((a, b) => b.waktu - a.waktu)[0] || null;
+  }
+  const teksNomor = f => !f ? '-' : f.arahSesuai ? 'Sesuai' : 'Tidak sesuai (P08)';
+  function zonaRencana() { return A._zonaUntuk === A.rencana ? A._zona : (A._zonaUntuk = A.rencana, A._zona = L.zonaArahNomor(A.rencana)); }
+
   const WARNA_KEL = ['#0A84FF', '#7C3AED', '#0891B2', '#DB2777', '#65A30D', '#EA580C'];
 
   const A = {
@@ -59,6 +69,8 @@
     const ctx = C();
     if (!ctx.storage && !ctx.demo) { w.innerHTML = '<p class="kecil">Login MEGA dulu.</p>'; return; }
     if (!ctx.roomDipilih()) { w.innerHTML = '<p class="kecil">Pilih <b>Room</b> dulu di dropdown atas. Satu room = satu project titik rencana.</p>'; return; }
+    // Pindah room: buang draf setup room sebelumnya supaya tidak terbit ke room yang salah.
+    if (A.roomMuat !== ctx.roomDipilih()) { A.roomMuat = ctx.roomDipilih(); A.draf = null; A.pilih = null; A.mode = 'pantau'; A.langkah = 1; }
     w.innerHTML = '<p class="kecil">Memuat titik rencana…</p>';
     if (ctx.demo && !A.demo.size) isiDemo();
     A.rencana = await baca('_tr_rencana.json');
@@ -102,7 +114,7 @@
     const r = A.rencana;
     A.draf = r ? JSON.parse(JSON.stringify(r)) : {
       v: 1, project: { nama: '', surat: '', lokasi: '', zonaUtm: 49, mulai: '', tenggat: '' }, buffer_m: 15,
-      kodeAktif: ['P01', 'P02', 'P03', 'P04'], alasan: ALASAN.slice(), kelompok: [], titik: []
+      kodeAktif: ['P01', 'P02', 'P03', 'P04', 'P08'], kelonggaranArah: 15, alasan: ALASAN.slice(), kelompok: [], titik: []
     };
     A.langkah = r ? 3 : 1;
     return A.draf;
@@ -148,43 +160,88 @@
   }
 
   function langkah2(d, w) {
-    const cek = periksaTitik(d);
+    const cek = periksaTitik(d), zonaD = L.zonaArahNomor(d);
     w.innerHTML = '<h3>Impor titik rencana</h3>' +
-      '<p class="kecil">CSV (kolom PAL/nama, X/Y atau lat/lon, keterangan) atau Shapefile titik dalam ZIP. Koordinat UTM memakai zona ' + esc(d.project.zonaUtm) + 'S dari langkah 1.</p>' +
-      '<div class="trA-baris"><input type="file" id="trAFile" accept=".csv,.txt,.zip"><span class="kecil" id="trAInfo">' + d.titik.length + ' titik</span></div>' +
-      (d.titik.length ? '<div class="trA-dua"><div>' + petaSvg(d.titik, { buffer: d.buffer_m, dekat: cek.dekat }) + '</div><div class="trA-gulir"><table class="trA-tabel"><thead><tr><th>PAL</th><th>Lintang</th><th>Bujur</th><th>Keterangan</th></tr></thead><tbody>' +
-        d.titik.map(t => '<tr class="' + (cek.dekat.has(t.pal) ? 'trA-dekat' : '') + '"><td>' + esc(t.pal) + '</td><td>' + t.lat.toFixed(6) + '</td><td>' + t.lon.toFixed(6) + '</td><td>' + esc(t.ket || '') +
-          (cek.dekat.has(t.pal) ? ' <span class="trA-chip kode">Terlalu dekat</span>' : '') + '</td></tr>').join('') + '</tbody></table></div></div>' : '') +
+      '<p class="kecil">CSV (kolom PAL/nama, X/Y atau lat/lon, keterangan), Shapefile dalam ZIP, GeoJSON, atau KML. Berkas spasial boleh berisi <b>titik dan poligon</b>: poligon menjadi batas untuk menilai arah nomor PAL (nomor harus menghadap ke luar poligon). Sudut poligon dicocokkan ke titik terdekat (sampai 5 m); poligon tanpa titik membuat titik dari sudutnya. Tanpa poligon, urutan titik dianggap keliling batas. Koordinat UTM di CSV memakai zona ' + esc(d.project.zonaUtm) + 'S dari langkah 1.</p>' +
+      '<div class="trA-baris"><input type="file" id="trAFile" accept=".csv,.txt,.zip,.geojson,.json,.kml"><span class="kecil" id="trAInfo">' + d.titik.length + ' titik · ' + (Array.isArray(d.poligon) ? d.poligon.length + ' poligon' : 'batas dari urutan titik') + '</span></div>' +
+      (d.titik.length ? '<div class="trA-dua"><div>' + petaSvg(d.titik, { buffer: d.buffer_m, dekat: cek.dekat, rencana: d }) + '</div><div class="trA-gulir"><table class="trA-tabel"><thead><tr><th>PAL</th><th>Lintang</th><th>Bujur</th><th>Arah nomor</th><th>Keterangan</th></tr></thead><tbody>' +
+        d.titik.map(t => { const z = zonaD[t.pal]; return '<tr class="' + (cek.dekat.has(t.pal) ? 'trA-dekat' : '') + '"><td>' + esc(t.pal) + '</td><td>' + t.lat.toFixed(6) + '</td><td>' + t.lon.toFixed(6) + '</td><td>' + (z ? teksArah(z.rencana) : '<span class="kecil">tidak dinilai</span>') + '</td><td>' + esc(t.ket || '') +
+          (cek.dekat.has(t.pal) ? ' <span class="trA-chip kode">Terlalu dekat</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>' : '') +
       (cek.pesan.length ? '<div class="trA-peringatan">' + cek.pesan.slice(0, 12).map(esc).join('<br>') + '</div>' : '') +
       (A.rencana ? '<p class="kecil">Mengganti titik setelah terbit membuat versi rencana baru. Progres yang sudah ada tetap tersimpan per nama titik.</p>' : '');
     $('trAFile').onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
       let r;
-      if (/\.zip$/i.test(f.name)) r = await bacaShp(f, d);
+      if (/\.zip$/i.test(f.name)) r = await bacaShp(f);
+      else if (/\.(geojson|json)$/i.test(f.name)) { try { r = dariGeojson(JSON.parse(await f.text())); } catch (er) { r = { titik: [], galat: ['GeoJSON tidak terbaca: ' + er.message] }; } }
+      else if (/\.kml$/i.test(f.name)) r = dariGeojson(kmlKeGeojson(await f.text()));
       else r = L.bacaCsvRencana(await f.text(), { zonaUtm: d.project.zonaUtm, selatan: true });
       if (!r.titik.length) { C().status((r.galat || ['Tidak ada titik terbaca']).join(' '), true); return; }
       d.titik = r.titik;
+      if (r.poligon) d.poligon = r.poligon; else delete d.poligon;
+      if (r.galat && r.galat.length) C().status(r.galat.slice(0, 3).join(' · '), true);
       d.kelompok.forEach(k => { k.titik = (k.titik || []).filter(p => r.titik.some(t => t.pal === p)); });
       C().status(r.titik.length + ' titik terbaca' + (r.galat.length ? ' · ' + r.galat.length + ' peringatan' : ''));
       gambarSetup();
     };
     simpanForm = () => {};
   }
-  async function bacaShp(f, d) {
+  async function bacaShp(f) {
     if (!window.shp) return { titik: [], galat: ['Pembaca Shapefile tidak tersedia'] };
     try {
       let gj = await window.shp(await f.arrayBuffer());
       if (Array.isArray(gj)) gj = { features: gj.flatMap(x => x.features || []) };
-      const titik = [], galat = [];
-      (gj.features || []).forEach((ft, i) => {
-        const g = ft.geometry; if (!g || g.type !== 'Point') return;
-        const pr = ft.properties || {}, kunci = Object.keys(pr);
-        const ambil = (...n) => { const k = kunci.find(x => n.includes(x.toLowerCase())); return k ? pr[k] : ''; };
-        titik.push({ pal: String(ambil('pal', 'nama', 'name', 'titik', 'kode', 'no') || ('T' + (i + 1))), lon: g.coordinates[0], lat: g.coordinates[1], ket: String(ambil('ket', 'keterangan', 'deskripsi') || '') });
-      });
-      if (!titik.length) galat.push('Shapefile tidak berisi titik (Point).');
-      return { titik, galat };
+      return dariGeojson(gj);
     } catch (e) { return { titik: [], galat: ['Shapefile tidak terbaca: ' + (e.message || e)] }; }
+  }
+  // KML -> GeoJSON sederhana (titik dan poligon; atribut dari name/ExtendedData).
+  function kmlKeGeojson(teks) {
+    const doc = new DOMParser().parseFromString(teks, 'text/xml'), fitur = [];
+    const koord = el => (el ? el.textContent.trim().split(/\s+/) : []).map(c => c.split(',').map(Number)).filter(a => a.length >= 2 && isFinite(a[0]) && isFinite(a[1])).map(a => [a[0], a[1]]);
+    doc.querySelectorAll('Placemark').forEach(pm => {
+      const pr = {}, nm = pm.querySelector(':scope > name'); if (nm) pr.name = nm.textContent.trim();
+      pm.querySelectorAll('ExtendedData Data').forEach(d => { const v = d.querySelector('value'); if (d.getAttribute('name')) pr[d.getAttribute('name')] = v ? v.textContent : ''; });
+      pm.querySelectorAll('ExtendedData SimpleData').forEach(d => { if (d.getAttribute('name')) pr[d.getAttribute('name')] = d.textContent; });
+      pm.querySelectorAll('Point').forEach(p => { const c = koord(p.querySelector('coordinates'))[0]; if (c) fitur.push({ properties: pr, geometry: { type: 'Point', coordinates: c } }); });
+      pm.querySelectorAll('Polygon').forEach(p => { const c = koord(p.querySelector('outerBoundaryIs coordinates')); if (c.length >= 3) fitur.push({ properties: pr, geometry: { type: 'Polygon', coordinates: [c] } }); });
+    });
+    return { features: fitur };
+  }
+  // GeoJSON -> { titik, poligon, galat }. Titik: Point/MultiPoint. Poligon: cincin luar tiap Polygon/MultiPolygon;
+  // sudutnya dicocokkan ke titik terdekat (<= 5 m). Tanpa titik, sudut poligon dijadikan titik bernama <nama>.<n>.
+  function dariGeojson(gj) {
+    const titik = [], galat = [], cincin = [];
+    const kunci = (pr, n) => Object.keys(pr || {}).find(x => n.includes(x.toLowerCase()));
+    const nilaiProp = (pr, ...n) => { const k = kunci(pr, n); return k ? pr[k] : ''; };
+    (gj && gj.features || []).forEach((ft, i) => {
+      const g = ft && ft.geometry, pr = (ft && ft.properties) || {}; if (!g) return;
+      const nama = String(nilaiProp(pr, 'pal', 'nama', 'name', 'titik', 'kode', 'no', 'nomor') || '').trim();
+      const ket = String(nilaiProp(pr, 'ket', 'keterangan', 'deskripsi', 'description') || '');
+      const ka = kunci(pr, ['arah', 'arah_nomor', 'azimut']), arah = ka && pr[ka] !== '' ? Number(pr[ka]) : NaN;
+      const pt = (c, n) => { if (isFinite(c[0]) && isFinite(c[1])) titik.push(Object.assign({ pal: n, lon: +c[0], lat: +c[1], ket }, isFinite(arah) ? { arah } : {})); };
+      if (g.type === 'Point') pt(g.coordinates, nama || 'T' + (i + 1));
+      else if (g.type === 'MultiPoint') g.coordinates.forEach((c, j) => pt(c, (nama || 'T' + (i + 1)) + '.' + (j + 1)));
+      else if (g.type === 'Polygon') cincin.push({ nama: nama || 'Poligon ' + (cincin.length + 1), c: g.coordinates[0] || [] });
+      else if (g.type === 'MultiPolygon') g.coordinates.forEach((p, j) => cincin.push({ nama: (nama || 'Poligon ' + (cincin.length + 1)) + (g.coordinates.length > 1 ? '-' + (j + 1) : ''), c: p[0] || [] }));
+    });
+    if (!titik.length && !cincin.length) return { titik, galat: ['Berkas tidak berisi titik atau poligon.'] };
+    if (!cincin.length) return { titik, galat };
+    const poligon = [], dariSudut = !titik.length;
+    cincin.forEach(r => {
+      const c = r.c.slice();
+      if (c.length > 1 && c[0][0] === c[c.length - 1][0] && c[0][1] === c[c.length - 1][1]) c.pop();
+      const pal = [];
+      c.forEach((k, j) => {
+        if (dariSudut) { const n = r.nama.replace(/\s+/g, '') + '.' + (j + 1); titik.push({ pal: n, lon: +k[0], lat: +k[1], ket: '' }); pal.push(n); return; }
+        let best = null, bm = Infinity;
+        titik.forEach(t => { const m = L.jarak(t.lat, t.lon, k[1], k[0]); if (m < bm) { bm = m; best = t; } });
+        if (best && bm <= 5) { if (pal[pal.length - 1] !== best.pal) pal.push(best.pal); }
+        else galat.push(r.nama + ': sudut ke-' + (j + 1) + ' tidak punya titik dalam 5 m (diabaikan)');
+      });
+      if (pal.length > 1 && pal[0] === pal[pal.length - 1]) pal.pop();
+      if (pal.length >= 3) poligon.push(pal); else galat.push(r.nama + ': kurang dari 3 titik cocok, tidak dipakai untuk menilai arah');
+    });
+    return { titik, poligon, galat };
   }
 
   function langkah3(d, w) {
@@ -243,10 +300,14 @@
       '<p class="kecil">Keterangan wajib bila foto berjarak dari ' + (2 * d.buffer_m) + ' m (2× buffer). Nilai akhir buffer menunggu hasil uji lapangan.</p>' +
       '<label class="trA-label">Kode peringatan aktif</label>' +
       Object.keys(KODE).map(k => '<label class="trA-cek"><input type="checkbox" data-kode="' + k + '"' + (d.kodeAktif.includes(k) ? ' checked' : '') + '> ' + k + ' · ' + KODE[k] + '</label>').join('') +
+      '<label class="trA-label">Kelonggaran arah nomor PAL (P08)</label><div class="trA-baris"><input id="trALonggar" type="number" min="0" max="60" step="5" value="' + (d.kelonggaranArah != null ? d.kelonggaranArah : 15) + '" style="width:80px"> <span class="kecil">derajat di tepi zona dalam. Nomor menyamping atau ke luar poligon dinilai sesuai; hanya yang menghadap ke dalam poligon diberi P08.</span></div>' +
       '<p class="kecil">P05 (jam HP), P06 (lokasi tiruan), P07 (foto ganda) selalu dicatat dan hanya tampil di sini.</p>' +
       '<label class="trA-label">Alasan baku "tidak bisa difoto"</label><p class="kecil">' + esc(d.alasan.join(' · ')) + '</p>';
     w.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { d.buffer_m = +b.dataset.b; gambarSetup(); });
-    simpanForm = () => { d.kodeAktif = [...w.querySelectorAll('[data-kode]')].filter(c => c.checked).map(c => c.dataset.kode); };
+    simpanForm = () => {
+      d.kodeAktif = [...w.querySelectorAll('[data-kode]')].filter(c => c.checked).map(c => c.dataset.kode);
+      const lg = Number($('trALonggar').value); d.kelonggaranArah = isFinite(lg) ? Math.max(0, Math.min(60, lg)) : 15;
+    };
   }
 
   function langkah5(d, w) {
@@ -376,19 +437,20 @@
   function gambarTampil() {
     const w = $('trATampil'), daftar = A.rencana.titik.filter(lolos);
     if (A.tampil === 'tabel') {
-      w.innerHTML = '<div class="trA-gulir"><table class="trA-tabel"><thead><tr><th>PAL</th><th>Kelompok</th><th>Status</th><th>Kode</th><th>Jarak foto</th><th>Foto</th><th>Oleh</th><th>Keputusan</th></tr></thead><tbody>' +
+      w.innerHTML = '<div class="trA-gulir"><table class="trA-tabel"><thead><tr><th>PAL</th><th>Kelompok</th><th>Status</th><th>Kode</th><th>Jarak foto</th><th>Nomor PAL</th><th>Foto</th><th>Oleh</th><th>Keputusan</th></tr></thead><tbody>' +
         daftar.map(t => {
-          const s = statusTitik(t.pal), k = kelOf(t.pal), f0 = s.foto.find(f => f.id === s.fotoUtama);
+          const s = statusTitik(t.pal), k = kelOf(t.pal), f0 = s.foto.find(f => f.id === s.fotoUtama), fa = arahFoto(s);
           return '<tr data-pal="' + esc(t.pal) + '" class="' + (A.pilih === t.pal ? 'pilih' : '') + '"><td><b>' + esc(t.pal) + '</b></td><td>' + esc(k ? k.nama : '-') + '</td><td>' + chip(s) + '</td>' +
-            '<td>' + esc(s.kode.concat(s.kodeAdmin).join(', ') || '-') + '</td><td>' + (f0 && f0.jarak != null ? Math.round(f0.jarak) + ' m' : '-') + '</td><td>' + s.jmlFoto + '</td>' +
+            '<td>' + esc(s.kode.concat(s.kodeAdmin).join(', ') || '-') + '</td><td>' + (f0 && f0.jarak != null ? Math.round(f0.jarak) + ' m' : '-') + '</td>' +
+            '<td class="' + (fa ? (fa.arahSesuai ? 'trA-ok' : 'trA-merah') : '') + '">' + esc(teksNomor(fa)) + '</td><td>' + s.jmlFoto + '</td>' +
             '<td>' + esc([...new Set(s.foto.map(f => f.oleh))].join(', ') || s.alasan && (A.gabungan.kunjungan[t.pal] || {}).alasanOleh || '-') + '</td><td>' + esc(teksKeputusan(s.keputusan)) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
       w.querySelectorAll('[data-pal]').forEach(tr => tr.onclick = () => { A.pilih = tr.dataset.pal; gambarTampil(); detail(A.pilih); });
       return;
     }
     const jejak = A.jejak ? (A.rencana.kelompok || []).map((k, i) => ({ warna: WARNA_KEL[i % WARNA_KEL.length], garis: A.hp.filter(h => h.kelompok === k.id).map(h => h.jejak || []) })) : [];
-    w.innerHTML = petaSvg(A.rencana.titik, { buffer: A.rencana.buffer_m, status: statusTitik, jejak, pilih: A.pilih, tampil: new Set(daftar.map(t => t.pal)), klik: true }) +
-      '<div class="trA-legenda"><span class="ok">Terfoto</span><span class="kode">Ada kode</span><span class="alasan">Beralasan</span><span class="belum">Belum</span><span class="ulang">Foto ulang diminta</span>' +
+    w.innerHTML = petaSvg(A.rencana.titik, { buffer: A.rencana.buffer_m, status: statusTitik, jejak, pilih: A.pilih, tampil: new Set(daftar.map(t => t.pal)), klik: true, rencana: A.rencana }) +
+      '<div class="trA-legenda"><span class="ok">Terfoto</span><span class="kode">Ada kode</span><span class="alasan">Beralasan</span><span class="belum">Belum</span><span class="ulang">Foto ulang diminta</span><span class="arah">Panah: arah nomor rencana</span>' +
       '<label><input type="checkbox" id="trAJejak"' + (A.jejak ? ' checked' : '') + '> Jejak kelompok (sinkron terakhir)</label></div>';
     $('trAJejak').onchange = e => { A.jejak = e.target.checked; gambarTampil(); };
     w.querySelectorAll('[data-pal]').forEach(b => b.onclick = () => { A.pilih = b.dataset.pal; gambarTampil(); detail(A.pilih); });
@@ -419,6 +481,17 @@
     const xy = (lon, lat) => [W / 2 + (lon - cx) * mx * sk, H / 2 - (lat - cy) * my * sk];
     const rz = Math.max(5, (o.buffer || 15) * sk);
     let s = '<svg class="trA-peta" viewBox="0 0 ' + W + ' ' + H + '">';
+    // Batas poligon dan panah arah nomor rencana (ke luar poligon).
+    let zona = {};
+    if (o.rencana) {
+      const per = {}; titik.forEach(t => { per[t.pal] = t; });
+      const cincin = Array.isArray(o.rencana.poligon) ? o.rencana.poligon : (titik.length >= 3 ? [titik.map(t => t.pal)] : []);
+      cincin.forEach(c => {
+        const p = (c || []).map(n => per[n]).filter(Boolean);
+        if (p.length >= 3) s += '<polygon fill="#C6282810" stroke="#C62828" stroke-width="1.4" stroke-dasharray="7 4" points="' + p.map(t => xy(t.lon, t.lat).map(v => v.toFixed(1)).join(',')).join(' ') + '"/>';
+      });
+      try { zona = L.zonaArahNomor(o.rencana); } catch (_) { zona = {}; }
+    }
     (o.jejak || []).forEach(k => k.garis.forEach(g => { if (g.length > 1) s += '<polyline fill="none" stroke="' + k.warna + '" stroke-width="2" stroke-dasharray="6 4" opacity=".75" points="' + g.map(j => xy(j[2], j[1]).map(v => v.toFixed(1)).join(',')).join(' ') + '"/>'; }));
     titik.forEach(t => {
       const [x, y] = xy(t.lon, t.lat);
@@ -430,6 +503,14 @@
         const [fx, fy] = xy(f.lon, f.lat);
         s += '<line x1="' + x.toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + fx.toFixed(1) + '" y2="' + fy.toFixed(1) + '" stroke="#D97706" stroke-dasharray="3 3"' + redup + '/><circle cx="' + fx.toFixed(1) + '" cy="' + fy.toFixed(1) + '" r="3.5" fill="#D97706"' + redup + '/>';
       });
+      const z = zona[t.pal];
+      if (z) {
+        const r0 = Math.max(16, rz + 6), r1 = r0 + 18, ra = z.rencana * Math.PI / 180;
+        const ax = x + Math.sin(ra) * r1, ay = y - Math.cos(ra) * r1, bx = x + Math.sin(ra) * r0, by = y - Math.cos(ra) * r0;
+        const k1 = ra + 2.6, k2 = ra - 2.6;
+        s += '<g' + redup + ' class="trA-arah"><line x1="' + bx.toFixed(1) + '" y1="' + by.toFixed(1) + '" x2="' + ax.toFixed(1) + '" y2="' + ay.toFixed(1) + '" stroke="#C62828" stroke-width="2"/>' +
+          '<polygon fill="#C62828" points="' + [[ax, ay], [ax + Math.sin(k1) * 7, ay - Math.cos(k1) * 7], [ax + Math.sin(k2) * 7, ay - Math.cos(k2) * 7]].map(q => q.map(v => v.toFixed(1)).join(',')).join(' ') + '"/></g>';
+      }
       s += '<g' + redup + '><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + rz.toFixed(1) + '" fill="' + warna + '1f" stroke="' + warna + '" stroke-width="' + (o.pilih === t.pal ? 3 : 1.3) + '"' + (st && st.status === 'belum' ? ' stroke-dasharray="4 3"' : '') + '/>' +
         '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3" fill="' + warna + '"/><text x="' + (x + 6).toFixed(1) + '" y="' + (y - 6).toFixed(1) + '" font-size="11" fill="#0B1F36">' + esc(t.pal) + '</text>' +
         (o.klik ? '<circle data-pal="' + esc(t.pal) + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + Math.max(12, rz).toFixed(1) + '" fill="transparent" style="cursor:pointer"><title>' + esc(t.pal) + '</title></circle>' : '') + '</g>';
@@ -453,11 +534,15 @@
       return '<div class="trA-foto">' + (r && r.th ? '<img src="' + esc(r.th) + '" alt="">' : '<span class="trA-tanpa">foto</span>') +
         '<div><b>' + esc(tgl(f.waktu)) + '</b><small>' + esc(f.oleh) + (f.jarak != null ? ' · ' + Math.round(f.jarak) + ' m dari titik' : '') + (f.akurasi != null ? ' · GPS ±' + Math.round(f.akurasi) + ' m' : '') + '</small>' +
         ((f.kode || []).length ? '<small>' + f.kode.map(c => esc(c + ' ' + (KODE[c] || ''))).join(' · ') + '</small>' : '') +
+        (f.arahSesuai != null ? '<small class="' + (f.arahSesuai ? 'trA-ok' : 'trA-merah') + '">Nomor PAL ' + (f.arahSesuai ? 'sesuai' : 'tidak sesuai (P08)') + ' · terbaca ' + esc(teksArah(f.arahNomor)) + ' · kamera ' + esc(teksArah(f.arahKamera)) + '</small>' : (f.arahKamera === null ? '<small>Arah nomor tidak dinilai (kompas tidak tersedia)</small>' : '')) +
+        (f.verifikasi ? '<small>Kode verifikasi ' + esc(f.verifikasi) + (cekVerif(f, pal) ? ' · cocok dengan data' : ' · <span class="trA-merah">tidak cocok dengan data</span>') + '</small>' : '') +
         (f.mock ? '<small class="trA-merah">P06 lokasi tiruan terdeteksi</small>' : '') +
         (f.dipindah ? '<small>Dipindah dari ' + esc(f.dipindah) + '</small>' : '') + (f.ket ? '<small>Keterangan: ' + esc(f.ket) + '</small>' : '') + '</div></div>';
     }).join('');
     const kunci = !!A.rencana.terkunci;
+    const z = zonaRencana()[pal];
     w.innerHTML = '<h3>' + esc(pal) + ' ' + chip(s) + '</h3><p class="kecil">' + esc(t.ket || '') + ' · ' + esc(k ? k.nama : 'tanpa kelompok') + '</p>' +
+      '<p class="kecil">' + (z ? 'Arah nomor rencana ' + esc(teksArah(z.rencana)) + ' · zona tidak sesuai (ke dalam poligon) ' + esc(teksArah(z.mulai)) + ' sampai ' + esc(teksArah(z.mulai + z.lebar)) : 'Arah nomor tidak dinilai untuk titik ini.') + '</p>' +
       (kj.alasan ? '<p><b>Alasan:</b> ' + esc(kj.alasan) + (kj.alasanKet ? ' (' + esc(kj.alasanKet) + ')' : '') + ' · ' + esc(kj.alasanOleh || '') + '</p>' : '') +
       (foto || '<p class="kecil">Belum ada foto.</p>') +
       (d ? '<p class="kecil">Keputusan: ' + esc(teksKeputusan(d)) + (d.catatan ? ' · ' + esc(d.catatan) : '') + ' · ' + esc(tgl(d.ts)) + '</p>' : '') +
@@ -509,12 +594,18 @@
 
   function barisEkspor() {
     return A.rencana.titik.map(t => {
-      const s = statusTitik(t.pal), k = kelOf(t.pal), kj = A.gabungan.kunjungan[t.pal] || {}, f0 = s.foto.find(f => f.id === s.fotoUtama);
+      const s = statusTitik(t.pal), k = kelOf(t.pal), kj = A.gabungan.kunjungan[t.pal] || {}, f0 = s.foto.find(f => f.id === s.fotoUtama), fa = arahFoto(s), z = zonaRencana()[t.pal];
       return { _kel: k ? k.id : '', PAL: t.pal, Kelompok: k ? k.nama : '', Status: s.status === 'terfoto' ? 'Terfoto' : s.status === 'beralasan' ? 'Beralasan' : 'Belum',
         Kode: s.kode.concat(s.kodeAdmin).join(' '), Jarak_m: f0 && f0.jarak != null ? Math.round(f0.jarak) : '', Akurasi_m: f0 && f0.akurasi != null ? Math.round(f0.akurasi) : '',
         Jumlah_foto: s.jmlFoto, Waktu_foto: f0 ? tgl(f0.waktu) : '', Oleh: [...new Set(s.foto.map(f => f.oleh))].join(' / '),
+        Arah_rencana: z ? Math.round(z.rencana) : '', Arah_nomor_lapangan: fa && fa.arahNomor != null ? Math.round(fa.arahNomor) : '', Penomoran: fa ? (fa.arahSesuai ? 'Sesuai' : 'Tidak sesuai') : '',
+        Kode_verifikasi: f0 && f0.verifikasi ? f0.verifikasi : '',
         Alasan: kj.alasan ? kj.alasan + (kj.alasanKet ? ': ' + kj.alasanKet : '') : '', Keterangan: f0 && f0.ket ? f0.ket : '', Keputusan: s.keputusan ? teksKeputusan(s.keputusan) : '' };
     });
+  }
+  // Kode verifikasi dihitung ulang dari data foto (sama dengan HP); tidak cocok berarti data berubah setelah foto diambil.
+  function cekVerif(f, pal) {
+    return L.kodeVerifikasi({ pal: f.palVerif || pal, lat: f.lat, lon: f.lon, waktu: f.waktuVerif || f.waktu, arahKamera: f.arahKamera, jarak: f.jarakVerif != null ? f.jarakVerif : f.jarak, uid: f.uid }) === f.verifikasi;
   }
   function eksporCsv() {
     const b = barisEkspor(), kol = Object.keys(b[0] || { PAL: '' }).filter(k => k !== '_kel');
@@ -542,9 +633,9 @@
       '<h2>Ringkasan per kelompok</h2><table><tr><th>Kelompok</th><th>Target</th><th>Terfoto</th><th>Beralasan</th><th>Ada kode</th><th>Sinkron terakhir</th></tr>' +
       (kel.length ? kel.map(k => '<tr><td>' + esc(k.nama) + '</td><td>' + k.target + '</td><td>' + k.selesai + '</td><td>' + k.beralasan + '</td><td>' + k.berkode + '</td><td>' + esc(k.sinkronTerakhir ? tgl(k.sinkronTerakhir) : 'Belum sinkron') + '</td></tr>').join('') :
         '<tr><td>Semua</td><td>' + b.length + '</td><td>' + b.filter(x => x.Status === 'Terfoto').length + '</td><td>' + b.filter(x => x.Status === 'Beralasan').length + '</td><td>' + b.filter(x => x.Kode).length + '</td><td>-</td></tr>') + '</table>' +
-      kelompokan.map(g => '<h2>' + esc(g.k.nama) + '</h2><table><tr><th>PAL</th><th>Status</th><th>Kode</th><th>Jarak</th><th>Foto</th><th>Waktu</th><th>Oleh</th><th>Alasan / keterangan</th><th>Keputusan admin</th></tr>' +
-        g.baris.map(x => '<tr><td>' + esc(x.PAL) + '</td><td>' + esc(x.Status) + '</td><td>' + esc(x.Kode || '-') + '</td><td>' + esc(x.Jarak_m !== '' ? x.Jarak_m + ' m' : '-') + '</td><td>' + x.Jumlah_foto + '</td><td>' + esc(x.Waktu_foto || '-') + '</td><td>' + esc(x.Oleh || '-') + '</td><td>' + esc([x.Alasan, x.Keterangan].filter(Boolean).join('; ') || '-') + '</td><td>' + esc(x.Keputusan || '-') + '</td></tr>').join('') + '</table>').join('') +
-      '<h2>Legenda kode</h2><p class="kecil">P01 foto di luar zona ' + r.buffer_m + ' m · P02 akurasi GPS lebih besar dari buffer · P03 foto tanpa geotag · P04 foto lebih dekat ke titik lain · P06 lokasi tiruan terdeteksi (hanya admin). Kode tidak membatalkan centang; titik dihitung selesai bila punya foto geotag. Koordinat titik diukur terpisah dengan GNSS.</p>' +
+      kelompokan.map(g => '<h2>' + esc(g.k.nama) + '</h2><table><tr><th>PAL</th><th>Status</th><th>Kode</th><th>Jarak</th><th>Penomoran PAL</th><th>Foto</th><th>Waktu</th><th>Oleh</th><th>Alasan / keterangan</th><th>Keputusan admin</th></tr>' +
+        g.baris.map(x => '<tr><td>' + esc(x.PAL) + '</td><td>' + esc(x.Status) + '</td><td>' + esc(x.Kode || '-') + '</td><td>' + esc(x.Jarak_m !== '' ? x.Jarak_m + ' m' : '-') + '</td><td>' + esc(x.Penomoran ? x.Penomoran + (x.Arah_nomor_lapangan !== '' ? ' (' + x.Arah_nomor_lapangan + '°, rencana ' + x.Arah_rencana + '°)' : '') : '-') + '</td><td>' + x.Jumlah_foto + '</td><td>' + esc(x.Waktu_foto || '-') + '</td><td>' + esc(x.Oleh || '-') + '</td><td>' + esc([x.Alasan, x.Keterangan].filter(Boolean).join('; ') || '-') + '</td><td>' + esc(x.Keputusan || '-') + '</td></tr>').join('') + '</table>').join('') +
+      '<h2>Legenda kode</h2><p class="kecil">P01 foto di luar zona ' + r.buffer_m + ' m · P02 akurasi GPS lebih besar dari buffer · P03 foto tanpa geotag · P04 foto lebih dekat ke titik lain · P06 lokasi tiruan terdeteksi (hanya admin) · P08 nomor PAL menghadap ke dalam poligon (kelonggaran ' + (r.kelonggaranArah != null ? r.kelonggaranArah : 15) + '°; arah nomor = arah kamera + 180°). Kode tidak membatalkan centang; titik dihitung selesai bila punya foto geotag. Koordinat titik diukur terpisah dengan GNSS.</p>' +
       '</body></html>';
     const w = window.open('', '_blank');
     if (!w) { C().status('Jendela rekap diblokir browser. Izinkan pop-up.', true); return; }
@@ -558,15 +649,16 @@
     titik[6].lat = titik[5].lat + 22 / M; titik[6].lon = titik[5].lon;
     const versi = Date.now() - 3 * 864e5;
     A.demo.set('_tr_rencana.json', JSON.stringify({ v: 1, versi, terbit: versi, oleh: 'demo', project: { nama: 'Rekonstruksi batas Blok A', surat: 'ST.12/BPKH/2026', lokasi: 'Desa Contoh', zonaUtm: 49 },
-      buffer_m: 15, kodeAktif: ['P01', 'P02', 'P03', 'P04'], alasan: ALASAN, titik,
+      buffer_m: 15, kodeAktif: ['P01', 'P02', 'P03', 'P04', 'P08'], kelonggaranArah: 15, alasan: ALASAN, titik,
+      poligon: [['RB.1', 'RB.2', 'RB.3', 'RB.4', 'RB.5', 'RB.10', 'RB.9', 'RB.8', 'RB.7', 'RB.6']],
       kelompok: [{ id: 'K1', nama: 'KTH Wana Lestari', jenis: 'KTH', ketua: 'Pak Darto', titik: titik.slice(0, 6).map(t => t.pal), target: 6 },
         { id: 'K2', nama: 'LMDH Sari Alam', jenis: 'LMDH', ketua: 'Bu Narti', titik: titik.slice(6).map(t => t.pal), target: 4 }], riwayat: [] }));
     const jejak = titik.slice(0, 4).map((t, i) => [versi + i * 6e5, t.lat - 8 / M, t.lon - 6 / M]);
     A.demo.set('_tr_progres_DEWI.json', JSON.stringify({ id: 'DEWI', nama: 'Dewi', kelompok: 'K1', tsSync: Date.now() - 36e5, versiApp: '4.26.0', jejak, kunjungan: {
-      'RB.1': { foto: [{ id: 'F1', waktu: versi + 1e5, kode: [], jarak: 4, akurasi: 5 }] },
+      'RB.1': { foto: [{ id: 'F1', waktu: versi + 1e5, kode: [], jarak: 4, akurasi: 5, arahKamera: 40, arahNomor: 220, arahSesuai: true }] },
       'RB.2': { foto: [{ id: 'F2', waktu: versi + 7e5, kode: ['P01'], jarak: 28, akurasi: 6, lat: titik[1].lat + 28 / M, lon: titik[1].lon }] },
       'RB.3': { foto: [], alasan: 'Patok hilang', alasanKet: 'tidak ada bekas galian', alasanWaktu: versi + 9e5 },
-      'RB.4': { foto: [{ id: 'F4', waktu: versi + 12e5, kode: [], jarak: 6, akurasi: 4 }] } } }));
+      'RB.4': { foto: [{ id: 'F4', waktu: versi + 12e5, kode: ['P08'], jarak: 6, akurasi: 4, arahKamera: 270, arahNomor: 90, arahSesuai: false }] } } }));
     A.demo.set('_tr_keputusan.json', JSON.stringify({ v: 1, titik: { 'RB.4': { status: 'minta_ulang', catatan: 'Foto buram', tenggat: '2026-12-31', ts: versi + 13e5, oleh: 'demo', riwayat: [] } } }));
   }
 

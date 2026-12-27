@@ -703,3 +703,25 @@ textarea.pv-input{font-family:inherit;resize:vertical}
 .trA-foto img,.trA-tanpa{width:84px;height:64px;object-fit:cover;border-radius:8px;flex:none;background:var(--surface-3);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--redup)}
 .trA-foto b{display:block;font-size:12.5px}.trA-foto small{display:block;font-size:11.5px;color:var(--teks-2)}
 .trA-merah{color:var(--merah)!important}
+
+/* Buat room (buat-room.js) */
+dialog.brD{border:1px solid var(--garis);border-radius:14px;background:var(--surface);color:var(--teks);padding:0;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 48px);box-shadow:0 24px 60px rgba(0,0,0,.25)}
+dialog.brD::backdrop{background:rgba(10,14,20,.5)}
+.brIsi{display:flex;flex-direction:column;gap:12px;padding:16px 18px 18px}
+.brKepala{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brKepala b{font-size:16px}
+.brTutup{border:0;background:transparent;font-size:22px;line-height:1;cursor:pointer;color:var(--teks-2);min-width:36px;min-height:36px}
+.brIsi label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.brIsi input[type=text],.brIsi input:not([type]),.brIsi input[type=email],.brIsi input[type=password]{font:inherit;font-weight:400;padding:9px 10px;border:1px solid var(--garis);border-radius:8px;background:var(--surface);color:var(--teks)}
+.brIsi fieldset{border:1px solid var(--garis);border-radius:10px;padding:10px 12px;margin:0;display:flex;flex-direction:column;gap:8px}
+.brIsi legend{font-size:12px;font-weight:700;padding:0 4px}
+.brJenis label{flex-direction:row;align-items:baseline;gap:8px;font-weight:600}
+.brJenis small{font-weight:400;color:var(--teks-2)}
+.brGalat{color:#C62828;font-size:13px;margin:0;min-height:1em}
+.brAksi{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.brUndangan{display:flex;flex-direction:column;gap:6px;border:1px solid var(--garis);border-radius:10px;padding:12px}
+.brUndangan code{display:block;font-size:11.5px;word-break:break-all;background:rgba(127,127,127,.1);border-radius:6px;padding:8px}
+.brKode{font-size:28px;letter-spacing:6px;font-family:ui-monospace,monospace}
+.trA-legenda .arah::before{width:14px;height:2px;border-radius:0;background:#C62828;vertical-align:3px}
+.trA-tabel td.trA-ok{color:#15803D;font-weight:650}.trA-tabel td.trA-merah{color:#C62828;font-weight:650}
+small.trA-ok{color:#15803D}

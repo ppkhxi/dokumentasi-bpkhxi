@@ -561,7 +561,8 @@
       lat: rec.trLat, lon: rec.trLon, lebihDekat: rec.trLebihDekat || null, ketWajib: !!rec.trWajibKet,
       mock: !!rec.trMock, jamSelisih: rec.trJamSelisih, hash: rec.trHash || '',
       arahKamera: rec.trArahKamera, arahNomor: rec.trArahNomor, arahSesuai: rec.trArahSesuai,
-      verifikasi: rec.trVerifikasi || '', waktuVerif: rec.trWaktuVerif || null, uid: rec.trUid || '' };
+      verifikasi: rec.trVerifikasi || '', waktuVerif: rec.trWaktuVerif || null, uid: rec.trUid || '',
+      palVerif: pal, jarakVerif: rec.trJarakVerif != null ? rec.trJarakVerif : rec.trJarak };
     if (terkunci()) { ke('titik'); pesan('Rencana sudah dikunci untuk BA. Foto tersimpan di Galeri, tidak dihitung untuk ' + pal + '.'); return; }
     TR.progres = await simpan.catatFoto(room(), pal, foto);
     hitungGabungan();
@@ -594,7 +595,7 @@
       n.kode = n.kode.filter(c => c !== 'P08').concat(ar.kode ? ['P08'] : []);
       TR.progres = await simpan.perbaruiFoto(room(), lain.pal, foto.id, { kode: n.kode, jarak: n.jarak, dipindah: pal, lebihDekat: n.lebihDekat || null,
         arahNomor: ar.arahNomor === null ? null : Math.round(ar.arahNomor), arahSesuai: ar.sesuai });
-      TR._pindah[foto.id] = { titik: lain.pal, trKode: n.kode, trJarak: n.jarak, trDipindahDari: pal, trArahSesuai: ar.sesuai };
+      TR._pindah[foto.id] = { titik: lain.pal, trKode: n.kode, trJarak: n.jarak, trDipindahDari: pal, trArahSesuai: ar.sesuai, trJarakVerif: foto.jarakVerif };
       try {
         const semua = await ambilSemua(), r = semua.find(x => x.id === foto.id);
         if (r) { Object.assign(r, TR._pindah[foto.id]); await simpanFoto(r); }

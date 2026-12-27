@@ -84,6 +84,7 @@
       const st = new mega.Storage(opsi);
       await Promise.race([st.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout: MEGA tidak merespons dalam 45 detik')), 45000))]);
       S.storage = st;
+      S.emailLogin = opsi.email;
       simpanSesi(st, $('ingat').checked);
       $('sandi').value = '';
       await bukaApp(opsi.email);
@@ -746,7 +747,17 @@
     get master() { return S.master; },
     get demo() { return S.demo; },
     get rows() { return S.rows; },
-    status, unduh, unggahNode, tulisJson, esc, waktu, roomDipilih
+    get emailLogin() { return S.emailLogin || ''; },
+    status, unduh, unggahNode, tulisJson, esc, waktu, roomDipilih,
+    muatData: paksa => muatData(paksa),
+    // Dipakai Buat room: pastikan folder master ada.
+    async pastikanMaster() {
+      if (S.master) return S.master;
+      S.master = S.storage.find(FOLDER_MASTER) || await S.storage.mkdir(FOLDER_MASTER);
+      return S.master;
+    },
+    pilihRoom(nama) { S.f.room = nama; isiFilter(); render(); },
+    bukaTab(v) { const b = document.querySelector('#tab button[data-v="' + v + '"]'); if (b) b.click(); }
   };
 
   /* ---------------- mulai ---------------- */

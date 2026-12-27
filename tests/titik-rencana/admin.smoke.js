@@ -39,6 +39,12 @@ const cek = (ok, n) => { console.log((ok ? 'ok   ' : 'GAGAL ') + n); if (!ok) ga
   await p.click('[data-t=tabel]');
   await p.waitForTimeout(300);
   cek(await p.locator('#trATampil tbody tr').count() === 10, 'tabel: 10 baris');
+  const tt = await p.innerText('#trATampil'); if (process.env.CETAK) console.log(tt);
+  cek(/nomor pal/i.test(tt) && /RB\.4[^\n]*Tidak sesuai \(P08\)/.test(tt) && /RB\.1[^\n]*Sesuai/.test(tt), 'tabel: kolom Nomor PAL (RB.1 sesuai, RB.4 P08)');
+  await p.click('#trATampil tr[data-pal="RB.4"]');
+  await p.waitForTimeout(300);
+  t = await p.innerText('#trADetail');
+  cek(t.includes('Arah nomor rencana') && t.includes('tidak sesuai (P08)'), 'detail RB.4: arah rencana dan P08');
   await p.click('[data-s=ulang]');
   await p.waitForTimeout(300);
   cek(await p.locator('#trATampil tbody tr').count() === 1, 'saring Foto ulang: 1 baris (RB.4)');
@@ -74,6 +80,39 @@ const cek = (ok, n) => { console.log((ok ? 'ok   ' : 'GAGAL ') + n); if (!ok) ga
   await p.click('[data-l="5"]');
   await p.waitForTimeout(300);
   cek(await p.locator('#trATerbit').isDisabled(), 'terbit dicegah selama dikunci');
+  // Impor GeoJSON titik + poligon: poligon jadi batas penilaian arah nomor
+  await p.click('[data-l="2"]');
+  await p.waitForTimeout(300);
+  const M = 111194.93, la = -7.85, lo = 110.42, kot = [[0, 0], [100, 0], [100, 100], [0, 100]];
+  const gj = { type: 'FeatureCollection', features: kot.map((k, i) => ({ type: 'Feature', properties: { PAL: 'P' + (i + 1) }, geometry: { type: 'Point', coordinates: [lo + k[0] / M, la + k[1] / M] } }))
+    .concat([{ type: 'Feature', properties: { nama: 'Blok A' }, geometry: { type: 'Polygon', coordinates: [kot.concat([kot[0]]).map(k => [lo + k[0] / M + 1e-6, la + k[1] / M])] } }]) };
+  await p.setInputFiles('#trAFile', { name: 'rencana.geojson', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(gj)) });
+  await p.waitForTimeout(500);
+  t = await p.innerText('#trALangkah');
+  cek(t.includes('4 titik · 1 poligon') && /P1\s[^\n]*225°/.test(t), 'impor GeoJSON titik+poligon: arah nomor P1 225° (ke luar)');
+  cek(await p.locator('#trALangkah svg .trA-arah').count() === 4, 'peta setup: 4 panah arah nomor');
+  await p.setInputFiles('#trAFile', { name: 'batas.kml', mimeType: 'application/vnd.google-earth.kml+xml', buffer: Buffer.from('<kml><Document><Placemark><name>Blok B</name><Polygon><outerBoundaryIs><LinearRing><coordinates>110.42,-7.85 110.421,-7.85 110.421,-7.849 110.42,-7.85</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></Document></kml>') });
+  await p.waitForTimeout(500);
+  t = await p.innerText('#trALangkah');
+  cek(t.includes('BlokB.1') && t.includes('3 titik · 1 poligon'), 'impor KML poligon saja: titik dari sudut poligon');
+  await p.click('[data-l="4"]');
+  await p.waitForTimeout(300);
+  cek((await p.innerText('#trALangkah')).includes('P08') && await p.locator('#trALonggar').inputValue() === '15', 'aturan: P08 dan kelonggaran 15°');
+  // Buat room SUDESKA (demo: tanpa MEGA, tanpa undangan)
+  await p.click('#btnBuatRoom');
+  await p.fill('#brNama', 'Sudeska Blok C');
+  await p.check('input[name=brJenis][value=sudeska]');
+  await p.click('#brOk');
+  await p.waitForTimeout(500);
+  t = await p.innerText('#dialogRoom');
+  cek(t.includes('Room SUDESKA BLOK C siap') && t.includes('Undangan belum dibuat'), 'Buat room SUDESKA tanpa sandi: room siap, undangan belum');
+  await foto('admin-buat-room');
+  await p.click('#brSelesai');
+  const und = await p.evaluate(async () => {
+    const u = await window.BuatRoom._buatUndangan('UJI', 'a@b.c', 'rahasia', true);
+    return { kode: u.kode, link: u.link };
+  });
+  cek(/^[A-Z2-9]{5}$/.test(und.kode) && /\?undangan=DKP2-v2\.[^&]+&kunci=[^&]+&tipe=sudeska$/.test(und.link) && !und.link.includes('rahasia'), 'undangan SUDESKA: format DKP2 berkunci, tipe=sudeska, sandi tidak terbaca');
   cek(galat.length === 0, 'tanpa galat JS' + (galat.length ? ': ' + galat.join(' | ') : ''));
   await b.close(); srv.close();
   console.log(gagal ? gagal + ' pemeriksaan gagal' : 'semua lulus');

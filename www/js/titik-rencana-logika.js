@@ -315,11 +315,12 @@
   const norm = a => ((a % 360) + 360) % 360;
 
   // Hasil: { PAL: { mulai, lebar, rencana } }. Zona dalam = dari `mulai` searah jarum jam sejauh `lebar` derajat.
-  // Cincin poligon dari rencana.poligon (daftar nama PAL); tanpa itu, urutan rencana.titik dianggap satu cincin (>= 3 titik).
+  // Cincin poligon dari rencana.poligon (daftar nama PAL); tanpa kolom itu, urutan rencana.titik dianggap satu cincin (>= 3 titik).
   function zonaArahNomor(rencana) {
     const titik = ((rencana && rencana.titik) || []).filter(t => t && isFinite(t.lat) && isFinite(t.lon));
     const per = {}; titik.forEach(t => { per[t.pal] = t; });
-    let cincin = Array.isArray(rencana && rencana.poligon) && rencana.poligon.length
+    // rencana.poligon ada (walau kosong) = admin sudah menentukan batas; tanpa itu (rencana lama) urutan titik dipakai.
+    let cincin = Array.isArray(rencana && rencana.poligon)
       ? rencana.poligon.map(c => (c || []).map(p => per[p]).filter(Boolean))
       : [titik];
     cincin = cincin.map(c => (c.length > 1 && c[0].pal === c[c.length - 1].pal ? c.slice(0, -1) : c)).filter(c => c.length >= 3);
