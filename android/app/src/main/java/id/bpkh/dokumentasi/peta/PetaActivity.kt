@@ -1180,7 +1180,55 @@ class PetaActivity : Activity() {
         s.addLayer(LineLayer("jejak-line", "jejak").withProperties(PF.lineColor(BAD), PF.lineWidth(4f), PF.lineCap(Property.LINE_CAP_ROUND)))
         s.addLayer(LineLayer("nav-line", "nav").withProperties(PF.lineColor(PRI), PF.lineWidth(2.5f), PF.lineDasharray(arrayOf(2f, 2f))))
         gambarDraft(); gambarJejak()
+        gambarTitikRencana(s)
         aktifkanLokasi(); pindaiFoto(); saatKameraGerak()
+    }
+
+    /* ---------- Titik Rencana: lapisan dari layar ceklist dkpoint (lihat MainActivity.trSetLapisan) ---------- */
+    private fun gambarTitikRencana(s: Style) {
+        val pd = getSharedPreferences("dokumentasi", MODE_PRIVATE)
+        val j = try { JSONObject(pd.getString("tr_lapisan", null) ?: return) } catch (e: Exception) { return }
+        if (!j.optString("room").trim().equals(room.trim(), ignoreCase = true)) return
+        val buffer = j.optDouble("buffer", 15.0)
+        val titik = j.optJSONArray("titik") ?: JSONArray()
+        val zona = ArrayList<Feature>(); val pt = ArrayList<Feature>(); val b = LatLngBounds.Builder()
+        for (i in 0 until titik.length()) {
+            val t = titik.getJSONObject(i)
+            val lat = t.optDouble("lat"); val lon = t.optDouble("lon")
+            if (lat.isNaN() || lon.isNaN()) continue
+            val st = t.optString("status", "belum")
+            val ring = (0..40).map { k ->
+                val a = 2 * Math.PI * k / 40
+                Point.fromLngLat(lon + buffer * Math.sin(a) / (111320.0 * Math.cos(Math.toRadians(lat))), lat + buffer * Math.cos(a) / 110574.0)
+            }
+            zona += Feature.fromGeometry(Polygon.fromLngLats(listOf(ring))).also { it.addStringProperty("status", st) }
+            pt += Feature.fromGeometry(Point.fromLngLat(lon, lat)).also { it.addStringProperty("status", st); it.addStringProperty("pal", t.optString("pal")) }
+            b.include(LatLng(lat, lon))
+        }
+        if (pt.isEmpty()) return
+        val warna = Expression.match(Expression.get("status"), Expression.color(Color.parseColor("#8794A8")),
+            Expression.stop("terfoto", Expression.color(Color.parseColor("#1A8A5F"))),
+            Expression.stop("kode", Expression.color(Color.parseColor("#D97706"))),
+            Expression.stop("beralasan", Expression.color(Color.parseColor("#1F66EE"))))
+        val jj = j.optJSONArray("jejak") ?: JSONArray()
+        val garis = (0 until jj.length()).mapNotNull { k -> jj.optJSONArray(k)?.let { Point.fromLngLat(it.optDouble(2), it.optDouble(1)) } }
+        if (garis.size > 1) {
+            s.addSource(GeoJsonSource("tr-jejak", Feature.fromGeometry(LineString.fromLngLats(garis))))
+            s.addLayer(LineLayer("tr-jejak", "tr-jejak").withProperties(PF.lineColor(Color.parseColor("#1F66EE")), PF.lineWidth(2.5f), PF.lineDasharray(arrayOf(2f, 1.5f))))
+        }
+        s.addSource(GeoJsonSource("tr-zona", FeatureCollection.fromFeatures(zona)))
+        s.addLayer(FillLayer("tr-zona-fill", "tr-zona").withProperties(PF.fillColor(warna), PF.fillOpacity(0.12f)))
+        s.addLayer(LineLayer("tr-zona-line", "tr-zona").withProperties(PF.lineColor(warna), PF.lineWidth(1.5f)))
+        s.addSource(GeoJsonSource("tr-titik", FeatureCollection.fromFeatures(pt)))
+        s.addLayer(CircleLayer("tr-titik", "tr-titik").withProperties(PF.circleColor(warna), PF.circleRadius(5f), PF.circleStrokeColor(Color.WHITE), PF.circleStrokeWidth(2f)))
+        s.addLayer(SymbolLayer("tr-label", "tr-titik").withProperties(PF.textField(Expression.get("pal")), PF.textFont(arrayOf("NotoSans-Medium")),
+            PF.textSize(12f), PF.textOffset(arrayOf(0f, -1.3f)), PF.textColor(Color.parseColor("#0E1F35")), PF.textHaloColor(Color.WHITE), PF.textHaloWidth(1.5f), PF.textAllowOverlap(true)))
+        if (pd.getBoolean("tr_fokus", false)) {
+            pd.edit().putBoolean("tr_fokus", false).apply()
+            val m = map ?: return
+            try { if (pt.size > 1) m.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), dp(60))) else m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng((pt[0].geometry() as Point).latitude(), (pt[0].geometry() as Point).longitude()), 17.0)) } catch (_: Exception) {}
+            sudahKeSaya = true   // jangan ditimpa pemusatan otomatis ke posisi saya
+        }
     }
 
     @Suppress("MissingPermission")

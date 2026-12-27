@@ -362,6 +362,14 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun logCrash(): String = prefs.getString("crash_log", "") ?: ""
 
+        /** Lapisan Titik Rencana untuk Peta Offline: {room, buffer, titik:[{pal,lat,lon,status}], jejak:[[ts,lat,lon]]}.
+         *  Disimpan di prefs; PetaActivity menggambarnya untuk room yang sama dan memusatkan peta sekali. */
+        @JavascriptInterface
+        fun trSetLapisan(json: String) {
+            if (json.length > 2_000_000) return
+            prefs.edit().putString("tr_lapisan", json).putBoolean("tr_fokus", true).apply()
+        }
+
         /** Buka menu peta native. Dipanggil dari web: DokumentasiNative.bukaPetaNative(S.room, S.nama) */
         @JavascriptInterface
         fun bukaPetaNative(room: String, petugas: String) {
