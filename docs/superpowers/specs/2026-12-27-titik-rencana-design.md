@@ -1,6 +1,6 @@
 # Rancangan: menu Titik Rencana (SUDESKA di dkpoint)
 
-Tanggal: 27-12-2026 · Status: draf untuk disetujui pemilik produk
+Tanggal: 27-12-2026 · Status: menunggu persetujuan pemilik produk
 Mockup acuan: kanvas "Mockup menu SUDESKA" (claude.ai/artifact/2f7HMjEXJuEduhMFJajCZ1)
 Hasil diskusi: HASIL-DISKUSI.md dan HASIL-DISKUSI-ULANG.md (folder diskusi-sudeska)
 
@@ -135,3 +135,10 @@ cara jembatan zona ke web, kompresi foto, tata letak persis mengikuti mockup.
   dengan peta dasar offline lewat tombol Peta (Peta Offline native).
 - Logika zona diambil dari ZonaActivity.kt ke kelas native bersama; layar Uji Zona tidak ikut ke APK
   Titik Rencana dan tetap hanya di branch uji-zona.
+
+## 11. Jawaban pemilik atas pemeriksaan rancangan
+- Satu room project untuk semua kelompok. Kode undangan per kelompok membawa nama kelompok; progres
+  dihitung per kelompok dari kode itu. Konsekuensi yang diterima: anggota room secara teknis dapat
+  mengunduh data kelompok lain. Undangan per kelompok dibuat dari spacedkpoint (Setup langkah 5).
+- "Minta foto ulang" tidak membatalkan centang dan tidak menurunkan progres. Titik mendapat tanda
+  "Foto ulang diminta" + alasan + tenggat; tanda hilang saat foto baru masuk, lalu admin meninjau lagi.
