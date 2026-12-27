@@ -26,7 +26,7 @@ const cek = (ok, n) => { console.log((ok ? 'ok   ' : 'GAGAL ') + n); if (!ok) ga
   let t = await p.innerText('#vTitik');
   cek(t.includes('Rekonstruksi batas Blok A') || t.includes('Pemantauan'), 'pemantauan terbuka dengan rencana demo');
   cek(/10\s*Titik rencana/.test(t.replace(/\n/g, ' ')), 'angka ringkas: 10 titik');
-  cek(t.includes('KTH Wana Lestari') && t.includes('LMDH Sari Alam'), 'target per kelompok tampil');
+  cek(t.includes('Progres per petugas') && /Dewi\s*3 titik/.test(t) && !t.includes('Target per kelompok'), 'progres per petugas tampil (tanpa kelompok)');
   cek(await p.locator('#trATampil svg circle[data-pal]').count() === 10, 'peta: 10 titik bisa diklik');
   await foto('admin-peta');
   await p.click('#trATampil circle[data-pal="RB.2"]', { force: true });
@@ -49,15 +49,15 @@ const cek = (ok, n) => { console.log((ok ? 'ok   ' : 'GAGAL ') + n); if (!ok) ga
   await p.waitForTimeout(300);
   cek(await p.locator('#trATampil tbody tr').count() === 1, 'saring Foto ulang: 1 baris (RB.4)');
   await foto('admin-tabel');
-  // Kunci BA: kelompok LMDH belum sinkron -> catatan wajib (prompt diisi otomatis)
+  // Kunci BA (tanpa kelompok: cukup konfirmasi)
   await p.click('#trAKunci');
   await p.waitForTimeout(500);
   t = await p.innerText('#isiTitik');
-  cek(t.includes('Dikunci untuk BA') && t.includes('Patok kurang jelas'), 'kunci BA dengan catatan untuk kelompok belum sinkron');
+  cek(t.includes('Dikunci untuk BA'), 'kunci BA');
   const [rek] = await Promise.all([p.waitForEvent('popup'), p.click('#trARekap')]);
   await rek.waitForLoadState();
   const tr = await rek.innerText('body');
-  cek(tr.includes('Rekap SUDESKA') && tr.includes('KTH Wana Lestari') && tr.includes('Legenda kode') && tr.includes('Dikunci'), 'rekap BA per kelompok + legenda + status kunci');
+  cek(tr.includes('Rekap SUDESKA') && tr.includes('Semua titik') && tr.includes('Penomoran PAL') && tr.includes('Legenda kode') && tr.includes('Dikunci'), 'rekap BA + penomoran + legenda + status kunci');
   if (process.env.TANGKAP_DIR) await rek.screenshot({ path: path.join(process.env.TANGKAP_DIR, 'admin-rekap.png'), fullPage: true });
   await rek.close();
   // Setup
@@ -71,13 +71,24 @@ const cek = (ok, n) => { console.log((ok ? 'ok   ' : 'GAGAL ') + n); if (!ok) ga
   await p.waitForTimeout(500);
   cek((await p.innerText('#trALangkah')).includes('A3'), 'impor CSV UTM: 3 titik baru');
   await foto('admin-setup');
-  await p.click('[data-l="3"]');
+  cek(await p.locator('.trA-langkah button').count() === 4 && !(await p.innerText('.trA-langkah')).includes('Kelompok'), 'setup 4 langkah, tanpa pembagian kelompok');
+  // Zona UTM utara: CSV dengan zona 51U
+  await p.click('[data-l="1"]');
   await p.waitForTimeout(300);
-  cek((await p.innerText('#trALangkah')).includes('Setiap titik punya tepat satu kelompok') === false, 'kelompok lama kehilangan titik -> ada peringatan titik tanpa kelompok');
-  await p.click('#trABagi');
+  await p.selectOption('#pZona', '51U');
+  await p.click('[data-l="2"]');
   await p.waitForTimeout(300);
-  cek((await p.innerText('#trALangkah')).includes('Setiap titik punya tepat satu kelompok'), 'bagi rata: semua titik berkelompok');
-  await p.click('[data-l="5"]');
+  await p.setInputFiles('#trAFile', { name: 'utara.csv', mimeType: 'text/csv', buffer: Buffer.from('PAL;X;Y\nU1;500000;100000\nU2;500100;100000\nU3;500100;100100\n') });
+  await p.waitForTimeout(500);
+  t = await p.innerText('#trALangkah');
+  cek(/U1\s+0\.904/.test(t) && /123\.0000/.test(t), 'CSV zona 51U: lintang utara 0.904, bujur 123');
+  // Shapefile tanpa pembaca: tes zona dari .prj lewat GeoJSON CRS EPSG:32750 (UTM 50S)
+  await p.setInputFiles('#trAFile', { name: 'crs.geojson', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ type: 'FeatureCollection', crs: { type: 'name', properties: { name: 'urn:ogc:def:crs:EPSG::32750' } },
+    features: [[500000, 9100000], [500100, 9100000], [500100, 9100100]].map((c, i) => ({ type: 'Feature', properties: { PAL: 'S' + (i + 1) }, geometry: { type: 'Point', coordinates: c } })) })) });
+  await p.waitForTimeout(500);
+  t = await p.innerText('#trALangkah');
+  cek(/S1\s+-8\.142/.test(t) && /117\.0000/.test(t), 'GeoJSON CRS EPSG:32750: zona 50S dari berkas (bujur 117)');
+  await p.click('[data-l="4"]');
   await p.waitForTimeout(300);
   cek(await p.locator('#trATerbit').isDisabled(), 'terbit dicegah selama dikunci');
   // Impor GeoJSON titik + poligon: poligon jadi batas penilaian arah nomor
@@ -95,7 +106,7 @@ const cek = (ok, n) => { console.log((ok ? 'ok   ' : 'GAGAL ') + n); if (!ok) ga
   await p.waitForTimeout(500);
   t = await p.innerText('#trALangkah');
   cek(t.includes('BlokB.1') && t.includes('3 titik · 1 poligon'), 'impor KML poligon saja: titik dari sudut poligon');
-  await p.click('[data-l="4"]');
+  await p.click('[data-l="3"]');
   await p.waitForTimeout(300);
   cek((await p.innerText('#trALangkah')).includes('P08') && await p.locator('#trALonggar').inputValue() === '15', 'aturan: P08 dan kelonggaran 15°');
   // Buat room SUDESKA (demo: tanpa MEGA, tanpa undangan)
