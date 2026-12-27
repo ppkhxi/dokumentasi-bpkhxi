@@ -144,5 +144,47 @@
     return keadaan;
   };
 
-  return { jarak, utmKeWgs, bacaCsvRencana, PelacakZona };
+  /* ---------- Penilaian foto dan status titik ---------- */
+  function nilaiFoto(o) {
+    const B = o.buffer || 15, pos = o.pos;
+    const hasil = { jarak: null, akurasi: null, kode: [], wajibKet: false, lebihDekat: null };
+    const dipilih = (o.titik || []).find(t => t.pal === o.palDipilih);
+    if (!pos || !isFinite(pos.lat) || !isFinite(pos.lon) || !dipilih) {
+      hasil.kode.push('P03'); hasil.wajibKet = true; return hasil;
+    }
+    const acc = isFinite(pos.akurasi) ? pos.akurasi : 99;
+    const d = jarak(pos.lat, pos.lon, dipilih.lat, dipilih.lon);
+    hasil.jarak = d; hasil.akurasi = acc;
+    if (acc > B) hasil.kode.push('P02');
+    else if (d - Math.min(acc, B) > B) hasil.kode.push('P01');
+    if (d >= 2 * B) hasil.wajibKet = true;
+    let lain = null;
+    o.titik.forEach(t => {
+      if (t.pal === dipilih.pal) return;
+      const dl = jarak(pos.lat, pos.lon, t.lat, t.lon);
+      if (dl < d && (!lain || dl < lain.jarak)) lain = { pal: t.pal, jarak: dl };
+    });
+    if (lain) { hasil.kode.push('P04'); hasil.lebihDekat = lain; }
+    return hasil;
+  }
+
+  function statusTitik(progres, pal) {
+    const k = (progres && progres.kunjungan && progres.kunjungan[pal]) || {};
+    const foto = (k.foto || []).slice().sort((a, b) => a.waktu - b.waktu);
+    const kode = [];
+    foto.forEach(f => (f.kode || []).forEach(c => { if (!kode.includes(c)) kode.push(c); }));
+    const utama = foto.find(f => !(f.kode || []).length) || foto[0] || null;
+    return {
+      status: foto.length ? 'terfoto' : k.alasan ? 'beralasan' : 'belum',
+      jmlFoto: foto.length, kode, fotoUtama: utama ? utama.id : null, alasan: k.alasan || ''
+    };
+  }
+
+  function ringkasProgres(rencana, progres) {
+    const daftar = (rencana && rencana.titik) || [];
+    const selesai = daftar.filter(t => statusTitik(progres, t.pal).status === 'terfoto').length;
+    return { selesai, total: daftar.length, persen: daftar.length ? Math.round(selesai * 100 / daftar.length) : 0 };
+  }
+
+  return { jarak, utmKeWgs, bacaCsvRencana, PelacakZona, nilaiFoto, statusTitik, ringkasProgres };
 });
