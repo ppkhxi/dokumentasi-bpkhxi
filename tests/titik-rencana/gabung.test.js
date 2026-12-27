@@ -50,3 +50,22 @@ t.test('jejak dipangkas per menit', () => {
   assert.equal(j.length, 2);
   assert.deepEqual(j[1], [61000, 0.0002, 0]);
 });
+
+t.test('kelompok tanpa titik tidak mendapat semua titik', () => {
+  const r = { titik: [{ pal: 'A' }, { pal: 'B' }], kelompok: [{ id: 'K1', nama: 'x', titik: [] }] };
+  assert.equal(L.titikKelompok(r, 'K1').length, 0);
+  assert.equal(L.ringkasKelompok(r, { kunjungan: {} }, [])[0].target, 0);
+});
+
+t.test('berkas progres rusak tidak menjatuhkan gabungan', () => {
+  const g = L.gabungProgres([{ id: 'X', kunjungan: { A: null, B: { foto: [null, { id: 'f', waktu: 1, kode: [] }] }, C: { foto: 'rusak' } } }, null]);
+  assert.equal(g.kunjungan.B.foto.length, 1);
+});
+
+t.test('foto dan alasan setelah kunci BA tidak dihitung', () => {
+  const g = { kunjungan: { A: { foto: [{ id: 1, waktu: 100 }, { id: 2, waktu: 300 }] }, B: { foto: [], alasan: 'Patok hilang', alasanWaktu: 400 } } };
+  const p = L.potongSetelahKunci(g, { ts: 200 });
+  assert.deepEqual(p.kunjungan.A.foto.map(f => f.id), [1]);
+  assert.equal(p.kunjungan.B.alasan, undefined);
+  assert.equal(L.potongSetelahKunci(g, null), g);
+});

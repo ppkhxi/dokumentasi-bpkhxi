@@ -192,9 +192,11 @@
     const kunjungan = {}, lihat = new Set();
     (daftar || []).forEach(hp => {
       Object.keys((hp && hp.kunjungan) || {}).forEach(pal => {
-        const k = hp.kunjungan[pal], g = (kunjungan[pal] = kunjungan[pal] || { foto: [] });
-        (k.foto || []).forEach(f => {
-          if (lihat.has(f.id)) return;
+        const k = hp.kunjungan[pal];
+        if (!k || typeof k !== 'object') return;
+        const g = (kunjungan[pal] = kunjungan[pal] || { foto: [] });
+        (Array.isArray(k.foto) ? k.foto : []).forEach(f => {
+          if (!f || lihat.has(f.id)) return;
           lihat.add(f.id);
           g.foto.push(Object.assign({}, f, { oleh: hp.nama || hp.id, hp: hp.id }));
         });
@@ -206,10 +208,24 @@
     return { kunjungan };
   }
 
+  // Setelah rencana dikunci untuk BA: buang foto dan alasan yang datang setelah waktu kunci.
+  function potongSetelahKunci(gabungan, kunci) {
+    if (!kunci || !kunci.ts) return gabungan;
+    const kunjungan = {};
+    Object.keys((gabungan && gabungan.kunjungan) || {}).forEach(pal => {
+      const g = gabungan.kunjungan[pal], foto = (g.foto || []).filter(f => (f.waktu || 0) <= kunci.ts);
+      const n = { foto };
+      if (g.alasan && (g.alasanWaktu || 0) <= kunci.ts) Object.assign(n, { alasan: g.alasan, alasanKet: g.alasanKet, alasanWaktu: g.alasanWaktu, alasanOleh: g.alasanOleh });
+      kunjungan[pal] = n;
+    });
+    return { kunjungan };
+  }
+
   function titikKelompok(rencana, idKelompok) {
     const semua = (rencana && rencana.titik) || [];
     const k = idKelompok && (rencana.kelompok || []).find(x => x.id === idKelompok);
-    if (!k || !k.titik || !k.titik.length) return semua;
+    if (!k) return semua;                   // tanpa kelompok: semua titik
+    if (!k.titik || !k.titik.length) return [];
     const set = new Set(k.titik);
     return semua.filter(t => set.has(t.pal));
   }
@@ -226,7 +242,7 @@
       const hp = (daftarHp || []).filter(h => h.kelompok === k.id).map(h => ({ id: h.id, nama: h.nama || h.id, tsSync: h.tsSync || null }));
       const ts = hp.map(h => h.tsSync).filter(Boolean);
       return { id: k.id, nama: k.nama, jenis: k.jenis || '', ketua: k.ketua || '', total: titik.length,
-        target: k.target || titik.length, selesai, beralasan, berkode, hp, sinkronTerakhir: ts.length ? Math.max.apply(null, ts) : null };
+        target: Math.min(k.target || titik.length, titik.length), selesai, beralasan, berkode, hp, sinkronTerakhir: ts.length ? Math.max.apply(null, ts) : null };
     });
   }
 
@@ -289,5 +305,5 @@
   }
 
   return { jarak, utmKeWgs, bacaCsvRencana, PelacakZona, nilaiFoto, statusTitik, ringkasProgres, buatPenyimpanan, kunciRoom,
-    gabungProgres, titikKelompok, ringkasKelompok, keputusanAktif, tambahJejak };
+    gabungProgres, titikKelompok, ringkasKelompok, keputusanAktif, tambahJejak, potongSetelahKunci };
 });

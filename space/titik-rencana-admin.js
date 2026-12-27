@@ -63,10 +63,24 @@
     if (ctx.demo && !A.demo.size) isiDemo();
     A.rencana = await baca('_tr_rencana.json');
     A.keputusan = (await baca('_tr_keputusan.json')) || { v: 1, titik: {} };
-    A.hp = await bacaPola(/^_tr_progres_.+\.json$/);
-    A.gabungan = L.gabungProgres(A.hp);
+    if (!A.keputusan.titik || typeof A.keputusan.titik !== 'object') A.keputusan.titik = {};
+    A.hp = (await bacaPola(/^_tr_progres_.+\.json$/)).filter(h => h && h.id);
+    hitungGabungan();
     if (!A.rencana && A.mode === 'pantau') A.mode = 'setup';
     gambar();
+  }
+
+  // Foto/alasan setelah waktu kunci BA tidak dihitung (rekap tidak berubah setelah dicetak).
+  function hitungGabungan() {
+    const g = L.gabungProgres(A.hp);
+    A.gabunganPenuh = g;
+    A.gabungan = L.potongSetelahKunci(g, A.rencana && A.rencana.terkunci);
+  }
+  function setelahKunci() {
+    const k = A.rencana && A.rencana.terkunci; if (!k) return 0;
+    let n = 0;
+    Object.values(A.gabunganPenuh.kunjungan).forEach(g => (g.foto || []).forEach(f => { if ((f.waktu || 0) > k.ts) n++; }));
+    return n;
   }
 
   function gambar() {
@@ -242,6 +256,9 @@
     if (d.kelompok.length) {
       const dipakai = new Set(d.kelompok.flatMap(k => k.titik || []));
       if (d.titik.some(t => !dipakai.has(t.pal))) masalah.push('Ada titik tanpa kelompok (langkah 3).');
+      d.kelompok.filter(k => !(k.titik || []).length).forEach(k => masalah.push(k.nama + ' belum punya titik (langkah 3).'));
+      const nama = d.kelompok.map(k => (k.nama || '').trim().toLowerCase());
+      if (nama.some((n, i) => !n || nama.indexOf(n) !== i)) masalah.push('Nama kelompok kosong atau ganda (langkah 3).');
     }
     const r = A.rencana;
     w.innerHTML = '<h3>Terbitkan ke kelompok</h3>' +
@@ -324,6 +341,7 @@
     const tanpaSinkron = kel.filter(k => !k.sinkronTerakhir);
     box.innerHTML =
       (r.terkunci ? '<div class="trA-kunci">Dikunci untuk BA ' + esc(tgl(r.terkunci.ts)) + ' oleh ' + esc(r.terkunci.oleh) + (r.terkunci.catatan ? ' · Catatan: ' + esc(r.terkunci.catatan) : '') +
+        (setelahKunci() ? ' · ' + setelahKunci() + ' foto masuk setelah kunci, tidak dihitung' : '') +
         ' <button class="tombol hantu kecil" id="trABukaKunci">Buka kunci</button></div>' : '') +
       '<div class="trA-aturan">Penilaian: foto geotag · Buffer zona ' + r.buffer_m + ' m · Koordinat dari GNSS terpisah · Data masuk saat sinkron HP</div>' +
       '<div class="trA-stat">' + [['Titik rencana', s.total], ['Terfoto', s.terfoto], ['Belum', s.belum], ['Dengan alasan', s.alasan], ['Ada kode', s.kode]].map(x => '<div><b>' + x[1] + '</b><span>' + x[0] + '</span></div>').join('') + '</div>' +
@@ -421,7 +439,8 @@
 
   function cariFotoBaris(f) {
     const rows = (C().rows || []).filter(r => r.room === C().roomDipilih() && r.ts && Math.abs(r.ts - f.waktu) < 3000);
-    return rows[0] || null;
+    const nama = String(f.oleh || '').trim().toLowerCase();
+    return rows.find(r => String(r.petugas || '').trim().toLowerCase() === nama) || (rows.length === 1 ? rows[0] : null);
   }
 
   function detail(pal) {
@@ -478,27 +497,27 @@
       if (!catatan || !catatan.trim()) { C().status('Kunci dibatalkan: catatan wajib bila ada kelompok belum sinkron.', true); return; }
     } else if (!confirm('Kunci rencana untuk BA? HP tidak bisa menambah foto titik setelah sinkron.')) return;
     const r = Object.assign({}, A.rencana, { terkunci: { ts: Date.now(), oleh: oleh(), catatan: (catatan || '').trim() } });
-    try { await tulis('_tr_rencana.json', r); A.rencana = r; C().status('Rencana dikunci untuk BA.'); gambarPantau(); }
+    try { await tulis('_tr_rencana.json', r); A.rencana = r; hitungGabungan(); C().status('Rencana dikunci untuk BA.'); gambarPantau(); }
     catch (e) { C().status('Gagal mengunci: ' + (e.message || e), true); }
   }
   async function bukaKunci() {
     if (!confirm('Buka kunci BA? Petugas bisa menambah foto lagi.')) return;
     const r = Object.assign({}, A.rencana, { terkunci: null });
-    try { await tulis('_tr_rencana.json', r); A.rencana = r; C().status('Kunci dibuka.'); gambarPantau(); }
+    try { await tulis('_tr_rencana.json', r); A.rencana = r; hitungGabungan(); C().status('Kunci dibuka.'); gambarPantau(); }
     catch (e) { C().status('Gagal membuka kunci: ' + (e.message || e), true); }
   }
 
   function barisEkspor() {
     return A.rencana.titik.map(t => {
       const s = statusTitik(t.pal), k = kelOf(t.pal), kj = A.gabungan.kunjungan[t.pal] || {}, f0 = s.foto.find(f => f.id === s.fotoUtama);
-      return { PAL: t.pal, Kelompok: k ? k.nama : '', Status: s.status === 'terfoto' ? 'Terfoto' : s.status === 'beralasan' ? 'Beralasan' : 'Belum',
+      return { _kel: k ? k.id : '', PAL: t.pal, Kelompok: k ? k.nama : '', Status: s.status === 'terfoto' ? 'Terfoto' : s.status === 'beralasan' ? 'Beralasan' : 'Belum',
         Kode: s.kode.concat(s.kodeAdmin).join(' '), Jarak_m: f0 && f0.jarak != null ? Math.round(f0.jarak) : '', Akurasi_m: f0 && f0.akurasi != null ? Math.round(f0.akurasi) : '',
         Jumlah_foto: s.jmlFoto, Waktu_foto: f0 ? tgl(f0.waktu) : '', Oleh: [...new Set(s.foto.map(f => f.oleh))].join(' / '),
         Alasan: kj.alasan ? kj.alasan + (kj.alasanKet ? ': ' + kj.alasanKet : '') : '', Keterangan: f0 && f0.ket ? f0.ket : '', Keputusan: s.keputusan ? teksKeputusan(s.keputusan) : '' };
     });
   }
   function eksporCsv() {
-    const b = barisEkspor(), kol = Object.keys(b[0] || { PAL: '' });
+    const b = barisEkspor(), kol = Object.keys(b[0] || { PAL: '' }).filter(k => k !== '_kel');
     const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const teks = '\uFEFF' + kol.join(';') + '\n' + b.map(r => kol.map(k => q(r[k])).join(';')).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([teks], { type: 'text/csv' }));
@@ -507,7 +526,7 @@
 
   function rekap() {
     const r = A.rencana, kel = L.ringkasKelompok(r, A.gabungan, A.hp), b = barisEkspor();
-    const kelompokan = (r.kelompok && r.kelompok.length ? r.kelompok : [{ id: '', nama: 'Semua titik' }]).map(k => ({ k, baris: b.filter(x => !k.id || x.Kelompok === k.nama) }));
+    const kelompokan = (r.kelompok && r.kelompok.length ? r.kelompok : [{ id: '', nama: 'Semua titik' }]).map(k => ({ k, baris: b.filter(x => !k.id || x._kel === k.id) }));
     const versiApp = [...new Set(A.hp.map(h => h.versiApp).filter(Boolean))].join(', ') || '-';
     const html = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Rekap BA ' + esc(r.project.nama) + '</title><style>' +
       'body{font:12px/1.45 system-ui,Arial,sans-serif;color:#111;margin:24px}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 6px}' +

@@ -1174,6 +1174,15 @@
       catch (e) { console.warn('tarikJsonRoom:', namaBerkas, e); return null; }
     },
 
+    // Seperti tarikJsonRoom, tetapi galat unduh dilempar (null hanya bila berkas memang tidak ada).
+    async tarikJsonRoomKetat(namaRoom, namaBerkas) {
+      const fr = await this._folderRoomJson(namaRoom, false);
+      if (!fr || !fr.children) throw new Error('Folder room tidak terbaca');
+      const f = fr.children.find(x => !x.directory && x.name === namaBerkas);
+      if (!f) return null;
+      return JSON.parse(new TextDecoder().decode(await withTimeout(f.downloadBuffer(), 30000, 'Tarik ' + namaBerkas + ' timeout')));
+    },
+
     async tarikJsonRoomPola(namaRoom, pola) {
       const fr = await this._folderRoomJson(namaRoom, false);
       if (!fr || !fr.children) return [];

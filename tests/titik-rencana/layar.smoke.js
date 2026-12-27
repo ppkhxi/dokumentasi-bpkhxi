@@ -131,6 +131,7 @@ const cek = (ok, teks) => { console.log((ok ? 'ok   ' : 'GAGAL') + ' ' + teks); 
       bisaUpload: () => true,
       unggahJsonRoom: async (r, n, o) => { c.set(r + '/' + n, JSON.parse(JSON.stringify(o))); return { ok: true }; },
       tarikJsonRoom: async (r, n) => c.has(r + '/' + n) ? JSON.parse(JSON.stringify(c.get(r + '/' + n))) : null,
+      tarikJsonRoomKetat: async (r, n) => c.has(r + '/' + n) ? JSON.parse(JSON.stringify(c.get(r + '/' + n))) : null,
       tarikJsonRoomPola: async (r, pola) => [...c.keys()].filter(k => k.startsWith(r + '/') && pola.test(k.slice(r.length + 1))).map(k => ({ nama: k, isi: c.get(k) }))
     });
   }, [LAT0]);
@@ -144,9 +145,26 @@ const cek = (ok, teks) => { console.log((ok ? 'ok   ' : 'GAGAL') + ' ' + teks); 
   cek(!t.includes('RB.4'), 'hanya titik kelompok sendiri yang tampil');
   cek(await p.evaluate(() => TR.gabungan.kunjungan['RB.3'].foto.some(f => f.oleh === 'Budi')), 'foto HP lain ikut di gabungan');
   cek(/RB\.2[\s\S]*?Foto ulang diminta/.test(t), 'keputusan admin minta foto ulang tampil');
-  const naik = await p.evaluate(() => __cloud.get('UJI/_tr_progres_DEWI.json'));
+  const naik = await p.evaluate(() => [...__cloud.entries()].filter(([k, v]) => /_tr_progres_DEWI-/.test(k)).map(x => x[1])[0]);
   cek(naik && naik.kelompok === 'K1' && Object.keys(naik.kunjungan).length >= 2, 'progres HP ini terkirim ke Cloud dengan kelompok');
   await foto(p, 'tr-sinkron');
+  // Foto yang diambil saat unggah berjalan tidak boleh hilang
+  const balapan = await p.evaluate(async () => {
+    const asli = MegaEngine.unggahJsonRoom;
+    MegaEngine.unggahJsonRoom = async (...a) => { await new Promise(r => setTimeout(r, 600)); return asli(...a); };
+    const jalan = TR.sinkron(false);
+    await new Promise(r => setTimeout(r, 150));
+    await TR.setelahFoto({ id: 'balapan', ts: Date.now(), titik: 'RB.1', trKode: [], trJarak: 3, trAkurasi: 4, trLat: null, trLon: null });
+    await jalan;
+    MegaEngine.unggahJsonRoom = asli;
+    const db = await ambilCeklist('tr_progres_UJI');
+    return { ada: ((db.kunjungan['RB.1'] || {}).foto || []).some(f => f.id === 'balapan'), perlu: db.perluSync };
+  });
+  cek(balapan.ada && balapan.perlu, 'foto saat sinkron berjalan tetap tersimpan dan ditandai perlu sinkron');
+  // Rencana dikunci: foto tidak dihitung
+  await p.evaluate(async () => { const r = __cloud.get('UJI/_tr_rencana.json'); r.terkunci = { ts: Date.now(), oleh: 'bpkh', catatan: '' }; await TR.sinkron(false); });
+  await p.waitForTimeout(600);
+  cek((await teks()).includes('dikunci untuk BA') && await p.locator('#trFotoZona').count() === 0, 'rencana terkunci: pita kunci tampil, tombol foto hilang');
 
   await p.evaluate(() => { S.room = 'UJI'; TR.tampilan = 'peta'; ke('titik'); });
   await p.waitForTimeout(1500);

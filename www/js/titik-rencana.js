@@ -39,9 +39,16 @@
   }
   function hitungGabungan() {
     const saya = Object.assign({}, TR.progres, { id: uid(), nama: S.nama || uid() });
-    TR.gabungan = L.gabungProgres([saya].concat((TR.lain && TR.lain.hp || []).filter(h => h.id !== uid())));
+    TR.gabungan = L.potongSetelahKunci(L.gabungProgres([saya].concat((TR.lain && TR.lain.hp || []).filter(h => h.id !== uid()))), TR.rencana && TR.rencana.terkunci);
   }
-  function uid() { return String(S.userId || S.nama || 'USER').trim().replace(/\s+/g, '_').replace(/[^\w-]/g, '').toUpperCase() || 'USER'; }
+  // ID berkas progres HP ini: nama petugas + kode acak per pemasangan, agar dua HP bernama sama
+  // atau HP yang dipasang ulang tidak saling menimpa berkas di Cloud.
+  function uid() {
+    let acak = localStorage.getItem('tr_hp_acak');
+    if (!acak) { acak = Math.random().toString(36).slice(2, 7).toUpperCase(); localStorage.setItem('tr_hp_acak', acak); }
+    const nama = String(S.nama || 'HP').trim().replace(/\s+/g, '_').replace(/[^\w-]/g, '').toUpperCase().slice(0, 24) || 'HP';
+    return nama + '-' + acak;
+  }
   const kunciKelompok = () => 'tr_kelompok_' + room();
   function kelompokSaya() {
     const daftar = (TR.rencana && TR.rencana.kelompok) || [];
@@ -54,7 +61,10 @@
   const buffer = () => (TR.rencana && TR.rencana.buffer_m) || 15;
   function selesaiSet() {
     const s = new Set();
-    if (TR.rencana) titikAktif().forEach(t => { if (L.statusTitik(TR.gabungan, t.pal).status !== 'belum') s.add(t.pal); });
+    if (TR.rencana) titikAktif().forEach(t => {
+      const d = L.keputusanAktif(TR.lain && TR.lain.keputusan, TR.gabungan, t.pal);
+      if (L.statusTitik(TR.gabungan, t.pal).status !== 'belum' && !(d && d.status === 'minta_ulang')) s.add(t.pal);
+    });
     return s;
   }
   async function jumlahMenunggu() {
@@ -121,6 +131,7 @@
 
   async function saatMasuk() {
     await muat();
+    if (TR.rencana && localStorage.getItem('tr_kelompok_tertunda')) { terapkanKelompokTertunda(); await muat(); }
     gambarSemua();
     if (TR.rencana) mulaiPantau();
     if (TR.rencana && (TR.rencana.kelompok || []).length && !kelompokSaya()) { pilihKelompok(); return; }
@@ -370,7 +381,9 @@
     const pal = rec.titik;
     TR.aktif = null;
     const foto = { id: rec.id, waktu: rec.ts, kode: rec.trKode.slice(), jarak: rec.trJarak, akurasi: rec.trAkurasi, ket: '',
-      lat: rec.trLat, lon: rec.trLon, lebihDekat: rec.trLebihDekat || null, ketWajib: !!rec.trWajibKet };
+      lat: rec.trLat, lon: rec.trLon, lebihDekat: rec.trLebihDekat || null, ketWajib: !!rec.trWajibKet,
+      mock: !!rec.trMock, jamSelisih: rec.trJamSelisih, hash: rec.trHash || '' };
+    if (terkunci()) { ke('titik'); pesan('Rencana sudah dikunci untuk BA. Foto tersimpan di Galeri, tidak dihitung untuk ' + pal + '.'); return; }
     TR.progres = await simpan.catatFoto(room(), pal, foto);
     hitungGabungan();
     if (TR.pelacak) TR.pelacak.aturSelesai(selesaiSet());
@@ -548,19 +561,27 @@
       const ts = Date.now();
       const kirim = { v: 1, id: uid(), nama: S.nama || uid(), kelompok: kel ? kel.id : '', room: R, tsSync: ts,
         versiRencana: TR.rencana ? TR.rencana.versi : null, versiApp: (typeof VERSI !== 'undefined' ? VERSI : ''), kunjungan: p.kunjungan, log: p.log || [], jejak: p.jejak || [] };
+      const snap = JSON.stringify([p.kunjungan, (p.log || []).length]);
       await MegaEngine.unggahJsonRoom(R, '_tr_progres_' + uid() + '.json', kirim);
-      p.perluSync = false; p.tsSync = ts;
-      await simpan.simpanProgres(p);
+      // Baca ulang: foto/alasan/jejak yang tercatat selama unggah tidak boleh tertimpa salinan lama.
+      const p2 = await simpan.ambilProgres(R);
+      p2.tsSync = ts;
+      p2.perluSync = JSON.stringify([p2.kunjungan, (p2.log || []).length]) !== snap;
+      await simpan.simpanProgres(p2);
+      if (window.LAYAR_NAMA === 'titik') TR.progres = p2;
       const semua = await MegaEngine.tarikJsonRoomPola(R, /^_tr_progres_.+\.json$/);
       const lain = (await simpan.ambilData('tr_lain_' + R)) || { id: 'tr_lain_' + R, hp: [], titipan: [] };
       lain.hp = semua.map(x => x.isi).filter(x => x && x.id && x.id !== uid());
       // Titipan dari HP lain: unggah atas nama HP aslinya bila lebih baru dari yang ada di Cloud.
       const sisa = [];
       for (const t of (lain.titipan || [])) {
-        const diCloud = lain.hp.find(h => h.id === t.id);
-        if (diCloud && (diCloud.tsSync || 0) >= (t.tsSync || 0)) continue;
-        try { await MegaEngine.unggahJsonRoom(R, '_tr_progres_' + t.id + '.json', t); lain.hp = lain.hp.filter(h => h.id !== t.id).concat([t]); }
-        catch (e) { sisa.push(t); }
+        try {
+          // Pastikan isi Cloud benar-benar terbaca; galat unduh = jangan unggah (bisa menimpa data yang lebih baru).
+          const diCloud = MegaEngine.tarikJsonRoomKetat ? await MegaEngine.tarikJsonRoomKetat(R, '_tr_progres_' + t.id + '.json') : lain.hp.find(h => h.id === t.id);
+          if (diCloud && (diCloud.tsSync || 0) >= (t.tsSync || 0)) continue;
+          await MegaEngine.unggahJsonRoom(R, '_tr_progres_' + t.id + '.json', t);
+          lain.hp = lain.hp.filter(h => h.id !== t.id).concat([t]);
+        } catch (e) { sisa.push(t); }
       }
       lain.titipan = sisa;
       lain.keputusan = await MegaEngine.tarikJsonRoom(R, '_tr_keputusan.json');
