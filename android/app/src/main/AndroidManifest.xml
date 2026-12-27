@@ -80,6 +80,20 @@
             android:label="Peta Offline"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
 
+        <!-- UJI COBA (branch uji-zona saja): layar uji zona titik rencana, ikon terpisah. -->
+        <activity
+            android:name=".peta.ZonaActivity"
+            android:exported="true"
+            android:label="Uji Zona"
+            android:taskAffinity="id.bpkh.dokumentasi.ujizona"
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".OverlayService"
             android:exported="false"
