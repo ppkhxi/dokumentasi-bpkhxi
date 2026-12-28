@@ -1155,3 +1155,9 @@ body.ui-baru.tema-sudeska .tema-sudeska-pita{display:flex;align-items:center;gap
   background:#FFE08A;color:#7A1A10;font-size:12px;font-weight:700;letter-spacing:.2px}
 body.ui-baru.tema-sudeska .tema-sudeska-pita i{width:10px;height:10px;border-radius:2px;background:#C62828;flex:0 0 10px}
 .tr-diag{font-size:12px;color:#8E1B12;background:#FFF3C4;border-radius:8px;padding:8px 10px;margin:4px 0 10px}
+/* SUDESKA: koordinat hasil GNSS */
+.tr-gnss{display:flex;align-items:center;gap:12px;border-radius:16px;padding:12px 14px;margin-bottom:14px;border:1px solid var(--b-line);background:#fff}
+.tr-gnss>div{flex:1;min-width:0}.tr-gnss b{display:block;font-size:14px}.tr-gnss small{font-size:12px;color:var(--b-muted)}
+.tr-gnss .tombol{width:auto;flex:0 0 auto;padding:0 14px;min-height:44px;margin:0}
+.tr-gnss-detail{border:1px solid var(--b-line);border-radius:12px;padding:10px 12px;margin:10px 0}.tr-gnss-detail p{margin:2px 0;font-variant-numeric:tabular-nums}.tr-gnss-detail small{display:block;font-size:12px;color:var(--b-muted)}
+.tr-gnss-detail.jauh small,.tr-jauh{color:#B3261E;font-weight:600}

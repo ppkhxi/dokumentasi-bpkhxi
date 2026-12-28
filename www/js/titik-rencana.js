@@ -210,7 +210,7 @@
       '<div class="tr-angka"><b>' + r.selesai + '</b> dari ' + target + ' titik</div></div>' +
       '<div class="tr-bar"><i style="width:' + Math.min(100, target ? Math.round(r.selesai * 100 / target) : 0) + '%"></i></div>' +
       '<div class="tr-sinkron"><span id="trSinkron"></span><button class="tr-link-kecil" id="trBukaSinkron">Sinkron</button></div>' +
-      '<div id="trZona" class="tr-zona"></div>' +
+      '<div id="trZona" class="tr-zona"></div>' + kartuGnss() +
       '<div class="tr-tab"><span>Ceklist titik</span><div class="tr-seg">' +
       '<button data-v="daftar" class="' + (TR.tampilan === 'daftar' ? 'aktif' : '') + '">Daftar</button>' +
       '<button data-v="peta" class="' + (TR.tampilan === 'peta' ? 'aktif' : '') + '">Peta</button></div></div>' +
@@ -220,6 +220,7 @@
     if (el('trGanti')) el('trGanti').onclick = pilihCsv;
     if (el('trGantiKel')) el('trGantiKel').onclick = pilihKelompok;
     el('trBukaSinkron').onclick = layarSinkron;
+    if (el('trGnss')) el('trGnss').onclick = pilihGnss;
     jumlahMenunggu().then(n => {
       const s = el('trSinkron'); if (!s) return;
       const ts = TR.progres.tsSync;
@@ -248,7 +249,7 @@
       const foto = ((TR.gabungan.kunjungan[t.pal] || {}).foto || []);
       const lainHp = foto.length && foto.every(f => f.hp !== uid()) ? ' · difoto ' + foto[0].oleh : '';
       return '<button class="tr-baris" data-pal="' + esc(t.pal) + '"><span class="tr-cek ' + st.status + '"></span>' +
-        '<span class="tr-nama"><b>' + esc(t.pal) + '</b><small>' + esc((t.ket || '') + (st.jmlFoto > 1 ? ' · ' + st.jmlFoto + ' foto' : '') + lainHp) + '</small></span>' + chip(st, t.pal) + '</button>';
+        '<span class="tr-nama"><b>' + esc(t.pal) + '</b><small>' + esc((t.ket || '') + (st.jmlFoto > 1 ? ' · ' + st.jmlFoto + ' foto' : '') + lainHp + teksGnss(t)) + '</small></span>' + chip(st, t.pal) + '</button>';
     }).join('') + '</div>';
     box.querySelectorAll('[data-pal]').forEach(b => b.onclick = () => detail(b.dataset.pal));
   }
@@ -336,6 +337,7 @@
       (f.arahNomor != null ? ' · nomor ' + f.arahNomor + '° ' + (f.arahSesuai ? 'sesuai' : 'ke dalam') : '') +
       (f.ket ? ' · ' + esc(f.ket) : '') + '</li>').join('');
     const za = kodeAktif('P08') ? zonaArah(pal) : null;
+    const gn = (TR.gabungan.gnss || {})[pal];
     const teksArah = za ? '<p class="tr-arah-ket">Arah nomor rencana ' + Math.round(za.rencana) + '° · tidak sesuai bila menghadap ' +
       Math.round(za.mulai) + '°–' + Math.round((za.mulai + za.lebar) % 360) + '° (ke dalam poligon)</p>' : '';
     const kotakKep = d ? '<div class="tr-keputusan">' + (d.status === 'minta_ulang' ? '<b>Admin meminta foto ulang</b>' : d.status === 'diterima' ? '<b>Alasan diterima admin</b>' : '<b>Ditandai wajar oleh admin</b>') +
@@ -343,11 +345,15 @@
     dialog('<h3>' + esc(pal) + '</h3><p>' + esc(t.ket || '') + '</p>' + chip(st, pal) + teksArah + kotakKep +
       (st.alasan ? '<p>Alasan: ' + esc(st.alasan) + (k.alasanKet ? ' (' + esc(k.alasanKet) + ')' : '') + '</p>' : '') +
       (daftarFoto ? '<ul class="tr-foto-list">' + daftarFoto + '</ul>' : '') +
+      (gn ? '<div class="tr-gnss-detail' + (jarakGnss(t, gn) > L.JAUH_GNSS ? ' jauh' : '') + '"><b>Koordinat GNSS</b><p>' + gn.lat.toFixed(8) + ', ' + gn.lon.toFixed(8) + '</p><small>' +
+        fmtJarak(jarakGnss(t, gn)) + ' dari rencana' + (gn.akurasi != null ? ' · akurasi ' + String(gn.akurasi).replace('.', ',') + ' m' : '') + (gn.berkas ? ' · ' + esc(gn.berkas) : '') + (gn.hp !== uid() ? ' · dari ' + esc(gn.oleh) : '') + '</small>' +
+        (gn.hp === uid() && !terkunci() ? '<button class="tr-link-kecil" id="trGnssHapus">Hapus koordinat ini</button>' : '') + '</div>' : '') +
       '<div class="tr-aksi"><button class="tombol" id="trDetFoto">' + (st.jmlFoto ? 'Tambah foto' : 'Foto') + '</button>' +
       '<button class="tombol sekunder" id="trDetAlasan">Tidak bisa difoto</button>' +
       '<button class="tombol sekunder" onclick="tutupDialog()">Tutup</button></div>');
     el('trDetFoto').onclick = () => { tutupDialog(); fotoTitik(pal); };
     el('trDetAlasan').onclick = () => { tutupDialog(); layarAlasan(pal, 'tidak'); };
+    if (el('trGnssHapus')) el('trGnssHapus').onclick = async () => { tutupDialog(); TR.progres = await simpan.hapusGnss(room(), pal); kembaliKeLayar('Koordinat GNSS ' + pal + ' dihapus'); };
     if (terkunci()) { el('trDetFoto').disabled = true; el('trDetAlasan').disabled = true; }
   }
 
@@ -690,6 +696,106 @@
     });
   }
 
+  /* ---------- Koordinat hasil GNSS ---------- */
+  // Berkas dari alat ukur (CSV, SHP dalam ZIP, GeoJSON, KML, KMZ, GPX) dibaca di HP, tanpa internet.
+  // Hasilnya ikut berkas progres HP ini (kolom gnss) dan terkirim saat sinkron.
+  const jarakGnss = (t, g) => L.jarak(t.lat, t.lon, g.lat, g.lon);
+  const fmtJarak = m => (m < 100 ? m.toFixed(2).replace('.', ',') : Math.round(m).toLocaleString('id-ID')) + ' m';
+  function teksGnss(t) { const g = (TR.gabungan.gnss || {})[t.pal]; return g ? ' · GNSS ' + fmtJarak(jarakGnss(t, g)) : ''; }
+  function kartuGnss() {
+    const T = titikAktif(), G = TR.gabungan.gnss || {}, ada = T.filter(t => G[t.pal]), jauh = ada.filter(t => jarakGnss(t, G[t.pal]) > L.JAUH_GNSS).length;
+    return '<div class="tr-gnss"><div><b>Koordinat GNSS</b><small>' + (ada.length ? ada.length + ' dari ' + T.length + ' titik' + (jauh ? ' · ' + jauh + ' lebih dari ' + L.JAUH_GNSS + ' m dari rencana' : '') : 'Dari CSV, SHP, GeoJSON, KML, atau GPX') +
+      '</small></div>' + (terkunci() ? '' : '<button class="tombol sekunder" id="trGnss">Masukkan data</button>') + '</div>';
+  }
+  function kmlKeGnss(teks) {
+    const d = new DOMParser().parseFromString(teks, 'text/xml');
+    if (d.getElementsByTagName('parsererror').length) throw new Error('Berkas KML atau GPX rusak.');
+    const isi = (e, n) => { const x = e.getElementsByTagNameNS('*', n)[0]; return x ? x.textContent.trim() : ''; }, hasil = [];
+    for (const w of d.getElementsByTagNameNS('*', 'wpt')) hasil.push({ x: +w.getAttribute('lon'), y: +w.getAttribute('lat'), p: { name: isi(w, 'name') } });
+    for (const m of d.getElementsByTagNameNS('*', 'Placemark')) for (const q of m.getElementsByTagNameNS('*', 'Point')) {
+      const c = isi(q, 'coordinates').split(','), p = { name: isi(m, 'name') };
+      for (const s of m.getElementsByTagNameNS('*', 'SimpleData')) p[s.getAttribute('name')] = s.textContent.trim();
+      for (const s of m.getElementsByTagNameNS('*', 'Data')) p[s.getAttribute('name')] = isi(s, 'value');
+      hasil.push({ x: parseFloat(c[0]), y: parseFloat(c[1]), p });
+    }
+    return hasil;
+  }
+  // KMZ = ZIP berisi satu KML.
+  async function kmlDariKmz(buf) {
+    const v = new DataView(buf); let e = buf.byteLength - 22;
+    while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('Berkas KMZ rusak.');
+    let p = v.getUint32(e + 16, true);
+    for (let n = v.getUint16(e + 10, true); n--;) {
+      const a = v.getUint16(p + 28, true), nama = new TextDecoder().decode(new Uint8Array(buf, p + 46, a));
+      if (/\.kml$/i.test(nama)) {
+        const o = v.getUint32(p + 42, true), i = o + 30 + v.getUint16(o + 26, true) + v.getUint16(o + 28, true), b = new Uint8Array(buf, i, v.getUint32(p + 20, true));
+        if (!v.getUint16(p + 10, true)) return new TextDecoder().decode(b);
+        return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      }
+      p += 46 + a + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    }
+    throw new Error('Tidak ada KML di dalam KMZ itu.');
+  }
+  async function bacaBerkasGnss(files) {
+    const ext = f => ((f.name.match(/\.([^.]+)$/) || [, ''])[1]).toLowerCase(), hasil = [];
+    const cari = (f, e) => files.find(x => ext(x) === e && x.name.replace(/\.[^.]+$/, '').toLowerCase() === f.name.replace(/\.[^.]+$/, '').toLowerCase());
+    for (const f of files) {
+      const e = ext(f);
+      if (['dbf', 'prj', 'shx', 'cpg', 'sbn', 'sbx', 'xml', 'qmd'].includes(e)) {
+        if (e === 'dbf' && !cari(f, 'shp')) throw new Error('Pilih juga berkas .shp, atau pakai satu ZIP berisi SHP.');
+        continue;
+      }
+      if (e === 'zip' || e === 'shp') {
+        await muatShpJs();
+        const b = x => (x ? x.arrayBuffer() : undefined), dbf = cari(f, 'dbf'), prj = cari(f, 'prj');
+        let gj;
+        try { gj = e === 'zip' ? await shp(await f.arrayBuffer()) : await shp({ shp: await b(f), dbf: await b(dbf), prj: prj ? await prj.text() : undefined }); }
+        catch (x) { throw new Error('SHP di ' + f.name + ' tidak terbaca.'); }
+        hasil.push(...L.bacaGeojsonGnss(gj));
+      } else if (e === 'geojson' || e === 'json') {
+        let gj; try { gj = JSON.parse(await f.text()); } catch (x) { throw new Error('GeoJSON ' + f.name + ' rusak.'); }
+        hasil.push(...L.bacaGeojsonGnss(gj));
+      } else if (e === 'kml' || e === 'gpx') hasil.push(...kmlKeGnss(await f.text()));
+      else if (e === 'kmz') hasil.push(...kmlKeGnss(await kmlDariKmz(await f.arrayBuffer())));
+      else if (e === 'csv' || e === 'txt') hasil.push(...L.bacaCsvGnss(await f.text()));
+      else throw new Error('Format ' + (e || 'berkas ini') + ' belum didukung. Pakai CSV, ZIP berisi SHP, GeoJSON, KML, KMZ, atau GPX.');
+    }
+    return hasil;
+  }
+  function pilihGnss() {
+    // Tanpa filter jenis: pemilih berkas Android sering menyembunyikan .shp, .gpx, dan .geojson.
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.multiple = true; inp.id = 'trGnssBerkas'; inp.style.display = 'none';
+    document.body.appendChild(inp);
+    inp.oncancel = () => inp.remove();
+    inp.onchange = async () => {
+      const files = Array.from(inp.files || []); inp.remove();
+      if (!files.length) return;
+      const R = room();
+      let r;
+      try { r = L.cocokkanGnss(await bacaBerkasGnss(files), titikAktif()); }
+      catch (e) { dialog('<h3>Data GNSS tidak masuk</h3><p>' + esc(e.message || String(e)) + '</p><button class="tombol" onclick="tutupDialog()">Mengerti</button>'); return; }
+      const G = TR.gabungan.gnss || {}, ganti = r.hasil.filter(h => G[h.pal]).length, lain = [...new Set(r.lain)], J = r.hasil.map(h => h.jarak);
+      const daftar = (x, n) => x.slice(0, n).map(esc).join(', ') + (x.length > n ? ', …' : '');
+      dialog('<h3>Masukkan koordinat GNSS?</h3><p>' + esc(files.map(f => f.name).join(', ')) + '</p><ul class="tr-foto-list"><li><b>' + r.hasil.length + ' dari ' + titikAktif().length + ' titik</b> cocok dengan rencana</li>' +
+        '<li>Selisih terbesar ' + fmtJarak(Math.max(...J)) + '</li>' + (r.zona ? '<li>Dibaca sebagai UTM ' + r.zona + '</li>' : '') +
+        (r.jauh.length ? '<li class="tr-jauh">' + r.jauh.length + ' titik lebih dari ' + L.JAUH_GNSS + ' m dari rencana: ' + daftar(r.jauh, 5) + '</li>' : '') +
+        (ganti ? '<li>' + ganti + ' titik sudah punya koordinat dan akan diganti</li>' : '') + (r.ganda ? '<li>' + r.ganda + ' titik berulang, dipakai yang terakhir</li>' : '') +
+        (lain.length ? '<li>' + r.lain.length + ' titik tidak ada di rencana: ' + daftar(lain, 5) + '</li>' : '') +
+        '</ul><div class="tr-aksi"><button class="tombol" id="trGnssSimpan">Simpan</button><button class="tombol sekunder" onclick="tutupDialog()">Batal</button></div>');
+      el('trGnssSimpan').onclick = async () => {
+        tutupDialog();
+        if (room() !== R) { pesan('Room sudah berganti. Masukkan lagi datanya.'); return; }
+        if (terkunci()) { pesan('Rencana sudah dikunci untuk BA'); return; }
+        TR.progres = await simpan.catatGnss(R, r.hasil, files[0].name);
+        kembaliKeLayar(r.hasil.length + ' koordinat GNSS tersimpan. Terkirim saat sinkron.');
+        sinkronLatar(0);
+      };
+    };
+    inp.click();
+  }
+
   /* ---------- Perpindahan layar ---------- */
   // Petunjuk langsung di kamera: arah nomor PAL dibaca dari kompas sebelum rana ditekan.
   function chipKamera(tampil) {
@@ -797,13 +903,13 @@
       const p = await simpan.ambilProgres(R);
       const ts = Date.now();
       const kirim = { v: 1, id: uid(), nama: S.nama || uid(), kelompok: kel ? kel.id : '', room: R, tsSync: ts,
-        versiRencana: TR.rencana ? TR.rencana.versi : null, versiApp: (typeof VERSI !== 'undefined' ? VERSI : ''), kunjungan: p.kunjungan, log: p.log || [], jejak: p.jejak || [] };
-      const snap = JSON.stringify([p.kunjungan, (p.log || []).length]);
+        versiRencana: TR.rencana ? TR.rencana.versi : null, versiApp: (typeof VERSI !== 'undefined' ? VERSI : ''), kunjungan: p.kunjungan, gnss: p.gnss || {}, log: p.log || [], jejak: p.jejak || [] };
+      const snap = JSON.stringify([p.kunjungan, p.gnss || {}, (p.log || []).length]);
       await MegaEngine.unggahJsonRoom(R, '_tr_progres_' + uid() + '.json', kirim);
       // Baca ulang: foto/alasan/jejak yang tercatat selama unggah tidak boleh tertimpa salinan lama.
       const p2 = await simpan.ambilProgres(R);
       p2.tsSync = ts;
-      p2.perluSync = JSON.stringify([p2.kunjungan, (p2.log || []).length]) !== snap;
+      p2.perluSync = JSON.stringify([p2.kunjungan, p2.gnss || {}, (p2.log || []).length]) !== snap;
       await simpan.simpanProgres(p2);
       if (window.LAYAR_NAMA === 'titik') TR.progres = p2;
       const semua = await MegaEngine.tarikJsonRoomPola(R, /^_tr_progres_.+\.json$/);
@@ -857,7 +963,7 @@
   async function titipkan() {
     const p = await simpan.ambilProgres(room()), kel = kelompokSaya();
     const isi = { v: 1, id: uid(), nama: S.nama || uid(), kelompok: kel ? kel.id : '', room: room(), tsSync: Date.now(), titipan: true,
-      versiRencana: TR.rencana ? TR.rencana.versi : null, kunjungan: p.kunjungan, log: p.log || [], jejak: p.jejak || [] };
+      versiRencana: TR.rencana ? TR.rencana.versi : null, kunjungan: p.kunjungan, gnss: p.gnss || {}, log: p.log || [], jejak: p.jejak || [] };
     const nama = 'titipan_' + room() + '_' + uid() + '.json';
     const berkas = new File([JSON.stringify(isi)], nama, { type: 'application/json' });
     const ok = typeof bagikanBerkas === 'function' && await bagikanBerkas([berkas], 'Titipan SUDESKA');
